@@ -305,9 +305,10 @@ END_SESSION="$(grep -oE 'state=[0-9]+\([A-Z]+\)|position=[0-9]+' "$OUT/media_ses
 note "batch: $BATCH; sound boost: $BOOST; after 25 s the media session reports: ${END_SESSION:-<none found>}; app pid: $(adb shell pidof "$APP" | tr -d '\r' | cut -d' ' -f1)"
 
 echo "== background playback: Home, then screen off for 30 s — still playing, service foreground, notification up? =="
-# dumpsys media_session prints: "state=PlaybackState {state=3, position=…, buffered position=…"
+# dumpsys media_session prints: "state=PlaybackState {state=playing(3), position=…, buffered position=…"
 session_line() { adb shell dumpsys media_session 2>/dev/null | tr -d '\r' | grep -A 24 "package=$APP" | head -30; }
-sess_state() { session_line | grep -oE '\{state=[0-9]+' | head -1 | grep -oE '[0-9]+'; }   # 3 = PLAYING, 6 = BUFFERING
+sess_state() { session_line | grep -oE '\{state=[a-z_]+\([0-9]+\)' | head -1 | grep -oE '[0-9]+'; }   # 3 = playing, 2 = paused, 6 = buffering
+sess_raw() { session_line | grep -oE 'state=PlaybackState \{[^}]{0,120}' | head -1; }
 sess_pos() { session_line | grep -oE 'position=[0-9]+' | head -1 | cut -d= -f2; }
 svc_dump() { adb shell dumpsys activity services "$APP" 2>/dev/null | tr -d '\r'; }
 svc_info() {
@@ -338,7 +339,7 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true; sleep 2
 adb shell am start -W -n "$APP/.MainActivity" | grep -E "Status|Error" || true
 sleep 4
 dismiss_anr
-BG_POS_BACK="$(sess_pos)"; BG_PID_BACK="$(app_pid)"
+BG_POS_BACK="$(sess_pos)"; BG_PID_BACK="$(app_pid)"; BG_RAW="$(sess_raw)"
 BG_MINI="no"; has_text "Pause" && BG_MINI="yes"
 BG="yes"
 case "$BG_STATE_OFF" in 3|6) ;; *)
@@ -362,7 +363,7 @@ if [ -n "$BG_POS_OFF" ] && [ -n "$BG_POS_BACK" ]; then
   if [ "$BG_POS_BACK" -gt "$BG_POS_OFF" ]; then BG_ADV="yes ($BG_POS_OFF → $BG_POS_BACK ms)"; else BG_ADV="no ($BG_POS_OFF → $BG_POS_BACK ms)"; fi
 fi
 note "background playback: $BG; after Home: session state ${BG_STATE_HOME:-?} service ${BG_SVC_HOME:-?}; screen off 30 s: session state ${BG_STATE_OFF:-?}, service ${BG_SVC_OFF:-?}, notification records ${BG_NOTIF_OFF:-0}, pid ${BG_PID_OFF:-none}, position ${BG_POS_OFF:-?} ms; back in the app: position ${BG_POS_BACK:-?} ms (advanced: $BG_ADV), pid ${BG_PID_BACK:-none}, mini-player shows Pause: $BG_MINI"
-note "service dump: ${BG_SVC_EXCERPT:-<none>}; notification records: ${BG_NOTIF_EXCERPT:-<none>}"
+note "service dump: ${BG_SVC_EXCERPT:-<none>}; notification records: ${BG_NOTIF_EXCERPT:-<none>}; session after return: ${BG_RAW:-<none>}"
 report || FAILED=1
 
 echo "== notifications: an upgraded install that never granted them gets the one-time prompt =="

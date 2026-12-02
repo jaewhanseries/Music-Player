@@ -38,14 +38,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # `default` is the AOSP image; for the newest API level only the Google-APIs image is
-        # published, so the Android 17 leg uses that.
+        # `default` is the AOSP image; the newest API level gets the Google-APIs image (the AOSP
+        # one appears later). An API 37 (Android 17) image was not available on the runner yet.
         include:
           - api-level: 34
             target: default
           - api-level: 35
             target: default
-          - api-level: 37
+          - api-level: 36
             target: google_apis
     steps:
       - name: Checkout (full history — the previous release is built from it)

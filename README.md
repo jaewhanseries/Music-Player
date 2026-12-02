@@ -357,7 +357,7 @@ controller. (A `MediaController` is what other apps / the system use to reach th
 ### Smoke test (emulator)
 
 A second workflow, **Smoke test (emulator)**, runs on pull requests that touch the app: it
-builds the debug APK, boots Android 14, 15 and 17 emulators, installs the build *over the
+builds the debug APK, boots Android 14, 15 and 16 emulators, installs the build *over the
 previous release* (so the database migration runs on real data), indexes a generated audio file,
 taps it to play, opens Now Playing and the lyrics screen, runs the library-wide lyrics lookup,
 toggles the sound boost, presses Home and turns the screen off for 30 s (the media session must
