@@ -41,7 +41,7 @@ object PlayerManager {
     }
 
     private fun buildPlayer(context: Context): ExoPlayer {
-        return ExoPlayer.Builder(context.applicationContext)
+        val built = ExoPlayer.Builder(context.applicationContext)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -56,6 +56,14 @@ object PlayerManager {
             .setSeekBackIncrementMs(10_000L)
             .setSeekForwardIncrementMs(10_000L)
             .build()
+        // The sound boost attaches to the audio session, which only exists once a track is
+        // prepared — so listen for it rather than attaching here.
+        built.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                SoundBoost.onAudioSessionChanged(audioSessionId)
+            }
+        })
+        return built
     }
 
     fun playerOrNull(): Player? = player
@@ -96,6 +104,7 @@ object PlayerManager {
         val busy = p.isPlaying || (p.playWhenReady && p.playbackState == Player.STATE_BUFFERING)
         if (busy) return
         player = null
+        SoundBoost.onPlayerReleased()
         runCatching { p.release() }
     }
 

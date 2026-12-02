@@ -125,16 +125,18 @@ PY
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 
-# Dismiss a system "[app] isn't responding" dialog if one is covering the screen.
+# Dismiss a system dialog if one is covering the screen: "[app] isn't responding" → Wait,
+# "[app] keeps stopping" (after a crash) → Close app.
 dismiss_anr() {
-  if dump_ui && grep -q "isn't responding" "$OUT/ui.xml"; then
-    echo "a system ANR dialog is up — choosing Wait"
+  if dump_ui && grep -qE "isn't responding|keeps stopping" "$OUT/ui.xml"; then
+    echo "a system dialog is up — dismissing it"
     local xy
     xy=$(python3 - "$OUT/ui.xml" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+want = "Close app" if "keeps stopping" in xml else "Wait"
 for node in re.findall(r"<node [^>]*>", xml):
-    if 'text="Wait"' in node:
+    if f'text="{want}"' in node:
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", re.search(r' bounds="([^"]*)"', node).group(1)))
         print((x1 + x2) // 2, (y1 + y2) // 2); break
 PY
@@ -241,12 +243,12 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 
 echo "== whole-library lyrics lookup (Home ⋮ → allow mobile data → Get lyrics for all songs) =="
 BATCH="skipped"
-if tap_text "Lyrics options" "" 1007 157; then
+if tap_text "More options" "" 1007 157; then
   sleep 2
   # The emulator's network reads as metered; allow it so the batch isn't held back by Wi‑Fi-only.
   if tap_text "Lyrics over mobile data"; then BATCH="mobile data allowed ($LAST_TAP); "; else BATCH="could not toggle mobile data; "; fi
   sleep 2
-  if tap_text "Lyrics options" "" 1007 157; then
+  if tap_text "More options" "" 1007 157; then
     sleep 2
     if tap_text "Get lyrics for all songs"; then BATCH="${BATCH}started ($LAST_TAP)"; else BATCH="${BATCH}menu item not found"; fi
     sleep 2
@@ -257,13 +259,42 @@ if tap_text "Lyrics options" "" 1007 157; then
 fi
 report || FAILED=1
 
+echo "== sound boost (Home ⋮ → Sound boost (2×)) =="
+BOOST="skipped"
+if tap_text "More options" "" 1007 157; then
+  sleep 2
+  if tap_text "Sound boost (2×)"; then BOOST="toggled ($LAST_TAP)"; else BOOST="item not found"; fi
+  sleep 3
+fi
+report || FAILED=1
+
 echo "== let it play for 25 s =="
 sleep 25
 shot 06-still-playing
 report || FAILED=1
 adb shell dumpsys media_session 2>/dev/null | tr -d '\r' | grep -A 16 "package=$APP" | head -24 > "$OUT/media_session_end.txt" || true
 END_SESSION="$(grep -oE 'state=[0-9]+\([A-Z]+\)|position=[0-9]+' "$OUT/media_session_end.txt" | head -2 | tr '\n' ' ')"
-note "batch: $BATCH; after 25 s the media session reports: ${END_SESSION:-<none found>}; app pid: $(adb shell pidof "$APP" | tr -d '\r' | cut -d' ' -f1)"
+note "batch: $BATCH; sound boost: $BOOST; after 25 s the media session reports: ${END_SESSION:-<none found>}; app pid: $(adb shell pidof "$APP" | tr -d '\r' | cut -d' ' -f1)"
+
+echo "== crash reporter: force a crash, relaunch, expect the report dialog =="
+adb shell am crash "$APP" >/dev/null 2>&1 || true
+sleep 6
+dismiss_anr
+adb shell am start -W -n "$APP/.MainActivity" | grep -E "Status|Error" || true
+sleep 6
+dismiss_anr
+shot 07-crash-report
+CRASH_TEXTS="$(ui_texts)"
+if printf '%s' "$CRASH_TEXTS" | grep -q "closed unexpectedly"; then
+  if tap_text "Copy & close"; then sleep 2; fi
+  note "crash reporter: report dialog shown after a forced crash ($(printf '%s' "$CRASH_TEXTS" | grep -o 'Music crashed at[^|]*' | head -1 | cut -c1-40)); dialog gone after Copy: $(ui_texts | grep -q 'closed unexpectedly' && echo NO || echo yes)"
+else
+  echo "::error title=smoke::Crash-report dialog did not appear after a forced crash; screen shows: $(printf '%s' "$CRASH_TEXTS" | sed 's/%//g; s/::/;/g' | cut -c1-300)"
+  FAILED=1
+fi
+adb logcat -c
+sleep 2
+report || FAILED=1
 
 echo "logcat lines: $(collect_logcat; wc -l < "$OUT/logcat.txt")"
 grep -E " E AndroidRuntime| W Lyrics | E MediaSession|PlaybackException| F ExoPlayerImpl| E MediaPlayer|AndroidRuntime: " "$OUT/logcat.txt" | head -30 || true
