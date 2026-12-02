@@ -11,6 +11,7 @@ import androidx.media3.common.Player
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.playback.PlayerManager
 import com.offlinemusic.player.ui.UiMessage
+import com.offlinemusic.player.ui.pluralSongs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -141,6 +142,40 @@ class PlayerViewModel : ViewModel() {
         PlayerManager.playNext(context, track)
         attachListener()
         _messages.tryEmit(UiMessage("\"${track.title}\" plays next"))
+    }
+
+    /**
+     * Removes one item from the queue. Removing the song that is playing skips to whatever
+     * takes its place (the player fires a transition and [syncFromPlayer] re-syncs).
+     */
+    fun removeFromQueue(index: Int) {
+        val queue = _queue.value
+        if (index !in queue.indices) return
+        val removed = queue[index]
+        if (!PlayerManager.removeFromQueue(index)) return
+        _queue.value = queue.toMutableList().apply { removeAt(index) }
+        val current = _queueIndex.value
+        when {
+            index < current -> _queueIndex.value = current - 1
+            index == current && _queue.value.isEmpty() -> {
+                // That was the only song: nothing is loaded any more.
+                _queueIndex.value = 0
+                _currentTrack.value = null
+                _isPlaying.value = false
+                stopTicker()
+            }
+        }
+        _messages.tryEmit(UiMessage("Removed \"${removed.title}\" from the queue"))
+    }
+
+    /** Clears everything after the current song, which keeps playing. */
+    fun clearUpcoming() {
+        val current = _queueIndex.value
+        val upcoming = _queue.value.size - current - 1
+        if (upcoming <= 0) return
+        PlayerManager.clearUpcoming()
+        _queue.value = _queue.value.take(current + 1)
+        _messages.tryEmit(UiMessage("Cleared ${pluralSongs(upcoming)} from the queue"))
     }
 
     fun togglePlayPause(context: Context) {

@@ -98,7 +98,7 @@ The app needs to read the audio files on the phone:
   | ⏯ | Play / pause |
   | Shuffle | Plays the queue in random order (tap again to turn off) |
   | Repeat | Cycles **Off → All → One** (one = repeat this song) |
-  | Queue (top right) | Shows what plays next — tap any entry to jump to it |
+  | Queue (top right) | Shows what plays next — tap any entry to jump to it, ✕ removes it, **Clear upcoming** drops everything after the current song |
   | ▼ or back | Closes the screen; music keeps playing |
 
 - **Song menu (⋮)** on any row: **Add to Playlist**, **Play Next** (inserts the song right after
@@ -133,6 +133,7 @@ The same editor appears; songs already in that playlist are marked *Added*. Tap 
 
 **Playlist screen** — 2×2 artwork cover, song count and total running time, **Play**, **Shuffle**
 and **Add songs**. Swipe a song to the left to remove it; the message at the bottom offers **Undo**.
+**Touch & hold a song and drag** to move it into a new position — the new order is saved.
 
 **Rename or delete** — Library → Playlists → ⋮. Deleting a playlist only removes the list — your
 music files stay untouched.
@@ -159,6 +160,8 @@ Every action confirms itself with a short message at the bottom of the screen
 | Find a specific album or artist fast | **Search** tab → start typing; Albums and Artists get their own sections |
 | Take a song out of a playlist | Open the playlist → swipe the song left (or ⋮ → Add to Playlist → untick) |
 | Undo a removal | Tap **Undo** in the message at the bottom |
+| Change the order of songs in a playlist | Open the playlist → **touch & hold** a song → drag it up/down → release |
+| Drop a song from what plays next | Now Playing → **Queue** → ✕ on the song (or **Clear upcoming** for all of them) |
 | See a song's file details | Song ⋮ → **Song Info** |
 | Pick up new files I just copied | Home → **⟳** |
 | Stop the music | Pause from the notification shade or lock screen |
@@ -210,12 +213,13 @@ Every action confirms itself with a short message at the bottom of the screen
 - **Rescan** from the Home tab — re-queries MediaStore instantly; playlists (stored by MediaStore
   track ID) are never lost. A scan never blocks the UI: the previous library stays visible and a
   thin indicator shows progress.
+- **Queue editing** — remove any upcoming song, or clear everything after the current one.
 - **Playback** — shared ExoPlayer inside a `MediaSessionService`: background playback, lock-screen
   / notification / Bluetooth-headset controls, audio focus (pauses on calls), pause on headphone
   unplug, wake lock for local decoding, ±10 s seeks. Broken files are skipped automatically.
 - **Playlists (Room + Flow)** — unlimited playlists; `PlaylistEntity` + `PlaylistSongCrossRef(position)`
   for custom ordering; the built-in Favorites playlist is flagged in Room (DB v2 with a migration).
-  Create / rename / delete, duplicate names rejected, batch-add with **Select all / Deselect all**,
+  Create / rename / delete, duplicate names rejected, drag-to-reorder (persisted atomically), batch-add with **Select all / Deselect all**,
   **"Hide songs already in other playlists"** filter and per-song playlist-count badge, add a single
   song from its ⋮ menu, swipe-to-remove with **Undo**, 2×2 artwork covers. Every action reports back
   through a snackbar.

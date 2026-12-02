@@ -1,11 +1,13 @@
 package com.offlinemusic.player.data.repository
 
-import com.offlinemusic.player.data.db.PlaylistDao
+import androidx.room.withTransaction
+import com.offlinemusic.player.data.db.AppDatabase
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.db.PlaylistSongCrossRef
 import kotlinx.coroutines.flow.Flow
 
-class PlaylistRepository(private val dao: PlaylistDao) {
+class PlaylistRepository(private val database: AppDatabase) {
+    private val dao = database.playlistDao()
 
     fun observePlaylists(): Flow<List<PlaylistEntity>> = dao.observeAll()
 
@@ -70,6 +72,19 @@ class PlaylistRepository(private val dao: PlaylistDao) {
         }
         if (refs.isNotEmpty()) {
             dao.addSongs(refs)
+            dao.touch(playlistId, System.currentTimeMillis())
+        }
+    }
+
+    /**
+     * Persists a new order for a playlist: [orderedTrackIds] in the desired order become
+     * positions 0..n-1. One transaction, so a crash midway can't leave a half-reordered list.
+     */
+    suspend fun reorderPlaylist(playlistId: Long, orderedTrackIds: List<Long>) {
+        database.withTransaction {
+            orderedTrackIds.forEachIndexed { index, trackId ->
+                dao.updatePosition(playlistId, trackId, index)
+            }
             dao.touch(playlistId, System.currentTimeMillis())
         }
     }

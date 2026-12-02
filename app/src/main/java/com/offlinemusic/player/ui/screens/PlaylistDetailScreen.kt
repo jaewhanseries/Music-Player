@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -38,10 +39,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,6 +62,8 @@ import com.offlinemusic.player.data.model.formatDuration
 import com.offlinemusic.player.ui.components.PlaylistCoverGrid
 import com.offlinemusic.player.ui.components.SongMenuAction
 import com.offlinemusic.player.ui.components.SongRow
+import com.offlinemusic.player.ui.components.rememberReorderDragState
+import com.offlinemusic.player.ui.components.reorderDragHandle
 import com.offlinemusic.player.ui.theme.YtmError
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
@@ -72,12 +85,31 @@ fun PlaylistDetailScreen(
     onTrackClick: (Track) -> Unit,
     onTrackMenu: (Track, SongMenuAction) -> Unit,
     onRemoveTrack: (Track) -> Unit,
-    onAddSongsClick: () -> Unit
+    onAddSongsClick: () -> Unit,
+    /** New order after a drag; the owner persists it. */
+    onReorder: (orderedTrackIds: List<Long>) -> Unit = {}
 ) {
+    // Local copy that can be reordered instantly while dragging; reset whenever the
+    // persisted order (from the database) changes.
+    var order by remember(tracksInOrder) { mutableStateOf(tracksInOrder) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val dragState = rememberReorderDragState()
+
+    fun moveItem(fromKey: Any, toKey: Any) {
+        if (fromKey !is Long || toKey !is Long) return // header items aren't reorderable
+        val from = order.indexOfFirst { it.id == fromKey }
+        val to = order.indexOfFirst { it.id == toKey }
+        if (from < 0 || to < 0 || from == to) return
+        order = order.toMutableList().apply { add(to, removeAt(from)) }
+    }
+
     val totalDurationMs = remember(tracksInOrder) { tracksInOrder.sumOf { it.durationMs } }
     val songCountLabel = if (tracksInOrder.size == 1) "1 song" else "${tracksInOrder.size} songs"
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp)
     ) {
@@ -215,13 +247,14 @@ fun PlaylistDetailScreen(
         } else {
             item {
                 Text(
-                    text = if (playlist.isFavorites) "Swipe a song left or tap its ♥ to remove it" else "Swipe a song left to remove it",
+                    text = if (playlist.isFavorites) "Touch & hold a song to drag it into a new order · swipe left or tap ♥ to remove it"
+                    else "Swipe a song left to remove it · touch & hold a song to drag it into a new order",
                     color = YtmSecondaryText,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
             }
-            items(tracksInOrder, key = { it.id }) { track ->
+            items(order, key = { it.id }) { track ->
                 val dismissState = rememberSwipeToDismissBoxState()
                 LaunchedEffect(dismissState.currentValue) {
                     if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
@@ -230,9 +263,12 @@ fun PlaylistDetailScreen(
                         dismissState.reset()
                     }
                 }
+                val isDragging = dragState.draggingKey == track.id
                 SwipeToDismissBox(
                     state = dismissState,
-                    modifier = Modifier.animateItem(),
+                    // While dragging, the row must snap to its new slot (translation is applied
+                    // separately) and draw above its neighbours.
+                    modifier = if (isDragging) Modifier.zIndex(1f) else Modifier.animateItem(),
                     backgroundContent = {
                         Box(
                             modifier = Modifier
@@ -245,7 +281,7 @@ fun PlaylistDetailScreen(
                         }
                     },
                     enableDismissFromStartToEnd = false,
-                    enableDismissFromEndToStart = true
+                    enableDismissFromEndToStart = !dragState.isDragging
                 ) {
                     SongRow(
                         track = track,
@@ -254,7 +290,20 @@ fun PlaylistDetailScreen(
                         onClick = { onTrackClick(track) },
                         onMenuAction = { onTrackMenu(track, it) },
                         isFavorite = track.id in favoriteIds,
-                        onToggleFavorite = { onToggleFavorite(track) }
+                        onToggleFavorite = { onToggleFavorite(track) },
+                        modifier = Modifier
+                            .graphicsLayer { translationY = if (isDragging) dragState.dragOffsetY else 0f }
+                            .shadow(if (isDragging) 12.dp else 0.dp, RoundedCornerShape(12.dp))
+                            .background(if (isDragging) YtmSurfaceVariant else Color.Transparent, RoundedCornerShape(12.dp))
+                            .reorderDragHandle(
+                                state = dragState,
+                                key = track.id,
+                                listState = listState,
+                                scope = scope,
+                                haptics = haptics,
+                                onMove = { fromKey, toKey -> moveItem(fromKey, toKey) },
+                                onDragStopped = { onReorder(order.map { it.id }) }
+                            )
                     )
                 }
             }
