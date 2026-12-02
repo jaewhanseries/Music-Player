@@ -34,7 +34,7 @@ jobs:
       matrix:
         api-level: [34, 35]
     steps:
-      - name: Checkout (full history: the previous release is built from it)
+      - name: Checkout (full history — the previous release is built from it)
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
