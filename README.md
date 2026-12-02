@@ -115,6 +115,19 @@ The app needs to read the audio files on the phone:
   lock screen, the notification shade, or Bluetooth / headset buttons to pause, skip and seek.
   Music pauses automatically during phone calls and when headphones are unplugged, and resumes
   afterwards.
+- **Keep music playing (card on Home):** if something on the phone is likely to stop background
+  playback — notifications for Music are off, or the app is under battery optimisation — Home
+  shows a short card with **Allow** / **Unrestrict** buttons that open the matching settings
+  screen, plus the exact steps for Samsung, Xiaomi, vivo, OPPO and Huawei. **Not now** hides the
+  card for a week. No card means nothing needs changing.
+- **Sound boost (2×):** Home → **⋮** → **Sound boost (2×)** makes quiet songs about twice as
+  loud (+6 dB) on top of the phone's own volume. It stays on until you tap it again and is
+  remembered after a restart; if the phone doesn't provide the effect the entry reads *not
+  supported on this phone*. Heavily compressed songs can distort at full volume — turn the phone
+  down a notch then.
+- **If Music ever closes by itself:** start it again — it shows *Music closed unexpectedly* with
+  the exact point where it happened. **Copy & close** puts the report on the clipboard so you can
+  paste it into a bug report. Nothing is sent anywhere on its own.
 
 ### Playlists
 
@@ -191,6 +204,9 @@ phone** — once found, they display with no connection at all. Internet is used
 | Jump to a line of the lyrics | Tap that line |
 | Get lyrics for my whole library | Home → **⋮** → **Get lyrics for all songs** |
 | Keep lyrics downloads off mobile data | Home → **⋮** → leave **Lyrics over mobile data** unticked |
+| Make the music louder | Home → **⋮** → **Sound boost (2×)** (tap again to turn off) |
+| Stop the phone from pausing Music in the background | Home → **Keep music playing** card → **Unrestrict** / **Allow** (or see [Troubleshooting](#troubleshooting)) |
+| Report a crash | Relaunch Music → **Copy & close** in the *Music closed unexpectedly* dialog → paste it into the bug report |
 | See a song's file details | Song ⋮ → **Song Info** |
 | Pick up new files I just copied | Home → **⟳** |
 | Stop the music | Pause from the notification shade or lock screen |
@@ -203,6 +219,11 @@ phone** — once found, they display with no connection at all. Internet is used
   app lists `.mp3 .m4a .aac .flac .wav .ogg .opus` files that Android's media store marks as
   music — ringtones, voice memos and recordings are skipped on purpose. Copy the files to
   `Music/`, wait a few seconds for Android to index them, then tap **⟳** on Home.
+- **Music closes unexpectedly while playing.** Start the app again: it shows *Music closed
+  unexpectedly* with the app version, Android version, phone model and the stack trace of the
+  crash. **Copy & close** puts the report on the clipboard — paste it into a GitHub issue (or a
+  chat) so it can be fixed; nothing is uploaded on its own. If it keeps happening, note which
+  song(s) and file format(s), and whether it also happens in airplane mode.
 - **"App not installed" when updating.** The build's signature differs from the installed one
   (debug builds from different sources are signed with different keys). Install a build from the
   same source — `main` runs share one cached key. If that isn't possible, uninstall first; note
@@ -213,9 +234,16 @@ phone** — once found, they display with no connection at all. Internet is used
 - **No media controls in the notification shade.** Notifications were declined. Settings → Apps →
   Music → Notifications → allow.
 - **Music stops when the screen is off (some phones).** The phone's battery saver is killing the
-  app. Settings → Apps → Music → Battery → **Unrestricted** (Samsung: *Disabled* / *No restrictions*;
-  Xiaomi: *No restrictions* + "Start in background"; vivo/OPPO/realme: allow *Background* and
-  *High background power consumption*). Then remove Music from any "deep-sleep" list.
+  app. Home shows a *Keep music playing in the background* card when it detects this — tap
+  **Unrestrict** (or do it manually: Settings → Apps → Music → Battery → **Unrestricted**; Samsung:
+  *Disabled* / *No restrictions*; Xiaomi: *No restrictions* + "Start in background"; vivo/OPPO/realme:
+  allow *Background* and *High background power consumption*). Then remove Music from any
+  "deep-sleep" list.
+- **"Sound boost — not supported on this phone".** The phone's audio framework doesn't provide
+  Android's loudness effect (some custom ROMs). The entry is disabled; there is nothing to set.
+- **Sound boost sounds harsh or distorted.** Lower the phone's volume one or two steps — the
+  effect adds about 6 dB, and heavily compressed tracks can clip at maximum volume — or switch
+  the boost off (Home → ⋮).
 - **Music pauses when another app plays a sound.** That's Android audio focus — playback resumes
   when the other app is done. Phone calls behave the same way.
 - **A song disappeared from a playlist.** The file was moved or deleted; playlists reference the
@@ -254,6 +282,18 @@ phone** — once found, they display with no connection at all. Internet is used
 - **Playback** — shared ExoPlayer inside a `MediaSessionService`: background playback, lock-screen
   / notification / Bluetooth-headset controls, audio focus (pauses on calls), pause on headphone
   unplug, wake lock for local decoding, ±10 s seeks. Broken files are skipped automatically.
+- **Crash reporter (offline)** — an uncaught exception is written to app storage with the app /
+  Android / device info and the stack trace (`diagnostics/CrashLog`, chained to the previous
+  handler); the next launch shows it in a dialog with **Copy & close** and then deletes it.
+  Nothing is uploaded.
+- **Sound boost (2×)** — optional +6 dB via Android's `LoudnessEnhancer` attached to the player's
+  audio session (`playback/SoundBoost`), toggled from Home ⋮, remembered in SharedPreferences,
+  re-attached on every audio-session change and released with the player; *not supported on this
+  phone* when the ROM lacks the effect (`AudioEffect.queryEffects`).
+- **Background-playback check** — `playback/BackgroundPlayback` evaluates the notification
+  permission and `PowerManager.isIgnoringBatteryOptimizations`; a Home card with **Allow** /
+  **Unrestrict** (`ACTION_APP_NOTIFICATION_SETTINGS` / `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`,
+  falling back to the app-details page) and brand-specific steps; *Not now* hides it for 7 days.
 - **Playlists (Room + Flow)** — unlimited playlists; `PlaylistEntity` + `PlaylistSongCrossRef(position)`
   for custom ordering; the built-in Favorites playlist is flagged in Room (DB v2 with a migration).
   Create / rename / delete, duplicate names rejected, drag-to-reorder (persisted atomically), batch-add with **Select all / Deselect all**,
@@ -267,7 +307,8 @@ phone** — once found, they display with no connection at all. Internet is used
 - **Navigation** — bottom bar with **Home / Library / Search**; back gesture closes overlays
   (queue, Now Playing, playlist) before leaving the app.
 - **Android 17 (API 37) compliance** — `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `READ_MEDIA_AUDIO`,
-  `READ_EXTERNAL_STORAGE (maxSdk 32)`, `POST_NOTIFICATIONS`, `WAKE_LOCK`; `MediaSessionService`
+  `READ_EXTERNAL_STORAGE (maxSdk 32)`, `POST_NOTIFICATIONS`, `WAKE_LOCK`,
+  `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (for the battery dialog only); `MediaSessionService`
   with `foregroundServiceType="mediaPlayback"`, immutable `MediaSession`.
 - **Adaptive launcher icon** — artwork in the 72 dp safe zone, per-density mipmaps, monochrome
   layer for themed icons (Android 13+).
@@ -294,8 +335,9 @@ phone** — once found, they display with no connection at all. Internet is used
 A second workflow, **Smoke test (emulator)**, runs on pull requests that touch the app: it
 builds the debug APK, boots Android 14 and 15 emulators, installs the build *over the previous
 release* (so the database migration runs on real data), indexes a generated audio file, taps it
-to play, opens Now Playing and the lyrics screen, runs the library-wide lyrics lookup and fails
-— with the crash trace in the run summary — if the app crashed at any point. It also runs on
+to play, opens Now Playing and the lyrics screen, runs the library-wide lyrics lookup, toggles
+the sound boost, forces a crash and checks that the crash-report dialog appears on the next
+launch, and fails — with the crash trace in the run summary — if the app crashed at any point. It also runs on
 every push to `arena/**` branches and manually (*Run workflow*).
 
 ### Build the APK — Option A: GitHub Actions (no local Android setup)
