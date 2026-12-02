@@ -141,9 +141,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/OfflineMusic-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Music-debug.apk
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then
-            cp app/build/outputs/apk/release/app-release.apk dist/OfflineMusic-release.apk
+            cp app/build/outputs/apk/release/app-release.apk dist/Music-release.apk
           fi
           BUILD_TOOLS_DIR="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
           for apk in dist/*.apk; do
@@ -158,8 +158,8 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
         with:
-          name: OfflineMusic-debug
-          path: dist/OfflineMusic-debug.apk
+          name: Music-debug
+          path: dist/Music-debug.apk
           archive: false
           if-no-files-found: error
 
@@ -167,8 +167,8 @@ jobs:
         if: steps.signing.outputs.enabled == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: OfflineMusic-release
-          path: dist/OfflineMusic-release.apk
+          name: Music-release
+          path: dist/Music-release.apk
           archive: false
           if-no-files-found: error
 
@@ -178,13 +178,13 @@ jobs:
         run: |
           {
             echo "### APK build"
-            if [ -f dist/OfflineMusic-debug.apk ]; then
-              echo "- ✅ Debug APK (installable): \`dist/OfflineMusic-debug.apk\` ($(du -h dist/OfflineMusic-debug.apk | cut -f1))"
+            if [ -f dist/Music-debug.apk ]; then
+              echo "- ✅ Debug APK (installable): \`dist/Music-debug.apk\` ($(du -h dist/Music-debug.apk | cut -f1))"
             else
               echo "- ❌ Debug APK: not produced"
             fi
-            if [ -f dist/OfflineMusic-release.apk ]; then
-              echo "- ✅ Signed release APK (installable): \`dist/OfflineMusic-release.apk\` ($(du -h dist/OfflineMusic-release.apk | cut -f1))"
+            if [ -f dist/Music-release.apk ]; then
+              echo "- ✅ Signed release APK (installable): \`dist/Music-release.apk\` ($(du -h dist/Music-release.apk | cut -f1))"
             else
               echo "- ℹ️ Release APK: skipped (no \`OFFLINE_MUSIC_KEYSTORE_*\` secrets — see README)"
             fi
@@ -219,5 +219,5 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "Offline Music $TAG" --generate-notes
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "Music $TAG" --generate-notes
           fi

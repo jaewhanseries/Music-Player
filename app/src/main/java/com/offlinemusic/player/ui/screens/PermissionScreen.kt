@@ -27,8 +27,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.offlinemusic.player.R
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
@@ -37,6 +39,7 @@ import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
 @Composable
 fun PermissionScreen(onRequestPermission: () -> Unit) {
     val context = LocalContext.current
+    val appName = stringResource(R.string.app_name)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -68,7 +71,7 @@ fun PermissionScreen(onRequestPermission: () -> Unit) {
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "Offline Music reads the audio files on this device to build your library. " +
+            "$appName reads the audio files on this device to build your library. " +
                 "Nothing is uploaded — everything stays on your phone.",
             color = YtmSecondaryText,
             style = MaterialTheme.typography.bodyMedium,

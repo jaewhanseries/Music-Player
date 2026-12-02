@@ -1,4 +1,4 @@
-# Offline Music Player — Android 17 (API 37)
+# Music — offline Android music player (Android 17 / API 37)
 
 A complete, production-ready **offline** music player in **Kotlin + Jetpack Compose (Material 3)**,
 styled after YouTube Music's dark UI. It automatically scans every audio file on your phone
@@ -58,7 +58,7 @@ and lets you build unlimited custom playlists with Room — no internet, no acco
 1. Push this project to a GitHub repository. Every push to `main`/`master` (and every PR)
    runs the **Build APK** workflow; you can also start it manually from the **Actions** tab
    on any branch (**Run workflow**).
-2. When it finishes (~3 min), open the run and download the artifact **`OfflineMusic-debug.apk`**.
+2. When it finishes (~3 min), open the run and download the artifact **`Music-debug.apk`**.
    It is a normal, *installable* APK (signed with the debug key, verified with `apksigner`
    during the run) — copy it to your phone and open it, or `adb install -r` it.
 
@@ -101,7 +101,7 @@ Install on a device (Android 8.0+; fully tested target is Android 17):
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Then launch **Offline Music**, grant audio permission, and your library appears automatically.
+Then launch **Music**, grant audio permission, and your library appears automatically.
 
 ### Signed release APKs (optional)
 
@@ -168,6 +168,11 @@ app/src/main/java/com/offlinemusic/player/
     ├── viewmodels/                  # LibraryViewModel, PlayerViewModel
     ├── components/                  # SongRow, MiniPlayer, NowPlayingSheet, artwork, bottom sheets
     └── screens/                     # Home, Library, Search, PlaylistDetail, Permission
+app/src/main/res/
+├── drawable/ic_launcher_background.xml   # Adaptive-icon background (deep navy)
+├── mipmap-anydpi-v26/             # Adaptive launcher icon (background + foreground + monochrome layers)
+├── mipmap-{mdpi…xxxhdpi}/         # Launcher artwork (foreground) + monochrome note silhouette, per density
+└── values/strings.xml             # App display name ("Music")
 ```
 
 ## Notes & troubleshooting
@@ -177,7 +182,7 @@ app/src/main/java/com/offlinemusic/player/
 - **Empty library?** Put audio files in `Music/` or `Download/`, then tap the refresh icon.
   Files must be recognised by MediaStore as music (`IS_MUSIC`).
 - **Permission denied?** Re-open the app and tap “Grant permission”, or go to
-  Settings → Apps → Offline Music → Permissions → Music & audio.
+  Settings → Apps → Music → Permissions → Music & audio.
 - **Android 17 notifications:** the media notification requires `POST_NOTIFICATIONS`;
   playback itself works even if you deny it, but controls in the shade need the permission.
 - **Playlists after a rescan:** playlists reference MediaStore IDs, so deleting/adding files

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive-icon background: deep navy matched to the launcher artwork. Only ever
+     glimpsed at the extreme corners (or during launcher parallax) because the artwork
+     fills the 72dp safe zone. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#030303" />
+    <solid android:color="#0B0224" />
 </shape>
