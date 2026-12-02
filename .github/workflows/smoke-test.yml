@@ -38,7 +38,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [34, 35, 37]
+        # `default` is the AOSP image; for the newest API level only the Google-APIs image is
+        # published, so the Android 17 leg uses that.
+        include:
+          - api-level: 34
+            target: default
+          - api-level: 35
+            target: default
+          - api-level: 37
+            target: google_apis
     steps:
       - name: Checkout (full history — the previous release is built from it)
         uses: actions/checkout@v7
@@ -118,7 +126,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
-          target: default
+          target: ${{ matrix.target }}
           arch: x86_64
           profile: pixel_6
           force-avd-create: true

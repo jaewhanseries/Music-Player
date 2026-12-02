@@ -25,6 +25,11 @@ used only as a fallback if `startService()` throws `IllegalStateException`
 (app in the background on Android 8+), and even then only when a track is
 about to be played.
 
+(The deeper reason Media3 never called `startForeground()` is §8 — the session
+was never registered with the service. With that fixed, a `startForegroundService()`
+start would in fact work while a readable file is queued, but the plain start
+stays: it is the one that cannot kill the app over a broken file.)
+
 ## 2. Unhandled player errors
 
 **Symptom:** selecting a corrupt or unsupported file crashed the app.
@@ -99,3 +104,31 @@ song can legitimately appear more than once after "Play next". Compose throws
   before leaving the app.
 - Permission is re-checked on resume so granting it in system Settings works
   without a restart.
+
+## 8. Playback died in the background — the service was never a foreground service
+
+**Symptom (real phones):** music stops when the screen turns off or shortly
+after switching to another app; no media notification / lock-screen controls.
+
+**Cause:** `MediaSessionService` only tracks a session for its notification —
+and only calls `startForeground()` while that session's player is playing —
+once the session has been *added* to the service. That normally happens
+implicitly when a `MediaController` connects (`onGetSession` → `addSession`).
+This app has no `MediaController`: the UI drives the same in-process
+`ExoPlayer` that the session wraps, so nothing ever bound to the service. The
+session was a valid *media session* (other apps could see it, `dumpsys
+media_session` listed it as active) but the service itself stayed an ordinary
+started service in the background: no notification, no foreground promotion.
+Playback relied on ExoPlayer's wake lock alone, which Android's process
+management and OEM battery savers do not honour for long.
+
+This is also why §1 happened: with a `startForegroundService()` start, Media3
+had no registered session to promote, so `startForeground()` was never called.
+
+**Fix:** `PlaybackService.onCreate()` calls `addSession(session)` right after
+building it. Media3 now shows the media notification, promotes the service to
+the foreground (`mediaPlayback` type) whenever the player is actually playing,
+and keeps it there for the 10-minute grace period after a pause.
+`onTaskRemoved` keeps the service while playing and stops it cleanly when
+paused; `onDestroy` releases the session (and the idle player through
+`releaseIfIdle()`).
