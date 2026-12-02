@@ -64,6 +64,8 @@ fun PlaylistDetailScreen(
     tracksInOrder: List<Track>,
     currentTrackId: Long?,
     isPlaying: Boolean,
+    favoriteIds: Set<Long>,
+    onToggleFavorite: (Track) -> Unit,
     onBack: () -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
@@ -147,6 +149,14 @@ fun PlaylistDetailScreen(
                         Text("Shuffle", color = YtmPrimaryText)
                     }
                 }
+                if (playlist.isFavorites) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Tap ♥ on any song to add it here",
+                        color = YtmSecondaryText,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                } else {
                 Spacer(Modifier.height(8.dp))
                 FilledTonalButton(
                     onClick = onAddSongsClick,
@@ -158,6 +168,7 @@ fun PlaylistDetailScreen(
                     Icon(Icons.Filled.Add, contentDescription = null, tint = YtmPrimaryText, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Add songs", color = YtmPrimaryText)
+                }
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -171,28 +182,40 @@ fun PlaylistDetailScreen(
                         .padding(horizontal = 32.dp, vertical = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(YtmIcons.PlaylistAdd, contentDescription = null, tint = YtmSecondaryText, modifier = Modifier.size(56.dp))
+                    Icon(
+                        if (playlist.isFavorites) YtmIcons.HeartOutline else YtmIcons.PlaylistAdd,
+                        contentDescription = null,
+                        tint = YtmSecondaryText,
+                        modifier = Modifier.size(56.dp)
+                    )
                     Spacer(Modifier.height(12.dp))
-                    Text("No songs yet", color = YtmPrimaryText, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (playlist.isFavorites) "No favorites yet" else "No songs yet",
+                        color = YtmPrimaryText,
+                        style = MaterialTheme.typography.titleMedium
+                    )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Add songs from your library, or swipe a song left to remove it later.",
+                        if (playlist.isFavorites) "Tap ♥ on any song — in a list or in Now Playing — and it will appear here."
+                        else "Add songs from your library, or swipe a song left to remove it later.",
                         color = YtmSecondaryText,
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.height(12.dp))
-                    TextButton(onClick = onAddSongsClick) {
-                        Icon(Icons.Filled.Add, contentDescription = null, tint = YtmPrimaryText)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Add songs", color = YtmPrimaryText)
+                    if (!playlist.isFavorites) {
+                        Spacer(Modifier.height(12.dp))
+                        TextButton(onClick = onAddSongsClick) {
+                            Icon(Icons.Filled.Add, contentDescription = null, tint = YtmPrimaryText)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Add songs", color = YtmPrimaryText)
+                        }
                     }
                 }
             }
         } else {
             item {
                 Text(
-                    text = "Swipe a song left to remove it",
+                    text = if (playlist.isFavorites) "Swipe a song left or tap its ♥ to remove it" else "Swipe a song left to remove it",
                     color = YtmSecondaryText,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -229,7 +252,9 @@ fun PlaylistDetailScreen(
                         isCurrent = track.id == currentTrackId,
                         isPlaying = isPlaying,
                         onClick = { onTrackClick(track) },
-                        onMenuAction = { onTrackMenu(track, it) }
+                        onMenuAction = { onTrackMenu(track, it) },
+                        isFavorite = track.id in favoriteIds,
+                        onToggleFavorite = { onToggleFavorite(track) }
                     )
                 }
             }

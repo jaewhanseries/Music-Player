@@ -16,6 +16,17 @@ class PlaylistRepository(private val dao: PlaylistDao) {
     /** Current member ids of a playlist, for one-off checks (duplicate detection). */
     suspend fun getTrackIdsOnce(playlistId: Long): List<Long> = dao.getTrackIdsOnce(playlistId)
 
+    /**
+     * Returns the id of the built-in Favorites playlist, creating it on first use.
+     * Safe to call repeatedly (every toggle goes through it).
+     */
+    suspend fun ensureFavoritesPlaylist(): Long {
+        dao.getFavorites()?.let { return it.id }
+        return dao.insert(
+            PlaylistEntity(name = PlaylistEntity.FAVORITES_NAME, isFavorites = true)
+        )
+    }
+
     /** Creates a playlist and (optionally) its initial songs in the given order. */
     suspend fun createPlaylist(name: String, trackIds: List<Long> = emptyList()): Long {
         val trimmed = name.trim().ifBlank { "Untitled Playlist" }

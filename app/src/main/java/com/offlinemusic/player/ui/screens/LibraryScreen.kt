@@ -71,8 +71,10 @@ fun LibraryScreen(
     isScanning: Boolean,
     currentTrackId: Long?,
     isPlaying: Boolean,
+    favoriteIds: Set<Long>,
     onTrackClick: (Track) -> Unit,
     onTrackMenu: (Track, SongMenuAction) -> Unit,
+    onToggleFavorite: (Track) -> Unit,
     onPlaylistClick: (PlaylistEntity) -> Unit,
     onCreatePlaylist: () -> Unit,
     onAddSongsToPlaylist: (PlaylistEntity) -> Unit,
@@ -166,7 +168,9 @@ fun LibraryScreen(
                             isCurrent = track.id == currentTrackId,
                             isPlaying = isPlaying,
                             onClick = { onTrackClick(track) },
-                            onMenuAction = { onTrackMenu(track, it) }
+                            onMenuAction = { onTrackMenu(track, it) },
+                            isFavorite = track.id in favoriteIds,
+                            onToggleFavorite = { onToggleFavorite(track) }
                         )
                     }
                 }
@@ -223,6 +227,17 @@ fun LibraryScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            if (playlist.isFavorites) {
+                                // Built-in: not renameable/deletable, songs are managed with ♥.
+                                Icon(
+                                    YtmIcons.HeartFilled,
+                                    contentDescription = "Favorites",
+                                    tint = YtmAccent,
+                                    modifier = Modifier
+                                        .padding(horizontal = 16.dp)
+                                        .size(20.dp)
+                                )
+                            } else {
                             Box {
                                 IconButton(onClick = { menuExpanded = true }) {
                                     Icon(Icons.Filled.MoreVert, contentDescription = "Playlist options for ${playlist.name}", tint = YtmSecondaryText)
@@ -257,6 +272,7 @@ fun LibraryScreen(
                                         }
                                     )
                                 }
+                            }
                             }
                         }
                     }
