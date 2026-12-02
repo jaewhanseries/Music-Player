@@ -96,7 +96,7 @@ kotlin {
 }
 
 logger.lifecycle(
-    "Offline Music: release signing " +
+    "Music: release signing " +
         if (releaseKeystore != null) "CONFIGURED (${releaseKeystore.name})" else "not configured (debug builds only)"
 )
 
