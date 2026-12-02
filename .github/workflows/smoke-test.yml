@@ -1,0 +1,87 @@
+name: Smoke test (emulator)
+
+# Builds the debug APK, boots an Android emulator, installs the app, plays a song, opens the
+# lyrics screen and fails on any crash (FATAL EXCEPTION in logcat). The crash trace is also
+# emitted as workflow annotations, which are readable through the GitHub API.
+
+on:
+  push:
+    branches: ['arena/**']
+    paths:
+      - 'app/**'
+      - '.github/workflows/smoke-test.*'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/smoke-test.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Install, play, check logcat
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      # Same SDK situation as build-apk.yml: the runner image ships the SDK (API 37 platform,
+      # build-tools) with ANDROID_HOME set.
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_HOME:-}" ] || [ ! -d "$ANDROID_HOME" ]; then
+            echo "::error::ANDROID_HOME is not set — this workflow relies on the Android SDK bundled with GitHub's ubuntu runner images."
+            exit 1
+          fi
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace --no-daemon --console=plain 2>&1 | tee build.log
+
+      - name: Surface compiler/build errors
+        if: failure()
+        shell: bash
+        run: |
+          grep -nE '^e: |error: |What went wrong|^> Task .* FAILED|^Execution failed|Unresolved reference|FAILURE: Build' build.log | head -n 40 | sed 's/^/::error title=build::/' || true
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the smoke test on an emulator
+        uses: reactivecircus/android-emulator-runner@v3
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          force-avd-create: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot
+          script: bash .github/workflows/smoke-test.sh
+
+      - name: Upload screenshots and logcat
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-test
+          path: smoke/
+          if-no-files-found: ignore
+          retention-days: 14

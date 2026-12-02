@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.offlinemusic.player.data.db.LyricsEntity
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -85,7 +87,15 @@ class LyricsViewModel(
             if (track == null) {
                 flowOf<LyricsUi?>(null)
             } else {
-                repository.observe(track.id).map { entity -> toUi(track.id, entity) }
+                // Lyrics are a bonus on top of playback: a database hiccup must never reach
+                // the collectors (an uncaught exception there would crash the app) — it just
+                // reads as "nothing yet".
+                repository.observe(track.id)
+                    .map { entity -> toUi(track.id, entity) }
+                    .catch {
+                        Log.w(TAG, "lyrics query failed", it)
+                        emit(null)
+                    }
             }
         }
         .combine(loadingTrackId) { ui, loadingId ->
@@ -100,9 +110,16 @@ class LyricsViewModel(
     init {
         viewModelScope.launch {
             currentTrack.collect { track ->
-                if (track != null && _autoFetch.value && repository.cached(track.id) == null) {
-                    fetch(track, userInitiated = false)
+                if (track == null || !_autoFetch.value) return@collect
+                val cached = try {
+                    repository.cached(track.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    Log.w(TAG, "lyrics cache check failed", e)
+                    null
                 }
+                if (cached == null) fetch(track, userInitiated = false)
             }
         }
     }
@@ -137,7 +154,10 @@ class LyricsViewModel(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Throwable, not Exception: a lyrics problem of *any* kind (even a class-linking
+                // error on an odd device) must never take the app or playback down with it.
+                Log.w(TAG, "lyrics lookup failed", e)
                 if (userInitiated) {
                     _messages.tryEmit(UiMessage("Couldn't load lyrics: ${e.message ?: "unknown error"}", isError = true))
                 }
@@ -168,7 +188,14 @@ class LyricsViewModel(
             var found = 0
             var stopMessage: String? = null
             try {
-                val lookedUp = repository.lookedUpTrackIds().toSet()
+                val lookedUp = try {
+                    repository.lookedUpTrackIds().toSet()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    Log.w(TAG, "lyrics batch: cache read failed", e)
+                    emptySet()
+                }
                 val todo = tracks.filter { it.id !in lookedUp }
                 if (todo.isEmpty()) {
                     _messages.tryEmit(UiMessage("Every song has already been looked up"))
@@ -183,7 +210,8 @@ class LyricsViewModel(
                         repository.getOrFetch(track).lookup
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (e: Exception) {
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "lyrics batch: lookup failed", e)
                         LyricsLookup.Unavailable(e.message ?: "error")
                     }
                     when (lookup) {
@@ -223,25 +251,40 @@ class LyricsViewModel(
     private fun isOnline(): Boolean = networkCapabilities() != null
 
     private fun isNetworkAllowed(requireUnmetered: Boolean): Boolean {
-        val capabilities = networkCapabilities() ?: return false
+        if (networkCapabilities() == null) return false
         if (!requireUnmetered) return true
-        val manager = getApplication<Application>().getSystemService(ConnectivityManager::class.java) ?: return false
-        return !manager.isActiveNetworkMetered
+        return try {
+            val manager = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
+            manager == null || !manager.isActiveNetworkMetered
+        } catch (e: Throwable) {
+            Log.w(TAG, "metered state unavailable", e)
+            false
+        }
     }
 
     /** Capabilities of the current network, or null when there is no usable connection. */
     private fun networkCapabilities(): NetworkCapabilities? {
-        val manager = getApplication<Application>().getSystemService(ConnectivityManager::class.java) ?: return null
-        val network = manager.activeNetwork ?: return null
-        val capabilities = manager.getNetworkCapabilities(network) ?: return null
-        return if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) capabilities else null
+        return try {
+            val manager = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
+            val network = manager?.activeNetwork
+            val capabilities = network?.let { manager.getNetworkCapabilities(it) }
+            if (capabilities != null && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                capabilities
+            } else {
+                null
+            }
+        } catch (e: Throwable) {
+            // OEM-specific ConnectivityManager quirks: treat as "no network" rather than crash.
+            Log.w(TAG, "network state unavailable", e)
+            null
+        }
     }
 
     private fun toUi(trackId: Long, entity: LyricsEntity?): LyricsUi {
         if (entity == null) return LyricsUi(trackId = trackId)
         return LyricsUi(
             trackId = trackId,
-            syncedLines = entity.syncedLyrics?.let { parseLrc(it) }.orEmpty(),
+            syncedLines = entity.syncedLyrics?.let { runCatching { parseLrc(it) }.getOrDefault(emptyList()) }.orEmpty(),
             plainLines = entity.plainLyrics?.let { plainLines(it) }.orEmpty(),
             instrumental = entity.instrumental,
             notFound = entity.notFound,
@@ -250,6 +293,7 @@ class LyricsViewModel(
     }
 
     private companion object {
+        const val TAG = "Lyrics"
         const val PREFS = "lyrics_settings"
         const val KEY_AUTO_FETCH = "auto_fetch"
         const val KEY_WIFI_ONLY = "wifi_only"
