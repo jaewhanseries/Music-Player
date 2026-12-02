@@ -2,6 +2,7 @@ package com.offlinemusic.player.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +23,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -57,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.db.PlaylistEntity
+import com.offlinemusic.player.data.model.PlaylistSort
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.model.formatDuration
 import com.offlinemusic.player.ui.components.PlaylistCoverGrid
@@ -64,10 +70,11 @@ import com.offlinemusic.player.ui.components.SongMenuAction
 import com.offlinemusic.player.ui.components.SongRow
 import com.offlinemusic.player.ui.components.rememberReorderDragState
 import com.offlinemusic.player.ui.components.reorderDragHandle
-import com.offlinemusic.player.ui.theme.YtmError
+import com.offlinemusic.player.ui.theme.YtmAccent
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
+import com.offlinemusic.player.ui.theme.YtmSurfaceElevated
 import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -87,7 +94,9 @@ fun PlaylistDetailScreen(
     onRemoveTrack: (Track) -> Unit,
     onAddSongsClick: () -> Unit,
     /** New order after a drag; the owner persists it. */
-    onReorder: (orderedTrackIds: List<Long>) -> Unit = {}
+    onReorder: (orderedTrackIds: List<Long>) -> Unit = {},
+    /** Sort switched via the header's "Sort" menu (automatic A→Z or custom order). */
+    onSortChange: (PlaylistSort) -> Unit = {}
 ) {
     // Local copy that can be reordered instantly while dragging; reset whenever the
     // persisted order (from the database) changes.
@@ -202,6 +211,8 @@ fun PlaylistDetailScreen(
                     Text("Add songs", color = YtmPrimaryText)
                 }
                 }
+                Spacer(Modifier.height(4.dp))
+                PlaylistSortMenu(sort = playlist.sort, onSortChange = onSortChange)
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -247,8 +258,11 @@ fun PlaylistDetailScreen(
         } else {
             item {
                 Text(
-                    text = if (playlist.isFavorites) "Touch & hold a song to drag it into a new order · swipe left or tap ♥ to remove it"
-                    else "Swipe a song left to remove it · touch & hold a song to drag it into a new order",
+                    text = when {
+                        playlist.sort == PlaylistSort.TITLE -> "Sorted A→Z by title · swipe a song left to remove it"
+                        playlist.isFavorites -> "Touch & hold a song to drag it into a new order · swipe left or tap ♥ to remove it"
+                        else -> "Swipe a song left to remove it · touch & hold a song to drag it into a new order"
+                    },
                     color = YtmSecondaryText,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -264,20 +278,27 @@ fun PlaylistDetailScreen(
                     }
                 }
                 val isDragging = dragState.draggingKey == track.id
+                val customOrder = playlist.sort == PlaylistSort.CUSTOM
+                val rowModifier = Modifier
+                    .graphicsLayer { translationY = if (isDragging) dragState.dragOffsetY else 0f }
+                    .shadow(if (isDragging) 12.dp else 0.dp, RoundedCornerShape(12.dp))
+                    .background(if (isDragging) YtmSurfaceVariant else Color.Transparent, RoundedCornerShape(12.dp))
                 SwipeToDismissBox(
                     state = dismissState,
                     // While dragging, the row must snap to its new slot (translation is applied
                     // separately) and draw above its neighbours.
                     modifier = if (isDragging) Modifier.zIndex(1f) else Modifier.animateItem(),
+                    // Neutral surface behind the sliding row — no alarm colour for a reversible action
+                    // (the message at the bottom offers Undo).
                     backgroundContent = {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(YtmError)
+                                .background(YtmSurfaceElevated)
                                 .padding(horizontal = 20.dp),
                             contentAlignment = Alignment.CenterEnd
                         ) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Remove", tint = Color.White)
+                            Icon(Icons.Filled.Delete, contentDescription = "Remove", tint = YtmPrimaryText)
                         }
                     },
                     enableDismissFromStartToEnd = false,
@@ -291,21 +312,58 @@ fun PlaylistDetailScreen(
                         onMenuAction = { onTrackMenu(track, it) },
                         isFavorite = track.id in favoriteIds,
                         onToggleFavorite = { onToggleFavorite(track) },
-                        modifier = Modifier
-                            .graphicsLayer { translationY = if (isDragging) dragState.dragOffsetY else 0f }
-                            .shadow(if (isDragging) 12.dp else 0.dp, RoundedCornerShape(12.dp))
-                            .background(if (isDragging) YtmSurfaceVariant else Color.Transparent, RoundedCornerShape(12.dp))
-                            .reorderDragHandle(
-                                state = dragState,
-                                key = track.id,
-                                listState = listState,
-                                scope = scope,
-                                haptics = haptics,
-                                onMove = { fromKey, toKey -> moveItem(fromKey, toKey) },
-                                onDragStopped = { onReorder(order.map { it.id }) }
-                            )
+                        // Dragging only makes sense in Custom order; a Title-sorted playlist is A→Z.
+                        modifier = if (customOrder) rowModifier.reorderDragHandle(
+                            state = dragState,
+                            key = track.id,
+                            listState = listState,
+                            scope = scope,
+                            haptics = haptics,
+                            onMove = { fromKey, toKey -> moveItem(fromKey, toKey) },
+                            onDragStopped = { onReorder(order.map { it.id }) }
+                        ) else rowModifier
                     )
                 }
+            }
+        }
+    }
+}
+
+/** "Sort: Title ▾" — switches the playlist between automatic A→Z order and its custom order. */
+@Composable
+private fun PlaylistSortMenu(sort: PlaylistSort, onSortChange: (PlaylistSort) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            modifier = Modifier
+                .clickable { expanded = true }
+                .heightIn(min = 40.dp)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Sort", color = YtmSecondaryText, style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.width(6.dp))
+            Text(sort.label, color = YtmPrimaryText, style = MaterialTheme.typography.labelLarge)
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = "Sort by", tint = YtmPrimaryText)
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = YtmSurfaceElevated
+        ) {
+            PlaylistSort.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    trailingIcon = if (option == sort) ({
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = YtmAccent)
+                    }) else {
+                        null
+                    },
+                    onClick = {
+                        expanded = false
+                        onSortChange(option)
+                    }
+                )
             }
         }
     }

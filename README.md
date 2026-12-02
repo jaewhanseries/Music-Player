@@ -150,7 +150,12 @@ The same editor appears; songs already in that playlist are marked *Added*. Tap 
 
 **Playlist screen** — 2×2 artwork cover, song count and total running time, **Play**, **Shuffle**
 and **Add songs**. Swipe a song to the left to remove it; the message at the bottom offers **Undo**.
-**Touch & hold a song and drag** to move it into a new position — the new order is saved.
+
+**Sort** — tap **Sort: Title ▾** under the buttons. *Title* keeps the playlist **automatically
+A→Z**: songs added later land in their alphabetical slot, so it stays sorted as it grows. *Custom
+order* is your own order — **touch & hold a song and drag** to move it; the new order is saved.
+(Switching back to *Title* never loses the custom order.) Playlists created before this setting
+start in *Title* order.
 
 **Rename or delete** — Library → Playlists → ⋮. Deleting a playlist only removes the list — your
 music files stay untouched.
@@ -188,6 +193,7 @@ phone** — once found, they display with no connection at all. Internet is used
 | Queue a song right after this one | Song ⋮ → **Play Next** |
 | Like a song | Tap the **♥** on its row (or next to the title in Now Playing) |
 | See my liked songs | Library → **Playlists** → **Favorites** (also the first tile on Home) |
+| Keep a playlist sorted A→Z / use my own order | Open the playlist → **Sort: Title ▾** → *Title* / *Custom order* |
 | Unlike a song | Tap the filled ♥ again — **Undo** is offered if it was a mistake |
 | Make a new playlist from scratch | Home → *New Playlist* tile (or Library → Playlists → **New Playlist**) |
 | Put a song in a playlist | Song ⋮ → **Add to Playlist** |

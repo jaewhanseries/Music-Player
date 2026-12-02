@@ -8,6 +8,7 @@ import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.db.PlaylistSongCrossRef
 import com.offlinemusic.player.data.model.Album
 import com.offlinemusic.player.data.model.Artist
+import com.offlinemusic.player.data.model.PlaylistSort
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.repository.MusicRepository
 import com.offlinemusic.player.data.repository.PlaylistRepository
@@ -124,14 +125,28 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 .sortedBy { it.name.lowercase() }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Ordered tracks for one playlist (empty while the library is still scanning). */
-    fun playlistTracks(playlistId: Long): List<Track> {
-        val ids = crossRefs.value
-            .filter { it.playlistId == playlistId }
-            .sortedBy { it.position }
-            .map { it.trackId }
+    /**
+     * Songs of one playlist in its own order (empty while the library is still scanning):
+     * A→Z by title when the playlist is set to [PlaylistSort.TITLE], otherwise the stored
+     * custom (dragged) order.
+     */
+    fun playlistTracks(playlist: PlaylistEntity): List<Track> {
         val byId = tracks.value.associateBy { it.id }
-        return ids.mapNotNull { byId[it] }
+        val list = crossRefs.value
+            .filter { it.playlistId == playlist.id }
+            .sortedBy { it.position }
+            .mapNotNull { byId[it.trackId] }
+        return if (playlist.sort == PlaylistSort.TITLE) list.sortedWith(PlaylistSort.byTitle()) else list
+    }
+
+    fun setPlaylistSort(playlistId: Long, sort: PlaylistSort) {
+        launchSafely { playlistRepository.setSortMode(playlistId, sort) }
+    }
+
+    /** Id → library row, handed to the repository so new songs land in their alphabetical slot. */
+    private fun trackLookup(): (Long) -> Track? {
+        val byId = tracks.value.associateBy { it.id }
+        return { byId[it] }
     }
 
     fun playlistIdsForTrack(trackId: Long): Set<Long> =
@@ -161,7 +176,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     ) {
         val finalName = name.trim().ifBlank { "Untitled Playlist" }
         launchSafely {
-            val id = playlistRepository.createPlaylist(finalName, trackIds)
+            val id = playlistRepository.createPlaylist(finalName, trackIds, trackLookup())
             _messages.tryEmit(
                 UiMessage(
                     if (trackIds.isEmpty()) "Playlist \"$finalName\" created"
@@ -194,7 +209,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             if (already) {
                 _messages.tryEmit(UiMessage("\"${track.title}\" is already in $playlistName"))
             } else {
-                playlistRepository.addSongToPlaylist(playlistId, track.id)
+                playlistRepository.addSongToPlaylist(playlistId, track.id, trackLookup())
                 _messages.tryEmit(UiMessage("Added \"${track.title}\" to $playlistName"))
             }
         }
@@ -204,7 +219,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         if (trackIds.isEmpty()) return
         launchSafely {
             val before = playlistRepository.getTrackIdsOnce(playlistId).size
-            playlistRepository.addSongsToPlaylist(playlistId, trackIds)
+            playlistRepository.addSongsToPlaylist(playlistId, trackIds, trackLookup())
             val added = playlistRepository.getTrackIdsOnce(playlistId).size - before
             _messages.tryEmit(
                 UiMessage(
@@ -242,7 +257,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     )
                 )
             } else {
-                playlistRepository.addSongToPlaylist(id, track.id)
+                playlistRepository.addSongToPlaylist(id, track.id, trackLookup())
                 _messages.tryEmit(UiMessage("Added \"${track.title}\" to Favorites"))
             }
         }

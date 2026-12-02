@@ -4,6 +4,8 @@ import androidx.room.withTransaction
 import com.offlinemusic.player.data.db.AppDatabase
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.db.PlaylistSongCrossRef
+import com.offlinemusic.player.data.model.PlaylistSort
+import com.offlinemusic.player.data.model.Track
 import kotlinx.coroutines.flow.Flow
 
 class PlaylistRepository(private val database: AppDatabase) {
@@ -29,13 +31,24 @@ class PlaylistRepository(private val database: AppDatabase) {
         )
     }
 
-    /** Creates a playlist and (optionally) its initial songs in the given order. */
-    suspend fun createPlaylist(name: String, trackIds: List<Long> = emptyList()): Long {
+    /**
+     * Creates a playlist and (optionally) its initial songs. New playlists start in
+     * [PlaylistSort.TITLE] order, so the initial songs are filed A→Z (see [keepSortedByTitle]).
+     * [trackOf] resolves a track id to its library row (null when unknown).
+     */
+    suspend fun createPlaylist(
+        name: String,
+        trackIds: List<Long> = emptyList(),
+        trackOf: (Long) -> Track? = { null }
+    ): Long {
         val trimmed = name.trim().ifBlank { "Untitled Playlist" }
         val id = dao.insert(PlaylistEntity(name = trimmed))
-        addSongsToPlaylist(id, trackIds)
+        addSongsToPlaylist(id, trackIds, trackOf)
         return id
     }
+
+    /** Switches a playlist between automatic A→Z order and its custom (dragged) order. */
+    suspend fun setSortMode(playlistId: Long, sort: PlaylistSort) = dao.setSortMode(playlistId, sort.stored)
 
     suspend fun renamePlaylist(id: Long, name: String) {
         val trimmed = name.trim()
@@ -44,13 +57,17 @@ class PlaylistRepository(private val database: AppDatabase) {
 
     suspend fun deletePlaylist(id: Long) = dao.deleteById(id)
 
-    /** Adds one song, appending at the end (position = max + 1). No-op if already present. */
-    suspend fun addSongToPlaylist(playlistId: Long, trackId: Long) {
+    /**
+     * Adds one song, appending at the end (position = max + 1) — or into its alphabetical slot
+     * when the playlist is in Title order. No-op if already present.
+     */
+    suspend fun addSongToPlaylist(playlistId: Long, trackId: Long, trackOf: (Long) -> Track? = { null }) {
         val existing = dao.getTrackIdsOnce(playlistId)
         if (trackId in existing) return
         val nextPosition = (dao.getMaxPosition(playlistId) ?: -1) + 1
         dao.addSong(PlaylistSongCrossRef(playlistId, trackId, nextPosition))
         dao.touch(playlistId, System.currentTimeMillis())
+        keepSortedByTitle(playlistId, trackOf)
     }
 
     /** Re-inserts a previously removed song at its original position (Undo). */
@@ -59,8 +76,11 @@ class PlaylistRepository(private val database: AppDatabase) {
         dao.touch(playlistId, System.currentTimeMillis())
     }
 
-    /** Batch add preserving the order of [trackIds]; skips duplicates. */
-    suspend fun addSongsToPlaylist(playlistId: Long, trackIds: List<Long>) {
+    /**
+     * Batch add preserving the order of [trackIds] (A→Z when the playlist is in Title order);
+     * skips duplicates.
+     */
+    suspend fun addSongsToPlaylist(playlistId: Long, trackIds: List<Long>, trackOf: (Long) -> Track? = { null }) {
         if (trackIds.isEmpty()) return
         val existing = dao.getTrackIdsOnce(playlistId).toMutableSet()
         var nextPosition = (dao.getMaxPosition(playlistId) ?: -1) + 1
@@ -73,6 +93,24 @@ class PlaylistRepository(private val database: AppDatabase) {
         if (refs.isNotEmpty()) {
             dao.addSongs(refs)
             dao.touch(playlistId, System.currentTimeMillis())
+            keepSortedByTitle(playlistId, trackOf)
+        }
+    }
+
+    /**
+     * Playlists in Title order stay alphabetical as they grow: after every add the stored
+     * positions are rewritten A→Z ([PlaylistSort.byTitle]; songs whose library row is missing
+     * keep their relative order at the end). Because the order lives in the database it also
+     * holds for playback, the 2×2 cover grid, and after switching the playlist to Custom order.
+     */
+    private suspend fun keepSortedByTitle(playlistId: Long, trackOf: (Long) -> Track?) {
+        if (dao.getById(playlistId)?.sort != PlaylistSort.TITLE) return
+        val ids = dao.getTrackIdsOnce(playlistId)
+        val ordered = ids.mapNotNull(trackOf).sortedWith(PlaylistSort.byTitle()).map { it.id } +
+            ids.filter { trackOf(it) == null }
+        if (ordered == ids) return
+        database.withTransaction {
+            ordered.forEachIndexed { index, trackId -> dao.updatePosition(playlistId, trackId, index) }
         }
     }
 

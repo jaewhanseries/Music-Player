@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Album
 import com.offlinemusic.player.data.model.Artist
+import com.offlinemusic.player.data.model.PlaylistSort
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.PlaylistCoverGrid
 import com.offlinemusic.player.ui.components.SongListSkeleton
@@ -95,7 +96,7 @@ fun LibraryScreen(
     // Computed once per (tracks, sort) change — never re-sorted on recomposition.
     val sorted = remember(tracks, sortOption) {
         when (sortOption) {
-            SortOption.TITLE -> tracks.sortedBy { it.title.lowercase() }
+            SortOption.TITLE -> tracks.sortedWith(PlaylistSort.byTitle())
             SortOption.ARTIST -> tracks.sortedWith(compareBy({ it.artist.lowercase() }, { it.title.lowercase() }))
             SortOption.RECENTLY_ADDED -> tracks.sortedByDescending { it.dateAddedSec }
         }

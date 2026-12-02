@@ -469,6 +469,58 @@ fi
 [ -n "$MP3_ID" ] || { echo "::error title=smoke::The test MP3 with an embedded picture was not indexed by MediaStore"; FAILED=1; }
 note "artwork: $ARTWORK"
 
+echo "== playlist auto-sort: Favorites is a Title-sorted playlist — songs ♥'d out of order come out A→Z; upgraded DB carries sortMode =="
+ensure_app
+tap_text "Rescan library" >/dev/null 2>&1 || true      # pick up the MP3 pushed above
+sleep 4
+ensure_app
+# Home → "Recently added" lists the newest song first: ♥ the older one (lowest row) first, so the
+# insertion order is reverse-alphabetical and only the automatic re-sort can put them A→Z.
+tap_text "Add The Weeknd - Blinding Lights to Favorites" lowest || FAILED=1
+sleep 1
+tap_text "Add Cover Test - Embedded Art to Favorites" || FAILED=1
+sleep 1
+tap_text "Library" || FAILED=1
+sleep 1
+tap_text "Playlists" || FAILED=1
+sleep 1
+tap_text "Favorites" || FAILED=1
+sleep 2
+ensure_app
+FAV_TEXTS="$(ui_texts)"
+shot 09-favorites
+FAV_ORDER="$(python3 - "$FAV_TEXTS" <<'PY'
+import sys
+t = sys.argv[1]
+a = t.find("Cover Test - Embedded Art"); b = t.find("The Weeknd - Blinding Lights")
+print("songs not both listed" if a < 0 or b < 0 else ("A→Z: Cover Test before The Weeknd" if a < b else "NOT sorted: The Weeknd before Cover Test"))
+PY
+)"
+adb exec-out run-as "$APP" cat databases/offline_music.db > "$OUT/db.sqlite" 2>/dev/null || true
+adb exec-out run-as "$APP" cat databases/offline_music.db-wal > "$OUT/db.sqlite-wal" 2>/dev/null || true
+DB_INFO="$(python3 - "$OUT/db.sqlite" <<'PY'
+import sqlite3, sys
+try:
+    c = sqlite3.connect(sys.argv[1])
+    ver = c.execute("PRAGMA user_version").fetchone()[0]
+    cols = [r[1] for r in c.execute("PRAGMA table_info(playlists)")]
+    rows = c.execute("SELECT p.name, p.sortMode, s.trackId, s.position FROM playlists p JOIN playlist_songs s ON s.playlistId = p.id ORDER BY p.id, s.position").fetchall()
+    print(f"user_version={ver}; playlists columns={cols}; rows={rows}")
+except Exception as e:
+    print(f"could not read the app database: {e}")
+PY
+)"
+case "$FAV_ORDER" in
+  "A→Z"*) ;;
+  *) echo "::error title=smoke::Favorites (Title order) did not come out A→Z — $FAV_ORDER; screen shows: ${FAV_TEXTS:0:400}"; FAILED=1 ;;
+esac
+case "$DB_INFO" in
+  *"user_version=4"*"sortMode"*"('Favorites', 'TITLE'"*) ;;
+  *) echo "::error title=smoke::Unexpected app database after the upgrade — $DB_INFO"; FAILED=1 ;;
+esac
+SORT_UI="no"; has_text "Sorted A→Z by title" && SORT_UI="yes"
+note "playlist sort: ♥ The Weeknd, then Cover Test → Favorites lists: $FAV_ORDER; 'Sorted A→Z' hint shown: $SORT_UI; db: $DB_INFO"
+
 echo "logcat lines: $(collect_logcat; wc -l < "$OUT/logcat.txt")"
 grep -E " E AndroidRuntime| W Lyrics | E MediaSession|PlaybackException| F ExoPlayerImpl| E MediaPlayer|AndroidRuntime: " "$OUT/logcat.txt" | head -30 || true
 if [ "$FAILED" != "0" ]; then
