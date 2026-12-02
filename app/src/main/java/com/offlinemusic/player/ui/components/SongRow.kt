@@ -1,6 +1,7 @@
 package com.offlinemusic.player.ui.components
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -30,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.model.Track
@@ -47,11 +50,12 @@ import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
 import com.offlinemusic.player.ui.theme.YtmSurfaceElevated
 import com.offlinemusic.player.ui.theme.YtmTertiaryText
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
 
 /** Actions offered by a song's ⋮ menu. */
-enum class SongMenuAction { ADD_TO_PLAYLIST, PLAY_NEXT, SONG_INFO }
+enum class SongMenuAction { ADD_TO_PLAYLIST, TOGGLE_FAVORITE, PLAY_NEXT, SONG_INFO }
 
 /**
  * One song in a list. 64 dp minimum height (comfortable touch target), artwork + two
@@ -67,7 +71,11 @@ fun SongRow(
     modifier: Modifier = Modifier,
     isPlaying: Boolean = false,
     showDuration: Boolean = true,
-    subtitle: String? = null
+    subtitle: String? = null,
+    /** Whether the song is in Favorites (only matters when [onToggleFavorite] is provided). */
+    isFavorite: Boolean = false,
+    /** When provided, a ♥ button is shown on the row that toggles Favorites membership. */
+    onToggleFavorite: (() -> Unit)? = null
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -115,6 +123,10 @@ fun SongRow(
             )
         }
 
+        if (onToggleFavorite != null) {
+            FavoriteButton(isFavorite = isFavorite, title = track.title, onClick = onToggleFavorite)
+        }
+
         Box {
             IconButton(onClick = { menuExpanded = true }) {
                 Icon(
@@ -136,6 +148,22 @@ fun SongRow(
                         onMenuAction(SongMenuAction.ADD_TO_PLAYLIST)
                     }
                 )
+                if (onToggleFavorite != null) {
+                    DropdownMenuItem(
+                        text = { Text(if (isFavorite) "Remove from Favorites" else "Add to Favorites") },
+                        leadingIcon = {
+                            Icon(
+                                if (isFavorite) YtmIcons.HeartFilled else YtmIcons.HeartOutline,
+                                contentDescription = null,
+                                tint = if (isFavorite) YtmAccent else YtmSecondaryText
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onMenuAction(SongMenuAction.TOGGLE_FAVORITE)
+                        }
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("Play Next") },
                     leadingIcon = { Icon(YtmIcons.SkipNext, contentDescription = null, tint = YtmSecondaryText) },
@@ -154,6 +182,48 @@ fun SongRow(
                 )
             }
         }
+    }
+}
+
+/**
+ * ♥ toggle. Outline + tertiary tint when not favourited; accent-filled with a short "pop"
+ * when it becomes a favorite, so the state change is obvious even without a snackbar.
+ */
+@Composable
+fun FavoriteButton(
+    isFavorite: Boolean,
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // Brief scale-up whenever the song becomes a favorite (not on first composition).
+    var pop by remember { mutableStateOf(false) }
+    var wasFavorite by remember { mutableStateOf(isFavorite) }
+    LaunchedEffect(isFavorite) {
+        if (isFavorite && !wasFavorite) {
+            pop = true
+            delay(140)
+            pop = false
+        }
+        wasFavorite = isFavorite
+    }
+    val scale by animateFloatAsState(
+        targetValue = if (pop) 1.3f else 1f,
+        animationSpec = tween(durationMillis = 160),
+        label = "favoritePop"
+    )
+    IconButton(onClick = onClick, modifier = modifier) {
+        Icon(
+            imageVector = if (isFavorite) YtmIcons.HeartFilled else YtmIcons.HeartOutline,
+            contentDescription = if (isFavorite) "Remove $title from Favorites" else "Add $title to Favorites",
+            tint = if (isFavorite) YtmAccent else YtmTertiaryText,
+            modifier = Modifier
+                .size(22.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+        )
     }
 }
 

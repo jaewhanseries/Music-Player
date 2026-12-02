@@ -51,8 +51,10 @@ fun SearchScreen(
     playlistCounts: Map<Long, Int>,
     currentTrackId: Long?,
     isPlaying: Boolean,
+    favoriteIds: Set<Long>,
     onTrackClick: (Track) -> Unit,
     onTrackMenu: (Track, SongMenuAction) -> Unit,
+    onToggleFavorite: (Track) -> Unit,
     onPlaylistClick: (PlaylistEntity) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
@@ -173,7 +175,9 @@ fun SearchScreen(
                         isCurrent = track.id == currentTrackId,
                         isPlaying = isPlaying,
                         onClick = { onTrackClick(track) },
-                        onMenuAction = { onTrackMenu(track, it) }
+                        onMenuAction = { onTrackMenu(track, it) },
+                        isFavorite = track.id in favoriteIds,
+                        onToggleFavorite = { onToggleFavorite(track) }
                     )
                 }
             }

@@ -50,6 +50,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.collectLatest
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.AddToPlaylistSheet
@@ -159,6 +160,7 @@ fun MusicApp(
     val playlistCovers by libraryViewModel.playlistCovers.collectAsStateWithLifecycle()
     val isScanning by libraryViewModel.isScanning.collectAsStateWithLifecycle()
     val trackPlaylistCounts by libraryViewModel.playlistTrackCounts.collectAsStateWithLifecycle()
+    val favoriteIds by libraryViewModel.favoriteIds.collectAsStateWithLifecycle()
 
     // ---- Player state (low-frequency values only) ----------------------------
     val currentTrack by playerViewModel.currentTrack.collectAsStateWithLifecycle()
@@ -181,11 +183,13 @@ fun MusicApp(
     // ---- Snackbars (user feedback from both ViewModels) ----------------------
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(libraryViewModel, playerViewModel) {
+        // collectLatest: a newer message replaces the one on screen instead of queueing
+        // behind it, so liking several songs in a row doesn't stack a backlog of snackbars.
         launch {
-            libraryViewModel.messages.collect { showSnack(snackbarHostState, it) }
+            libraryViewModel.messages.collectLatest { showSnack(snackbarHostState, it) }
         }
         launch {
-            playerViewModel.messages.collect { showSnack(snackbarHostState, it) }
+            playerViewModel.messages.collectLatest { showSnack(snackbarHostState, it) }
         }
     }
 
@@ -218,9 +222,11 @@ fun MusicApp(
     BackHandler(enabled = selectedPlaylistId != 0L) { selectedPlaylistId = 0L }
 
     val onTrackClick: (Track) -> Unit = { playerViewModel.playSingle(context, it, tracks) }
+    val onToggleFavorite: (Track) -> Unit = { libraryViewModel.toggleFavorite(it) }
     val onTrackMenu: (Track, SongMenuAction) -> Unit = { track, action ->
         when (action) {
             SongMenuAction.ADD_TO_PLAYLIST -> addToPlaylistTrack = track
+            SongMenuAction.TOGGLE_FAVORITE -> onToggleFavorite(track)
             SongMenuAction.PLAY_NEXT -> playerViewModel.playNext(context, track)
             SongMenuAction.SONG_INFO -> songInfoTrack = track
         }
@@ -303,6 +309,8 @@ fun MusicApp(
                             tracksInOrder = playlistTracks,
                             currentTrackId = currentTrack?.id,
                             isPlaying = isPlaying,
+                            favoriteIds = favoriteIds,
+                            onToggleFavorite = onToggleFavorite,
                             onBack = { selectedPlaylistId = 0L },
                             onPlayAll = { playerViewModel.playQueue(context, playlistTracks, 0) },
                             onShuffle = { playerViewModel.playQueue(context, playlistTracks, 0, shuffle = true) },
@@ -328,6 +336,7 @@ fun MusicApp(
                         isScanning = isScanning,
                         currentTrackId = currentTrack?.id,
                         isPlaying = isPlaying,
+                        favoriteIds = favoriteIds,
                         onRefresh = { libraryViewModel.refreshLibrary() },
                         onShuffleAll = {
                             if (tracks.isNotEmpty()) {
@@ -336,6 +345,7 @@ fun MusicApp(
                         },
                         onTrackClick = onTrackClick,
                         onTrackMenu = onTrackMenu,
+                        onToggleFavorite = onToggleFavorite,
                         onPlaylistClick = { selectedPlaylistId = it.id },
                         onCreatePlaylist = { editorTarget = PlaylistEditorTarget.Create() }
                     )
@@ -348,8 +358,10 @@ fun MusicApp(
                         isScanning = isScanning,
                         currentTrackId = currentTrack?.id,
                         isPlaying = isPlaying,
+                        favoriteIds = favoriteIds,
                         onTrackClick = onTrackClick,
                         onTrackMenu = onTrackMenu,
+                        onToggleFavorite = onToggleFavorite,
                         onPlaylistClick = { selectedPlaylistId = it.id },
                         onCreatePlaylist = { editorTarget = PlaylistEditorTarget.Create() },
                         onAddSongsToPlaylist = { editorTarget = PlaylistEditorTarget.AddSongs(it.id, it.name) },
@@ -364,8 +376,10 @@ fun MusicApp(
                         playlistCounts = playlistCounts,
                         currentTrackId = currentTrack?.id,
                         isPlaying = isPlaying,
+                        favoriteIds = favoriteIds,
                         onTrackClick = onTrackClick,
                         onTrackMenu = onTrackMenu,
+                        onToggleFavorite = onToggleFavorite,
                         onPlaylistClick = { selectedPlaylistId = it.id }
                     )
                 }
@@ -396,7 +410,9 @@ fun MusicApp(
                 onSeek = { playerViewModel.seekTo(it) },
                 onToggleShuffle = { playerViewModel.toggleShuffle() },
                 onCycleRepeat = { playerViewModel.cycleRepeat() },
-                onQueueClick = { showQueue = true }
+                onQueueClick = { showQueue = true },
+                isFavorite = track.id in favoriteIds,
+                onToggleFavorite = { onToggleFavorite(track) }
             )
         }
     }

@@ -40,9 +40,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private var scanGeneration = 0
 
+    /** All playlists, the built-in Favorites playlist always first, then most recently updated. */
     val playlists: StateFlow<List<PlaylistEntity>> =
         playlistRepository.observePlaylists()
+            .map { list -> list.sortedByDescending { it.isFavorites } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The built-in Favorites playlist (null until it has been created / emitted). */
+    val favorites: StateFlow<PlaylistEntity?> =
+        playlists.map { list -> list.firstOrNull { it.isFavorites } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val crossRefs: StateFlow<List<PlaylistSongCrossRef>> =
         playlistRepository.observeAllCrossRefs()
@@ -62,10 +69,32 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    /** How many playlists each track belongs to (trackId → count). */
+    /**
+     * How many *user* playlists each track belongs to (trackId → count). Favorites is
+     * deliberately excluded so liked songs don't all show a "1" badge in the picker and
+     * the "Hide songs already in playlists" filter keeps meaning "other playlists".
+     */
     val playlistTrackCounts: StateFlow<Map<Long, Int>> =
-        crossRefs.map { refs -> refs.groupingBy { it.trackId }.eachCount() }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+        combine(crossRefs, favorites) { refs, favoritesPlaylist ->
+            val favoritesId = favoritesPlaylist?.id
+            refs.asSequence()
+                .filter { it.playlistId != favoritesId }
+                .groupingBy { it.trackId }
+                .eachCount()
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** MediaStore ids of every song in Favorites — drives the ♥ state on rows and Now Playing. */
+    val favoriteIds: StateFlow<Set<Long>> =
+        combine(crossRefs, favorites) { refs, favoritesPlaylist ->
+            val favoritesId = favoritesPlaylist?.id ?: return@combine emptySet()
+            refs.asSequence().filter { it.playlistId == favoritesId }.map { it.trackId }.toSet()
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    init {
+        // Make sure the Favorites playlist exists (idempotent; first launch after install
+        // or after updating from a version without it).
+        launchSafely { playlistRepository.ensureFavoritesPlaylist() }
+    }
 
     /** Ordered tracks for one playlist (empty while the library is still scanning). */
     fun playlistTracks(playlistId: Long): List<Track> {
@@ -157,6 +186,37 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     }
                 )
             )
+        }
+    }
+
+    /**
+     * Adds [track] to Favorites or removes it. Adding shows a short confirmation; removing
+     * offers Undo (restores the song at its previous position in Favorites).
+     */
+    fun toggleFavorite(track: Track) {
+        val favoritesId = favorites.value?.id
+        val previousPosition = crossRefs.value
+            .firstOrNull { it.playlistId == favoritesId && it.trackId == track.id }
+            ?.position
+        launchSafely {
+            val id = playlistRepository.ensureFavoritesPlaylist()
+            if (playlistRepository.getTrackIdsOnce(id).contains(track.id)) {
+                playlistRepository.removeSongFromPlaylist(id, track.id)
+                _messages.tryEmit(
+                    UiMessage(
+                        text = "Removed \"${track.title}\" from Favorites",
+                        actionLabel = "Undo",
+                        onAction = {
+                            launchSafely {
+                                playlistRepository.addSongAt(id, track.id, previousPosition ?: Int.MAX_VALUE / 2)
+                            }
+                        }
+                    )
+                )
+            } else {
+                playlistRepository.addSongToPlaylist(id, track.id)
+                _messages.tryEmit(UiMessage("Added \"${track.title}\" to Favorites"))
+            }
         }
     }
 

@@ -100,6 +100,10 @@ fun PlaylistEditorSheet(
     onDismiss: () -> Unit
 ) {
     val isCreate = target is PlaylistEditorTarget.Create
+    // Reject names that already exist (case-insensitive) — including the built-in "Favorites".
+    val trimmedName = name.trim()
+    val nameTaken = isCreate && trimmedName.isNotEmpty() &&
+        existingPlaylistNames.any { it.equals(trimmedName, ignoreCase = true) }
     val targetPlaylistId = (target as? PlaylistEditorTarget.AddSongs)?.playlistId
     val targetPlaylistName = (target as? PlaylistEditorTarget.AddSongs)?.playlistName.orEmpty()
     val focusManager = LocalFocusManager.current
@@ -176,6 +180,12 @@ fun PlaylistEditorSheet(
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("Playlist name") },
                             singleLine = true,
+                            isError = nameTaken,
+                            supportingText = if (nameTaken) {
+                                { Text("A playlist with this name already exists") }
+                            } else {
+                                null
+                            },
                             keyboardOptions = KeyboardOptions(
                                 capitalization = KeyboardCapitalization.Sentences,
                                 imeAction = ImeAction.Done
@@ -318,7 +328,7 @@ fun PlaylistEditorSheet(
                                 targetPlaylistId?.let { onAddSongs(it, ids) }
                             }
                         },
-                        enabled = if (isCreate) name.isNotBlank() else selected.isNotEmpty(),
+                        enabled = if (isCreate) (trimmedName.isNotEmpty() && !nameTaken) else selected.isNotEmpty(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 12.dp)

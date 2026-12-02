@@ -64,10 +64,12 @@ fun HomeScreen(
     isScanning: Boolean,
     currentTrackId: Long?,
     isPlaying: Boolean,
+    favoriteIds: Set<Long>,
     onRefresh: () -> Unit,
     onShuffleAll: () -> Unit,
     onTrackClick: (Track) -> Unit,
     onTrackMenu: (Track, SongMenuAction) -> Unit,
+    onToggleFavorite: (Track) -> Unit,
     onPlaylistClick: (PlaylistEntity) -> Unit,
     onCreatePlaylist: () -> Unit
 ) {
@@ -169,7 +171,9 @@ fun HomeScreen(
                                 isCurrent = track.id == currentTrackId,
                                 isPlaying = isPlaying,
                                 onClick = { onTrackClick(track) },
-                                onMenuAction = { onTrackMenu(track, it) }
+                                onMenuAction = { onTrackMenu(track, it) },
+                                isFavorite = track.id in favoriteIds,
+                                onToggleFavorite = { onToggleFavorite(track) }
                             )
                         }
                         item { Spacer(Modifier.height(12.dp)) }
@@ -181,6 +185,14 @@ fun HomeScreen(
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            items(playlists.filter { it.isFavorites }, key = { "fav-${it.id}" }) { playlist ->
+                                PlaylistTile(
+                                    playlist = playlist,
+                                    cover = playlistCovers[playlist.id].orEmpty(),
+                                    count = playlistCounts[playlist.id] ?: 0,
+                                    onClick = { onPlaylistClick(playlist) }
+                                )
+                            }
                             item {
                                 Column(
                                     modifier = Modifier
@@ -213,39 +225,63 @@ fun HomeScreen(
                                     )
                                 }
                             }
-                            items(playlists, key = { it.id }) { playlist ->
-                                Column(
-                                    modifier = Modifier
-                                        .width(132.dp)
-                                        .clickable { onPlaylistClick(playlist) }
-                                ) {
-                                    PlaylistCoverGrid(
-                                        tracks = playlistCovers[playlist.id].orEmpty(),
-                                        modifier = Modifier.size(132.dp),
-                                        cornerRadius = 12.dp
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        playlist.name,
-                                        color = YtmPrimaryText,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        pluralSongs(playlistCounts[playlist.id] ?: 0),
-                                        color = YtmSecondaryText,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                            items(playlists.filterNot { it.isFavorites }, key = { it.id }) { playlist ->
+                                PlaylistTile(
+                                    playlist = playlist,
+                                    cover = playlistCovers[playlist.id].orEmpty(),
+                                    count = playlistCounts[playlist.id] ?: 0,
+                                    onClick = { onPlaylistClick(playlist) }
+                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** One playlist in the Home "Your playlists" carousel (cover, name, song count). */
+@Composable
+private fun PlaylistTile(
+    playlist: PlaylistEntity,
+    cover: List<Track>,
+    count: Int,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .width(132.dp)
+            .clickable(onClick = onClick)
+    ) {
+        PlaylistCoverGrid(tracks = cover, modifier = Modifier.size(132.dp), cornerRadius = 12.dp)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (playlist.isFavorites) {
+                Icon(
+                    YtmIcons.HeartFilled,
+                    contentDescription = null,
+                    tint = YtmAccent,
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .size(14.dp)
+                )
+            }
+            Text(
+                playlist.name,
+                color = YtmPrimaryText,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Text(
+            pluralSongs(count),
+            color = YtmSecondaryText,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

@@ -98,6 +98,10 @@ The app needs to read the audio files on the phone:
 
 - **Song menu (⋮)** on any row: **Add to Playlist**, **Play Next** (inserts the song right after
   the current one), **Song Info** (title, artist, album, duration, folder, file size).
+- **Favorites (♥):** tap the heart on a song row, next to the title in Now Playing, or use
+  ⋮ → *Add to Favorites*. Your liked songs live in the built-in **Favorites** playlist (top of
+  *Playlists* and first tile under *Your playlists* on Home). Tap a filled heart to unlike — the
+  message at the bottom offers **Undo**.
 - **In the background:** playback continues with the screen off or the app minimised. Use the
   lock screen, the notification shade, or Bluetooth / headset buttons to pause, skip and seek.
   Music pauses automatically during phone calls and when headphones are unplugged, and resumes
@@ -138,6 +142,9 @@ Every action confirms itself with a short message at the bottom of the screen
 | Play everything at random | Home → **Shuffle** |
 | Jump to a song that plays later | Now Playing → **Queue** → tap it |
 | Queue a song right after this one | Song ⋮ → **Play Next** |
+| Like a song | Tap the **♥** on its row (or next to the title in Now Playing) |
+| See my liked songs | Library → **Playlists** → **Favorites** (also the first tile on Home) |
+| Unlike a song | Tap the filled ♥ again — **Undo** is offered if it was a mistake |
 | Make a new playlist from scratch | Home → *New Playlist* tile (or Library → Playlists → **New Playlist**) |
 | Put a song in a playlist | Song ⋮ → **Add to Playlist** |
 | Put many songs in a playlist | Playlist → **Add songs** → **Select all** or pick individually |
@@ -186,6 +193,9 @@ Every action confirms itself with a short message at the bottom of the screen
   `.mp3 / .m4a / .aac / .flac / .wav / .ogg / .opus` in every folder. Extracts title, artist,
   album, duration, folder path, size and embedded album art (loaded with Coil, dark vinyl
   fallback).
+- **Favorites (♥)** — one tap on any song row, in Now Playing or the ⋮ menu. Favorites is a
+  built-in playlist pinned to the top of *Playlists* and *Home*, with Play/Shuffle like any other
+  playlist; unliking offers **Undo**. Favorites never counts toward the "already in playlists" badge.
 - **Rescan** from the Home tab — re-queries MediaStore instantly; playlists (stored by MediaStore
   track ID) are never lost. A scan never blocks the UI: the previous library stays visible and a
   thin indicator shows progress.
@@ -193,7 +203,8 @@ Every action confirms itself with a short message at the bottom of the screen
   / notification / Bluetooth-headset controls, audio focus (pauses on calls), pause on headphone
   unplug, wake lock for local decoding, ±10 s seeks. Broken files are skipped automatically.
 - **Playlists (Room + Flow)** — unlimited playlists; `PlaylistEntity` + `PlaylistSongCrossRef(position)`
-  for custom ordering. Create / rename / delete, batch-add with **Select all / Deselect all**,
+  for custom ordering; the built-in Favorites playlist is flagged in Room (DB v2 with a migration).
+  Create / rename / delete, duplicate names rejected, batch-add with **Select all / Deselect all**,
   **"Hide songs already in other playlists"** filter and per-song playlist-count badge, add a single
   song from its ⋮ menu, swipe-to-remove with **Undo**, 2×2 artwork covers. Every action reports back
   through a snackbar.
@@ -324,7 +335,7 @@ app/src/main/java/com/offlinemusic/player/
 ├── MusicApplication.kt              # Application class
 ├── data/
 │   ├── model/Track.kt               # MediaStore track model + duration/size formatting
-│   ├── db/                          # PlaylistEntity, PlaylistSongCrossRef, PlaylistDao, AppDatabase
+│   ├── db/                          # PlaylistEntity (+Favorites flag), PlaylistSongCrossRef, PlaylistDao, AppDatabase (v2, migrations)
 │   └── repository/                  # MusicRepository (MediaStore scan), PlaylistRepository
 ├── playback/
 │   ├── PlaybackService.kt           # MediaSessionService (foreground mediaPlayback)

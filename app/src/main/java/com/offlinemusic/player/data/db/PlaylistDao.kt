@@ -16,6 +16,10 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists ORDER BY updatedAt DESC")
     suspend fun getAllOnce(): List<PlaylistEntity>
 
+    /** The built-in Favorites playlist, if it has been created yet. */
+    @Query("SELECT * FROM playlists WHERE isFavorites = 1 LIMIT 1")
+    suspend fun getFavorites(): PlaylistEntity?
+
     @Insert
     suspend fun insert(playlist: PlaylistEntity): Long
 
