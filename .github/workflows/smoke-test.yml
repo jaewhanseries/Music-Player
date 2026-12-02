@@ -26,12 +26,18 @@ concurrency:
 
 jobs:
   smoke:
-    name: Install, play, check logcat
+    name: Install, play, check logcat (API ${{ matrix.api-level }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [34, 35]
     steps:
-      - name: Checkout
+      - name: Checkout (full history: the previous release is built from it)
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 21 (Temurin)
         uses: actions/setup-java@v6
@@ -53,6 +59,30 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace --no-daemon --console=plain 2>&1 | tee build.log
 
+      # The build the user is upgrading *from*: the newest commit on main whose AppDatabase is
+      # still at version 2. Installing it first (then the new APK over it) runs the real
+      # migration on top of real data instead of a fresh install.
+      - name: Build the previous release's APK (for the in-place upgrade test)
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB=app/src/main/java/com/offlinemusic/player/data/db/AppDatabase.kt
+          PREV=""
+          for c in $(git rev-list origin/main -- "$DB"); do
+            if git show "$c:$DB" 2>/dev/null | grep -q 'version = 2,'; then PREV="$c"; break; fi
+          done
+          if [ -z "$PREV" ]; then
+            echo "::notice::No database-v2 build found on main — skipping the upgrade scenario."
+            exit 0
+          fi
+          echo "previous build: $PREV ($(git log -1 --format=%s "$PREV" | cut -c1-60))"
+          git worktree add --quiet "$RUNNER_TEMP/prev" "$PREV"
+          cd "$RUNNER_TEMP/prev"
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --console=plain -q 2>&1 | tail -n 20
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/previous.apk"
+          echo "OLD_APK=$GITHUB_WORKSPACE/previous.apk" >> "$GITHUB_ENV"
+
       - name: Surface compiler/build errors
         if: failure()
         shell: bash
@@ -68,7 +98,7 @@ jobs:
       - name: Run the smoke test on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api-level }}
           target: default
           arch: x86_64
           profile: pixel_6
