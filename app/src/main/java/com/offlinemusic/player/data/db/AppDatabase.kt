@@ -8,12 +8,13 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [PlaylistEntity::class, PlaylistSongCrossRef::class],
-    version = 2,
+    entities = [PlaylistEntity::class, PlaylistSongCrossRef::class, LyricsEntity::class],
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
+    abstract fun lyricsDao(): LyricsDao
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
@@ -34,13 +35,34 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v2 → v3: adds the `lyrics` cache (one row per looked-up song, keyed by MediaStore id).
+         * Column names, types and NOT NULL flags must match [LyricsEntity] exactly — Room
+         * validates the schema against the entities when the database opens.
+         */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `lyrics` (" +
+                        "`trackId` INTEGER NOT NULL, " +
+                        "`plainLyrics` TEXT, " +
+                        "`syncedLyrics` TEXT, " +
+                        "`instrumental` INTEGER NOT NULL, " +
+                        "`notFound` INTEGER NOT NULL, " +
+                        "`source` TEXT NOT NULL, " +
+                        "`fetchedAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`trackId`))"
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "offline_music.db"
-                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
             }
         }
     }

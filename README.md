@@ -4,8 +4,10 @@
 phone: it builds your library automatically, keeps playing in the background with lock-screen and
 headset controls, and lets you organise songs into unlimited playlists.
 
-- **Works offline** — plays the audio files on your device. No internet, no account, no ads.
-- **Private** — nothing is uploaded; the library and playlists never leave your phone.
+- **Works offline** — plays the audio files on your device. No account, no ads. Internet is
+  used for one thing only, and only if you want it: looking up lyrics (see [Lyrics](#lyrics)).
+- **Private** — nothing is uploaded; the library and playlists never leave your phone. The lyrics
+  lookup sends just the song's title, artist and length.
 - **Android 8.0+** (API 26), built for Android 17 (API 37). About 15 MB.
 
 Built with Kotlin + Jetpack Compose (Material 3), styled after YouTube Music's dark UI; playback
@@ -87,8 +89,9 @@ The app needs to read the audio files on the phone:
 
 - Tap any song. It starts playing and the rest of that list becomes the queue, so the next song
   starts automatically. (From search results, the whole library is the queue.)
-- **Mini-player** (above the bottom bar): artwork, title (scrolls if long), play/pause, next.
-  Tap it to open **Now Playing**.
+- **Mini-player** (above the bottom bar): artwork, title (scrolls if long), play/pause, next; a
+  **LYRICS** pill appears when timed lyrics are available for the song. Tap the bar to open
+  **Now Playing**.
 - **Now Playing** (full screen):
 
   | Control | What it does |
@@ -99,6 +102,7 @@ The app needs to read the audio files on the phone:
   | Shuffle | Plays the queue in random order (tap again to turn off) |
   | Repeat | Cycles **Off → All → One** (one = repeat this song) |
   | Queue (top right) | Shows what plays next — tap any entry to jump to it, ✕ removes it, **Clear upcoming** drops everything after the current song |
+  | Lyrics (top right) | Opens the lyrics screen — the line being sung is highlighted and kept centred; tap any line to jump there |
   | ▼ or back | Closes the screen; music keeps playing |
 
 - **Song menu (⋮)** on any row: **Add to Playlist**, **Play Next** (inserts the song right after
@@ -141,6 +145,27 @@ music files stay untouched.
 Every action confirms itself with a short message at the bottom of the screen
 (*"Added to Workout"*, *"Playlist created"*, …).
 
+### Lyrics
+
+Lyrics come from [LRCLIB](https://lrclib.net), a free community database, and are **saved on your
+phone** — once found, they display with no connection at all. Internet is used for nothing else.
+
+- **While playing:** tap **Lyrics** (top right of Now Playing) or the **LYRICS** pill on the
+  mini-player (shown when timed lyrics exist). The line being sung is highlighted and kept centred;
+  **tap any line** to jump to that point. Songs with only plain lyrics show as scrolling text.
+- **When they are fetched:** with *Find lyrics when a song plays* on (the default), a song that
+  starts without lyrics is looked up quietly in the background. To do the whole library at once,
+  use Home → **⋮** → **Get lyrics for all songs**: it works through every song not yet looked up,
+  shows progress, can be cancelled, and running it again continues where it stopped.
+- **Mobile data:** background lookups wait for Wi‑Fi by default. Tick **Lyrics over mobile data**
+  (same menu) to allow them on any connection. *Find lyrics* / *Try again* on the lyrics screen
+  always use whatever connection you have.
+- **No lyrics found** means the database has nothing that matches — rarer tracks, live or remix
+  versions, files with garbled tags. **Try again** re-checks later (the database grows every day).
+  **Instrumental** means the song has no lyrics by design.
+- Good tags help: the lookup uses title, artist and length. "Artist - Song" titles with an empty
+  artist tag are understood, as is junk like "(Official Video)" or "[Lyrics]".
+
 ### Quick reference
 
 | I want to… | Do this |
@@ -162,6 +187,10 @@ Every action confirms itself with a short message at the bottom of the screen
 | Undo a removal | Tap **Undo** in the message at the bottom |
 | Change the order of songs in a playlist | Open the playlist → **touch & hold** a song → drag it up/down → release |
 | Drop a song from what plays next | Now Playing → **Queue** → ✕ on the song (or **Clear upcoming** for all of them) |
+| See the lyrics of the current song | Now Playing → **Lyrics** (or the **LYRICS** pill on the mini-player) |
+| Jump to a line of the lyrics | Tap that line |
+| Get lyrics for my whole library | Home → **⋮** → **Get lyrics for all songs** |
+| Keep lyrics downloads off mobile data | Home → **⋮** → leave **Lyrics over mobile data** unticked |
 | See a song's file details | Song ⋮ → **Song Info** |
 | Pick up new files I just copied | Home → **⟳** |
 | Stop the music | Pause from the notification shade or lock screen |
@@ -191,6 +220,10 @@ Every action confirms itself with a short message at the bottom of the screen
   when the other app is done. Phone calls behave the same way.
 - **A song disappeared from a playlist.** The file was moved or deleted; playlists reference the
   files on your phone. Copy the file back and rescan, or add a different song.
+- **"No lyrics found" / wrong lyrics.** The lookup needs decent tags (title, artist) and matches
+  on the song's length within a few seconds; rarer tracks, live or remix versions and garbled tags
+  often have no match. Tap **Try again** later. If a file is tagged so badly that it matches a
+  different song, there is no manual edit yet.
 - **Where are playlists stored? Can I back them up?** Only on the phone, inside the app's private
   data. Uninstalling the app (or clearing its storage) deletes them. There is no export yet.
 - **A song won't play and "Can't play … — skipping" appears.** The file is corrupt or uses a codec
@@ -214,6 +247,10 @@ Every action confirms itself with a short message at the bottom of the screen
   track ID) are never lost. A scan never blocks the UI: the previous library stays visible and a
   thin indicator shows progress.
 - **Queue editing** — remove any upcoming song, or clear everything after the current one.
+- **Lyrics (LRCLIB, cached offline)** — looked up once per song by title + artist + length, stored
+  in Room (DB v3), shown in sync with playback (current line highlighted, tap-to-seek). Auto-fetch
+  on play plus a cancellable whole-library batch (one request at a time, honours `Retry-After`),
+  Wi‑Fi-only by default; "not found" is remembered so it isn't re-queried on every play.
 - **Playback** — shared ExoPlayer inside a `MediaSessionService`: background playback, lock-screen
   / notification / Bluetooth-headset controls, audio focus (pauses on calls), pause on headphone
   unplug, wake lock for local decoding, ±10 s seeks. Broken files are skipped automatically.
@@ -351,7 +388,8 @@ app/src/main/java/com/offlinemusic/player/
 ├── data/
 │   ├── model/Track.kt               # MediaStore track model + duration/size formatting
 │   ├── model/Album.kt               # Album / Artist, derived from tracks (no Room table)
-│   ├── db/                          # PlaylistEntity (+Favorites flag), PlaylistSongCrossRef, PlaylistDao, AppDatabase (v2, migrations)
+│   ├── db/                          # PlaylistEntity (+Favorites flag), PlaylistSongCrossRef, PlaylistDao, LyricsEntity/LyricsDao, AppDatabase (v3, migrations)
+│   ├── lyrics/                      # LyricsRepository: LRCLIB client, LRC parser, title clean-up
 │   └── repository/                  # MusicRepository (MediaStore scan), PlaylistRepository
 ├── playback/
 │   ├── PlaybackService.kt           # MediaSessionService (foreground mediaPlayback)
@@ -359,8 +397,8 @@ app/src/main/java/com/offlinemusic/player/
 └── ui/
     ├── MusicApp.kt                  # Navigation, snackbar host, sheets & dialogs wiring
     ├── theme/                       # Dark palette / typography / shapes / vector icons
-    ├── viewmodels/                  # LibraryViewModel, PlayerViewModel
-    ├── components/                  # SongRow, MiniPlayer, NowPlayingSheet, PlaylistEditorSheet, dialogs…
+    ├── viewmodels/                  # LibraryViewModel, PlayerViewModel, LyricsViewModel
+    ├── components/                  # SongRow, MiniPlayer, NowPlayingSheet, LyricsScreen, PlaylistEditorSheet, dialogs…
     └── screens/                     # Home, Library, Search, PlaylistDetail, Albums/Artists, Permission
 app/src/main/res/
 ├── drawable/ic_launcher_background.xml   # Adaptive-icon background (deep navy)

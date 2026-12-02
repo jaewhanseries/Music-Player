@@ -1,7 +1,9 @@
 package com.offlinemusic.player.ui.components
 
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -23,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.model.Track
@@ -47,7 +51,10 @@ fun MiniPlayer(
     durationMs: State<Long>,
     onClick: () -> Unit,
     onPlayPause: () -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    /** Shown when timed lyrics are available for this song (YouTube-Music-style pill). */
+    showLyricsChip: Boolean = false,
+    onLyricsClick: () -> Unit = {}
 ) {
     val duration = durationMs.value
     val progress = if (duration > 0) {
@@ -92,6 +99,18 @@ fun MiniPlayer(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+                if (showLyricsChip) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .border(1.dp, YtmDivider, RoundedCornerShape(50))
+                            .clickable(onClick = onLyricsClick)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text("LYRICS", color = YtmPrimaryText, style = MaterialTheme.typography.labelSmall)
+                    }
                 }
                 IconButton(onClick = onPlayPause) {
                     Icon(
