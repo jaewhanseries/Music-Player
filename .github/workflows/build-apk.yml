@@ -104,6 +104,17 @@ jobs:
           echo "enabled=true" >> "$GITHUB_OUTPUT"
           echo "Release signing configured (keystore from secret)."
 
+      # Debug APKs are signed with ~/.android/debug.keystore, which a fresh runner would
+      # regenerate on every run — making each new build impossible to install over the
+      # previous one ("App not installed"), i.e. forcing an uninstall that loses playlists.
+      # Caching the keystore keeps the debug signature stable, so a newly downloaded build
+      # simply updates the installed app in place.
+      - name: Stable debug signing key (so new builds install over older ones)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
       - name: Build APKs
         shell: bash
         run: |
