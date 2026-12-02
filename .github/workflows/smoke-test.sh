@@ -222,7 +222,7 @@ shot 01-home
 report || FAILED=1
 GUEST_PING="$(adb shell ping -c 1 -W 3 lrclib.net 2>&1 | tr -d '\r' | head -1)"
 GUEST_HTTP="$(adb shell wget -q -O - -T 8 http://example.com 2>&1 | tr -d '\r' | grep -o 'Example Domain' | head -1)"
-note "guest network: ping lrclib.net → $GUEST_PING; wget example.com → ${GUEST_HTTP:-<failed>}; props: $(adb shell getprop 2>/dev/null | tr -d '\r' | grep -iE 'net.dns|wifi.interface|gsm.network.type' | head -4 | tr '\n' ' ')"
+echo "guest network (log only): ping lrclib.net → $GUEST_PING; wget example.com → ${GUEST_HTTP:-<failed>}; props: $(adb shell getprop 2>/dev/null | tr -d '\r' | grep -iE 'net.dns|wifi.interface|gsm.network.type' | head -4 | tr '\n' ' ')"
 HOME_TEXTS="$(ui_texts)"
 note "$UPGRADE""installed + launched; MediaStore row: $INDEXED; home shows: $HOME_TEXTS"
 
@@ -270,8 +270,7 @@ if printf '%s' "$LYRICS_TEXTS" | grep -q "Find lyrics"; then
   LYRICS_TEXTS="$(ui_texts)"
 fi
 NET="$(adb shell dumpsys connectivity 2>/dev/null | tr -d '\r' | grep -iA1 'Active default network' | tail -1 | cut -c1-160)"
-note "network: $NET; snackbar after Find lyrics: ${SNACK:-<none>}"
-note "now playing: $NP_TAP; lyrics: $LAST_TAP; find lyrics: $FIND; lyrics screen shows: $LYRICS_TEXTS"
+note "network: $NET; now playing: $NP_TAP; lyrics: $LAST_TAP; find lyrics: $FIND; lyrics screen shows: $LYRICS_TEXTS"
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
@@ -379,8 +378,7 @@ BG_ADV="n/a"
 if [ -n "$BG_POS_OFF" ] && [ -n "$BG_POS_BACK" ]; then
   if [ "$BG_POS_BACK" -gt "$BG_POS_OFF" ]; then BG_ADV="yes ($BG_POS_OFF → $BG_POS_BACK ms)"; else BG_ADV="no ($BG_POS_OFF → $BG_POS_BACK ms)"; fi
 fi
-note "background playback: $BG — playing: $BG_PLAY; after Home: service $BG_SVC_HOME; screen off 30 s: service $BG_SVC_OFF, notification records ${BG_NOTIF_OFF:-0}, pid ${BG_PID_OFF:-none}; back in the app: position ${BG_POS_BACK:-?} ms (advanced: $BG_ADV), pid ${BG_PID_BACK:-none}, mini-player shows Pause: $BG_MINI"
-note "media session (screen off): ${BG_RAW_OFF:-<none>}"
+note "background playback: $BG — playing: $BG_PLAY; after Home: service $BG_SVC_HOME; screen off 30 s: service $BG_SVC_OFF, notification records ${BG_NOTIF_OFF:-0}, pid ${BG_PID_OFF:-none}; back in the app: position ${BG_POS_BACK:-?} ms (advanced: $BG_ADV), pid ${BG_PID_BACK:-none}, mini-player shows Pause: $BG_MINI; session (screen off): ${BG_RAW_OFF:-<none>}"
 report || FAILED=1
 
 echo "== notifications: an upgraded install that never granted them gets the one-time prompt =="
