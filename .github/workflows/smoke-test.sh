@@ -74,6 +74,7 @@ for node in re.findall(r"<node [^>]*>", xml):
     text = re.search(r' text="([^"]*)"', node)
     desc = re.search(r' content-desc="([^"]*)"', node)
     label = (text.group(1) if text else "") or (desc.group(1) if desc else "")
+    label = label.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"').replace("&#39;", "'")
     if label and label not in out:
         out.append(label)
 print(" | ".join(out)[:1500])
@@ -87,7 +88,8 @@ LAST_TAP=""
 tap_text() {
   local want="$1" pick="${2:-}" fx="${3:-}" fy="${4:-}"
   rm -f "$OUT/ui.xml"
-  for attempt in 1 2 3 4; do
+  for attempt in 1 2 3 4 5 6 7 8; do
+    if [ "$attempt" = 5 ]; then dismiss_anr; fi
     if dump_ui; then
       local xy
       xy=$(python3 - "$want" "$pick" "$OUT/ui.xml" <<'PY'
@@ -99,6 +101,7 @@ for node in re.findall(r"<node [^>]*>", xml):
     text = re.search(r' text="([^"]*)"', node)
     desc = re.search(r' content-desc="([^"]*)"', node)
     label = (text.group(1) if text else "") or (desc.group(1) if desc else "")
+    label = label.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"').replace("&#39;", "'")
     if label == want:
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", re.search(r' bounds="([^"]*)"', node).group(1)))
         hits.append(((x1 + x2) // 2, (y1 + y2) // 2))
