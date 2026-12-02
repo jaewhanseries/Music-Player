@@ -1,61 +1,228 @@
 package com.offlinemusic.player.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
+import com.offlinemusic.player.ui.theme.YtmSurfaceElevated
+import com.offlinemusic.player.ui.theme.YtmTertiaryText
+import kotlin.math.PI
+import kotlin.math.sin
 
+/** Actions offered by a song's ⋮ menu. */
+enum class SongMenuAction { ADD_TO_PLAYLIST, PLAY_NEXT, SONG_INFO }
+
+/**
+ * One song in a list. 64 dp minimum height (comfortable touch target), artwork + two
+ * text lines + duration, and a ⋮ button whose [DropdownMenu] is anchored to the button
+ * itself (a root-level menu would pop up at the top-left corner of the screen).
+ */
 @Composable
 fun SongRow(
     track: Track,
     isCurrent: Boolean,
     onClick: () -> Unit,
-    onMoreClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onMenuAction: (SongMenuAction) -> Unit,
+    modifier: Modifier = Modifier,
+    isPlaying: Boolean = false,
+    showDuration: Boolean = true,
+    subtitle: String? = null
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .heightIn(min = 64.dp)
+            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TrackArtwork(track = track, modifier = Modifier.size(48.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        TrackArtwork(track = track, modifier = Modifier.size(48.dp), cornerRadius = 8.dp)
+
+        Spacer(Modifier.width(14.dp))
+
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isCurrent) {
+                    NowPlayingBars(isPlaying = isPlaying, modifier = Modifier.padding(end = 6.dp))
+                }
+                Text(
+                    text = track.title,
+                    color = if (isCurrent) YtmAccent else YtmPrimaryText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+            }
             Text(
-                text = track.title,
-                color = if (isCurrent) YtmAccent else YtmPrimaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = track.artist,
+                text = subtitle ?: track.artist,
                 color = YtmSecondaryText,
+                style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        IconButton(onClick = onMoreClick) {
-            Icon(Icons.Filled.MoreVert, contentDescription = "More options", tint = YtmPrimaryText)
+
+        if (showDuration) {
+            Text(
+                text = track.durationLabel,
+                color = YtmTertiaryText,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(end = 4.dp)
+            )
         }
+
+        Box {
+            IconButton(onClick = { menuExpanded = true }) {
+                Icon(
+                    Icons.Filled.MoreVert,
+                    contentDescription = "More options for ${track.title}",
+                    tint = YtmSecondaryText
+                )
+            }
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                containerColor = YtmSurfaceElevated
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Add to Playlist") },
+                    leadingIcon = { Icon(YtmIcons.PlaylistAdd, contentDescription = null, tint = YtmSecondaryText) },
+                    onClick = {
+                        menuExpanded = false
+                        onMenuAction(SongMenuAction.ADD_TO_PLAYLIST)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Play Next") },
+                    leadingIcon = { Icon(YtmIcons.SkipNext, contentDescription = null, tint = YtmSecondaryText) },
+                    onClick = {
+                        menuExpanded = false
+                        onMenuAction(SongMenuAction.PLAY_NEXT)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Song Info") },
+                    leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null, tint = YtmSecondaryText) },
+                    onClick = {
+                        menuExpanded = false
+                        onMenuAction(SongMenuAction.SONG_INFO)
+                    }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Three bouncing bars shown next to the title of the song that is currently loaded.
+ * Animates only while [isPlaying]; otherwise it rests as a static marker.
+ */
+@Composable
+fun NowPlayingBars(
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+    color: Color = YtmAccent
+) {
+    val transition = rememberInfiniteTransition(label = "nowPlayingBars")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 700, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "phase"
+    )
+    val offsets = floatArrayOf(0f, 0.45f, 0.25f)
+    val scales = floatArrayOf(1f, 0.72f, 0.88f)
+
+    Row(
+        modifier = modifier.height(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        repeat(3) { index ->
+            val t = if (isPlaying) phase + offsets[index] else 0.25f
+            val amplitude = (0.35f + 0.65f * (0.5f + 0.5f * sin(t * 2f * PI.toFloat()))).coerceIn(0.2f, 1f)
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .height((14f * amplitude * scales[index]).dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(color)
+            )
+        }
+    }
+}
+
+/**
+ * Subtle pill indicating that a track already belongs to [count] other playlist(s).
+ * Used inside the song picker so the user sees playlist membership before adding.
+ */
+@Composable
+fun PlaylistCountBadge(count: Int, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(YtmAccent.copy(alpha = 0.16f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            YtmIcons.QueueMusic,
+            contentDescription = "In $count ${if (count == 1) "playlist" else "playlists"}",
+            tint = YtmAccent,
+            modifier = Modifier.size(12.dp)
+        )
+        Spacer(Modifier.width(3.dp))
+        Text(
+            text = count.toString(),
+            color = YtmAccent,
+            style = MaterialTheme.typography.labelSmall
+        )
     }
 }

@@ -1,6 +1,6 @@
 package com.offlinemusic.player.ui.screens
 
-import com.offlinemusic.player.ui.theme.YtmIcons
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,53 +11,70 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Track
+import com.offlinemusic.player.data.model.formatDuration
 import com.offlinemusic.player.ui.components.PlaylistCoverGrid
+import com.offlinemusic.player.ui.components.SongMenuAction
 import com.offlinemusic.player.ui.components.SongRow
 import com.offlinemusic.player.ui.theme.YtmError
+import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
+import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PlaylistDetailScreen(
     playlist: PlaylistEntity,
     tracksInOrder: List<Track>,
     currentTrackId: Long?,
+    isPlaying: Boolean,
     onBack: () -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     onTrackClick: (Track) -> Unit,
-    onTrackMore: (Track) -> Unit,
+    onTrackMenu: (Track, SongMenuAction) -> Unit,
     onRemoveTrack: (Track) -> Unit,
     onAddSongsClick: () -> Unit
 ) {
+    val totalDurationMs = remember(tracksInOrder) { tracksInOrder.sumOf { it.durationMs } }
+    val songCountLabel = if (tracksInOrder.size == 1) "1 song" else "${tracksInOrder.size} songs"
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp)
@@ -66,14 +83,15 @@ fun PlaylistDetailScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(start = 4.dp, end = 16.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = YtmPrimaryText)
                 }
-                Text("Playlist", color = YtmSecondaryText)
+                Text("Playlist", color = YtmSecondaryText, style = MaterialTheme.typography.labelLarge)
             }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -82,41 +100,64 @@ fun PlaylistDetailScreen(
             ) {
                 PlaylistCoverGrid(
                     tracks = tracksInOrder.take(4),
-                    modifier = Modifier.size(180.dp),
+                    modifier = Modifier.size(176.dp),
                     cornerRadius = 16.dp
                 )
                 Spacer(Modifier.height(16.dp))
-                Text(playlist.name, color = YtmPrimaryText)
-                Text("${tracksInOrder.size} songs", color = YtmSecondaryText)
+                Text(
+                    text = playlist.name,
+                    color = YtmPrimaryText,
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (totalDurationMs > 0) "$songCountLabel · ${formatDuration(totalDurationMs)}" else songCountLabel,
+                    color = YtmSecondaryText,
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Spacer(Modifier.height(16.dp))
+
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
                         onClick = onPlayAll,
                         enabled = tracksInOrder.isNotEmpty(),
-                        colors = ButtonDefaults.buttonColors(containerColor = YtmPrimaryText)
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = YtmPrimaryText, contentColor = Color.Black),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                        modifier = Modifier.heightIn(min = 44.dp)
                     ) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.Black)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Play All", color = Color.Black)
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Play", color = Color.Black)
                     }
-                    Button(
+                    OutlinedButton(
                         onClick = onShuffle,
                         enabled = tracksInOrder.isNotEmpty(),
-                        colors = ButtonDefaults.buttonColors(containerColor = YtmPrimaryText)
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = YtmPrimaryText),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                        modifier = Modifier.heightIn(min = 44.dp)
                     ) {
-                        Icon(YtmIcons.Shuffle, contentDescription = null, tint = Color.Black)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Shuffle", color = Color.Black)
+                        Icon(YtmIcons.Shuffle, contentDescription = null, tint = YtmPrimaryText, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Shuffle", color = YtmPrimaryText)
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Button(
+                Spacer(Modifier.height(8.dp))
+                FilledTonalButton(
                     onClick = onAddSongsClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E1E1E))
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = YtmSurfaceVariant, contentColor = YtmPrimaryText),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                    modifier = Modifier.heightIn(min = 40.dp)
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, tint = YtmPrimaryText)
-                    Spacer(Modifier.width(4.dp))
-                    Text("+ Add Songs", color = YtmPrimaryText)
+                    Icon(Icons.Filled.Add, contentDescription = null, tint = YtmPrimaryText, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add songs", color = YtmPrimaryText)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -124,45 +165,73 @@ fun PlaylistDetailScreen(
 
         if (tracksInOrder.isEmpty()) {
             item {
-                Text(
-                    "No songs yet. Tap \"+ Add Songs\" to fill this playlist.",
-                    color = YtmSecondaryText,
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
-            }
-        }
-
-        items(tracksInOrder, key = { it.id }) { track ->
-            val dismissState = rememberSwipeToDismissBoxState()
-            LaunchedEffect(dismissState.currentValue) {
-                if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-                    onRemoveTrack(track)
-                    // Reset so the same row can be re-added and swiped again.
-                    dismissState.reset()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 32.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(YtmIcons.PlaylistAdd, contentDescription = null, tint = YtmSecondaryText, modifier = Modifier.size(56.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("No songs yet", color = YtmPrimaryText, style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Add songs from your library, or swipe a song left to remove it later.",
+                        color = YtmSecondaryText,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = onAddSongsClick) {
+                        Icon(Icons.Filled.Add, contentDescription = null, tint = YtmPrimaryText)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Add songs", color = YtmPrimaryText)
+                    }
                 }
             }
-            SwipeToDismissBox(
-                state = dismissState,
-                backgroundContent = {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(YtmError)
-                            .padding(horizontal = 20.dp),
-                        contentAlignment = Alignment.CenterEnd
-                    ) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Remove", tint = Color.White)
-                    }
-                },
-                enableDismissFromStartToEnd = false,
-                enableDismissFromEndToStart = true
-            ) {
-                SongRow(
-                    track = track,
-                    isCurrent = track.id == currentTrackId,
-                    onClick = { onTrackClick(track) },
-                    onMoreClick = { onTrackMore(track) }
+        } else {
+            item {
+                Text(
+                    text = "Swipe a song left to remove it",
+                    color = YtmSecondaryText,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
+            }
+            items(tracksInOrder, key = { it.id }) { track ->
+                val dismissState = rememberSwipeToDismissBoxState()
+                LaunchedEffect(dismissState.currentValue) {
+                    if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                        onRemoveTrack(track)
+                        // Reset so the same row can be re-added and swiped again.
+                        dismissState.reset()
+                    }
+                }
+                SwipeToDismissBox(
+                    state = dismissState,
+                    modifier = Modifier.animateItem(),
+                    backgroundContent = {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(YtmError)
+                                .padding(horizontal = 20.dp),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Remove", tint = Color.White)
+                        }
+                    },
+                    enableDismissFromStartToEnd = false,
+                    enableDismissFromEndToStart = true
+                ) {
+                    SongRow(
+                        track = track,
+                        isCurrent = track.id == currentTrackId,
+                        isPlaying = isPlaying,
+                        onClick = { onTrackClick(track) },
+                        onMenuAction = { onTrackMenu(track, it) }
+                    )
+                }
             }
         }
     }

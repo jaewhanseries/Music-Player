@@ -1,30 +1,38 @@
 package com.offlinemusic.player.ui.screens
 
-import com.offlinemusic.player.ui.theme.YtmIcons
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
+import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
 
 @Composable
 fun PermissionScreen(onRequestPermission: () -> Unit) {
@@ -32,31 +40,51 @@ fun PermissionScreen(onRequestPermission: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .systemBarsPadding()
+            .padding(horizontal = 32.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(
-            YtmIcons.Headphones,
-            contentDescription = null,
-            tint = YtmPrimaryText,
-            modifier = Modifier.size(72.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(112.dp)
+                .clip(CircleShape)
+                .background(YtmSurfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                YtmIcons.Headphones,
+                contentDescription = null,
+                tint = YtmPrimaryText,
+                modifier = Modifier.size(56.dp)
+            )
+        }
         Spacer(Modifier.height(24.dp))
-        Text("Allow access to your music", color = YtmPrimaryText)
-        Spacer(Modifier.height(12.dp))
         Text(
-            "Offline Music needs permission to read audio files on this device " +
-                "so it can build your library. Nothing is uploaded — everything stays on your phone.",
-            color = YtmSecondaryText,
+            "Allow access to your music",
+            color = YtmPrimaryText,
+            style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Offline Music reads the audio files on this device to build your library. " +
+                "Nothing is uploaded — everything stays on your phone.",
+            color = YtmSecondaryText,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 420.dp)
+        )
+        Spacer(Modifier.height(28.dp))
         Button(
             onClick = onRequestPermission,
-            colors = ButtonDefaults.buttonColors(containerColor = YtmPrimaryText)
+            shape = MaterialTheme.shapes.large,
+            colors = ButtonDefaults.buttonColors(containerColor = YtmPrimaryText, contentColor = Color.Black),
+            modifier = Modifier
+                .widthIn(min = 220.dp)
+                .height(52.dp)
         ) {
-            Text("Grant permission", color = androidx.compose.ui.graphics.Color.Black)
+            Text("Grant permission", color = Color.Black, style = MaterialTheme.typography.labelLarge)
         }
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = {
@@ -64,9 +92,9 @@ fun PermissionScreen(onRequestPermission: () -> Unit) {
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:${context.packageName}")
             )
-            context.startActivity(intent)
+            runCatching { context.startActivity(intent) }
         }) {
-            Text("Open app settings")
+            Text("Open app settings", color = YtmSecondaryText)
         }
     }
 }

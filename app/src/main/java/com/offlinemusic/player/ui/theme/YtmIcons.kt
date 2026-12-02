@@ -96,4 +96,18 @@ object YtmIcons {
                 "0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z"
         )
     }
+
+    val PlaylistAdd: ImageVector by lazy {
+        icon(
+            "PlaylistAdd",
+            "M14 10H2v2h12v-2zm0-4H2v2h12V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM2 16h8v-2H2v2z"
+        )
+    }
+
+    val PlaylistPlay: ImageVector by lazy {
+        icon(
+            "PlaylistPlay",
+            "M19 9H2v2h17V9zm0-4H2v2h17V5zM2 15h13v2H2v-2zm15-2v6l5-3-5-3z"
+        )
+    }
 }

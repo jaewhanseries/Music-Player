@@ -1,24 +1,38 @@
 package com.offlinemusic.player.ui.viewmodels
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.playback.PlayerManager
+import com.offlinemusic.player.ui.UiMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 class PlayerViewModel : ViewModel() {
+
+    private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 16)
+    /** Snackbar events (playback errors, "plays next", …). */
+    val messages: SharedFlow<UiMessage> = _messages
 
     private val _currentTrack = MutableStateFlow<Track?>(null)
     val currentTrack: StateFlow<Track?> = _currentTrack
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying
+
+    private val _isBuffering = MutableStateFlow(false)
+    val isBuffering: StateFlow<Boolean> = _isBuffering
 
     private val _positionMs = MutableStateFlow(0L)
     val positionMs: StateFlow<Long> = _positionMs
@@ -41,6 +55,9 @@ class PlayerViewModel : ViewModel() {
     private var tickerJob: Job? = null
     private var listenerAttachedTo: Player? = null
 
+    /** Consecutive unreadable files; bounds the automatic skip loop below. */
+    private var consecutiveErrors = 0
+
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
@@ -48,11 +65,22 @@ class PlayerViewModel : ViewModel() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) consecutiveErrors = 0
+            if (playbackState == Player.STATE_ENDED) {
+                stopTicker()
+                _positionMs.value = _durationMs.value
+            }
             syncFromPlayer()
         }
 
-        override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) consecutiveErrors = 0
             syncFromPlayer()
+        }
+
+        /** A file vanished / is unreadable / unsupported. Never let this kill playback. */
+        override fun onPlayerError(error: PlaybackException) {
+            handlePlaybackError()
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -64,14 +92,40 @@ class PlayerViewModel : ViewModel() {
         }
     }
 
+    private fun handlePlaybackError() {
+        consecutiveErrors++
+        val p = PlayerManager.playerOrNull() ?: return
+        val failedTitle = _currentTrack.value?.title ?: "this track"
+        val total = p.mediaItemCount
+        val nextIndex = p.nextMediaItemIndex
+        if (total > 1 && nextIndex != C.INDEX_UNSET && consecutiveErrors < total) {
+            // Skip the broken item and keep the queue going.
+            _messages.tryEmit(UiMessage("Can't play \"$failedTitle\" — skipping", isError = true))
+            p.prepare()
+            p.seekTo(nextIndex, 0L)
+            p.play()
+        } else {
+            _messages.tryEmit(
+                UiMessage(
+                    "Can't play \"$failedTitle\". The file may be missing, moved or unsupported.",
+                    isError = true
+                )
+            )
+            p.stop()
+            stopTicker()
+            _isPlaying.value = false
+            _isBuffering.value = false
+        }
+    }
+
     fun playQueue(context: Context, tracks: List<Track>, startIndex: Int, shuffle: Boolean = false) {
         if (tracks.isEmpty()) return
+        val safeIndex = startIndex.coerceIn(0, tracks.lastIndex)
         _queue.value = tracks
-        _queueIndex.value = startIndex.coerceIn(0, tracks.lastIndex)
-        _currentTrack.value = tracks.getOrNull(_queueIndex.value)
-        PlayerManager.playQueue(context, tracks, startIndex, shuffle)
+        _queueIndex.value = safeIndex
+        _currentTrack.value = tracks[safeIndex]
+        PlayerManager.playQueue(context, tracks, safeIndex, shuffle)
         attachListener()
-        syncFromPlayer()
     }
 
     fun playSingle(context: Context, track: Track, allTracks: List<Track>) {
@@ -85,12 +139,19 @@ class PlayerViewModel : ViewModel() {
         currentQueue.add(insertAt, track)
         _queue.value = currentQueue
         PlayerManager.playNext(context, track)
+        attachListener()
+        _messages.tryEmit(UiMessage("\"${track.title}\" plays next"))
     }
 
     fun togglePlayPause(context: Context) {
+        // The service may have released an idle player (task swiped away while paused)
+        // while this ViewModel still knows the queue — re-queue instead of doing nothing.
+        if (PlayerManager.playerOrNull() == null && _queue.value.isNotEmpty()) {
+            playQueue(context, _queue.value, _queueIndex.value, _shuffleEnabled.value)
+            return
+        }
         PlayerManager.togglePlayPause(context)
         attachListener()
-        syncFromPlayer()
     }
 
     fun seekTo(positionMs: Long) {
@@ -136,7 +197,7 @@ class PlayerViewModel : ViewModel() {
     fun attachListener() {
         val p = PlayerManager.playerOrNull() ?: return
         if (listenerAttachedTo !== p) {
-            listenerAttachedTo?.removeListener(listener)
+            runCatching { listenerAttachedTo?.removeListener(listener) }
             p.addListener(listener)
             listenerAttachedTo = p
         }
@@ -146,6 +207,7 @@ class PlayerViewModel : ViewModel() {
     private fun syncFromPlayer() {
         val p = PlayerManager.playerOrNull() ?: return
         _isPlaying.value = p.isPlaying
+        _isBuffering.value = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady
         _positionMs.value = p.currentPosition.coerceAtLeast(0)
         _durationMs.value = p.duration.coerceAtLeast(0)
         _shuffleEnabled.value = p.shuffleModeEnabled
@@ -173,13 +235,13 @@ class PlayerViewModel : ViewModel() {
      * playback is driven from outside the app and the full library row is not
      * available in memory.
      */
-    private fun placeholderTrack(mediaItem: androidx.media3.common.MediaItem): Track? {
+    private fun placeholderTrack(mediaItem: MediaItem): Track? {
         val id = mediaItem.mediaId.toLongOrNull() ?: return null
         val metadata = mediaItem.mediaMetadata
         val artwork = metadata.artworkUri
         return Track(
             id = id,
-            uri = mediaItem.localConfiguration?.uri ?: android.net.Uri.EMPTY,
+            uri = mediaItem.localConfiguration?.uri ?: Uri.EMPTY,
             title = metadata.title?.toString()?.takeIf { it.isNotBlank() } ?: "Unknown Title",
             artist = metadata.artist?.toString()?.takeIf { it.isNotBlank() } ?: "Unknown Artist",
             album = metadata.albumTitle?.toString()?.takeIf { it.isNotBlank() } ?: "Unknown Album",
@@ -192,6 +254,7 @@ class PlayerViewModel : ViewModel() {
         )
     }
 
+    /** Progress ticker: only runs while something is actually playing. */
     private fun startTicker() {
         if (tickerJob?.isActive == true) return
         tickerJob = viewModelScope.launch {
@@ -211,7 +274,8 @@ class PlayerViewModel : ViewModel() {
 
     override fun onCleared() {
         stopTicker()
-        listenerAttachedTo?.removeListener(listener)
+        runCatching { listenerAttachedTo?.removeListener(listener) }
+        listenerAttachedTo = null
         super.onCleared()
     }
 }
