@@ -38,7 +38,8 @@ class MusicRepository(private val context: Context) {
             MediaStore.Audio.Media.MIME_TYPE,
             MediaStore.Audio.Media.SIZE,
             MediaStore.Audio.Media.DATA,
-            MediaStore.Audio.Media.RELATIVE_PATH
+            MediaStore.Audio.Media.RELATIVE_PATH,
+            MediaStore.Audio.Media.TRACK
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
         val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
@@ -56,6 +57,7 @@ class MusicRepository(private val context: Context) {
                 val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
                 val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
                 val relativePathCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.RELATIVE_PATH)
+                val trackCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
 
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idCol)
@@ -85,7 +87,9 @@ class MusicRepository(private val context: Context) {
                         folderPath = folder,
                         dateAddedSec = cursor.getLong(dateAddedCol),
                         mimeType = cursor.getString(mimeCol) ?: "",
-                        sizeBytes = cursor.getLong(sizeCol)
+                        sizeBytes = cursor.getLong(sizeCol),
+                        // Tags store "disc * 1000 + track"; keep just the track number.
+                        trackNumber = (if (cursor.isNull(trackCol)) 0 else cursor.getInt(trackCol)) % 1000
                     )
                 }
             }

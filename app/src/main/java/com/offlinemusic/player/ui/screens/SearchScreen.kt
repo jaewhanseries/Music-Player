@@ -33,10 +33,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.db.PlaylistEntity
+import com.offlinemusic.player.data.model.Album
+import com.offlinemusic.player.data.model.Artist
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.PlaylistCoverGrid
 import com.offlinemusic.player.ui.components.SongMenuAction
 import com.offlinemusic.player.ui.components.SongRow
+import com.offlinemusic.player.ui.pluralAlbums
+import com.offlinemusic.player.ui.pluralArtists
 import com.offlinemusic.player.ui.pluralSongs
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
@@ -46,6 +50,8 @@ import com.offlinemusic.player.ui.theme.YtmTertiaryText
 @Composable
 fun SearchScreen(
     tracks: List<Track>,
+    albums: List<Album>,
+    artists: List<Artist>,
     playlists: List<PlaylistEntity>,
     playlistCovers: Map<Long, List<Track>>,
     playlistCounts: Map<Long, Int>,
@@ -55,7 +61,9 @@ fun SearchScreen(
     onTrackClick: (Track) -> Unit,
     onTrackMenu: (Track, SongMenuAction) -> Unit,
     onToggleFavorite: (Track) -> Unit,
-    onPlaylistClick: (PlaylistEntity) -> Unit
+    onPlaylistClick: (PlaylistEntity) -> Unit,
+    onAlbumClick: (Album) -> Unit,
+    onArtistClick: (Artist) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     val q = query.trim()
@@ -93,7 +101,7 @@ fun SearchScreen(
                 Text("Search your library", color = YtmPrimaryText, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Filter ${pluralSongs(tracks.size)} and ${if (playlists.size == 1) "1 playlist" else "${playlists.size} playlists"} as you type.",
+                    "Filter ${pluralSongs(tracks.size)}, ${pluralAlbums(albums.size)} and ${pluralArtists(artists.size)} as you type.",
                     color = YtmSecondaryText,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -112,8 +120,14 @@ fun SearchScreen(
         val matchedPlaylists = remember(q, playlists) {
             playlists.filter { it.name.contains(q, ignoreCase = true) }
         }
+        val matchedAlbums = remember(q, albums) {
+            albums.filter { it.title.contains(q, ignoreCase = true) || it.artist.contains(q, ignoreCase = true) }
+        }
+        val matchedArtists = remember(q, artists) {
+            artists.filter { it.name.contains(q, ignoreCase = true) }
+        }
 
-        if (matchedTracks.isEmpty() && matchedPlaylists.isEmpty()) {
+        if (matchedTracks.isEmpty() && matchedPlaylists.isEmpty() && matchedAlbums.isEmpty() && matchedArtists.isEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -156,6 +170,60 @@ fun SearchScreen(
                         Column {
                             Text(playlist.name, color = YtmPrimaryText, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(pluralSongs(playlistCounts[playlist.id] ?: 0), color = YtmSecondaryText, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            if (matchedArtists.isNotEmpty()) {
+                item {
+                    Text(
+                        "Artists",
+                        color = YtmSecondaryText,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+                items(matchedArtists, key = { "ar-${it.name}" }) { artist ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onArtistClick(artist) }
+                            .heightIn(min = 64.dp)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ArtistArtwork(artist = artist, modifier = Modifier.size(48.dp), radius = 24.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(artist.name, color = YtmPrimaryText, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${pluralAlbums(artist.albums.size)} · ${pluralSongs(artist.tracks.size)}", color = YtmSecondaryText, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            if (matchedAlbums.isNotEmpty()) {
+                item {
+                    Text(
+                        "Albums",
+                        color = YtmSecondaryText,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+                items(matchedAlbums, key = { "al-${it.id}" }) { album ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onAlbumClick(album) }
+                            .heightIn(min = 72.dp)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AlbumArtwork(album = album, modifier = Modifier.size(56.dp), cornerRadius = 10.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(album.title, color = YtmPrimaryText, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${album.artist} · ${pluralSongs(album.tracks.size)}", color = YtmSecondaryText, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

@@ -52,6 +52,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.collectLatest
 import com.offlinemusic.player.data.db.PlaylistEntity
+import com.offlinemusic.player.data.model.Album
+import com.offlinemusic.player.data.model.Artist
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.AddToPlaylistSheet
 import com.offlinemusic.player.ui.components.ConfirmDialog
@@ -63,6 +65,8 @@ import com.offlinemusic.player.ui.components.PlaylistNameDialog
 import com.offlinemusic.player.ui.components.QueueSheet
 import com.offlinemusic.player.ui.components.SongInfoDialog
 import com.offlinemusic.player.ui.components.SongMenuAction
+import com.offlinemusic.player.ui.screens.AlbumDetailScreen
+import com.offlinemusic.player.ui.screens.ArtistDetailScreen
 import com.offlinemusic.player.ui.screens.HomeScreen
 import com.offlinemusic.player.ui.screens.LibraryScreen
 import com.offlinemusic.player.ui.screens.PermissionScreen
@@ -78,7 +82,7 @@ import com.offlinemusic.player.ui.viewmodels.LibraryViewModel
 import com.offlinemusic.player.ui.viewmodels.PlayerViewModel
 import kotlinx.coroutines.launch
 
-private enum class Screen { Home, Library, Search, Playlist }
+private enum class Screen { Home, Library, Search, Playlist, Album, Artist }
 
 @Composable
 fun MusicAppRoot(libraryViewModel: LibraryViewModel, playerViewModel: PlayerViewModel) {
@@ -161,6 +165,8 @@ fun MusicApp(
     val isScanning by libraryViewModel.isScanning.collectAsStateWithLifecycle()
     val trackPlaylistCounts by libraryViewModel.playlistTrackCounts.collectAsStateWithLifecycle()
     val favoriteIds by libraryViewModel.favoriteIds.collectAsStateWithLifecycle()
+    val albums by libraryViewModel.albums.collectAsStateWithLifecycle()
+    val artists by libraryViewModel.artists.collectAsStateWithLifecycle()
 
     // ---- Player state (low-frequency values only) ----------------------------
     val currentTrack by playerViewModel.currentTrack.collectAsStateWithLifecycle()
@@ -200,6 +206,8 @@ fun MusicApp(
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedPlaylistId by rememberSaveable { mutableLongStateOf(0L) }
+    var selectedAlbumId by rememberSaveable { mutableLongStateOf(0L) }
+    var selectedArtistName by rememberSaveable { mutableStateOf<String?>(null) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var editorTarget by remember { mutableStateOf<PlaylistEditorTarget?>(null) }
@@ -211,6 +219,12 @@ fun MusicApp(
     val selectedPlaylist: PlaylistEntity? = remember(playlists, selectedPlaylistId) {
         playlists.find { it.id == selectedPlaylistId }
     }
+    val selectedAlbum: Album? = remember(albums, selectedAlbumId) {
+        albums.find { it.id == selectedAlbumId }
+    }
+    val selectedArtist: Artist? = remember(artists, selectedArtistName) {
+        artists.find { it.name == selectedArtistName }
+    }
 
     // Last non-null track so the mini-player / now-playing can animate *out*.
     val displayedTrack = remember { mutableStateOf<Track?>(null) }
@@ -220,6 +234,9 @@ fun MusicApp(
     BackHandler(enabled = showQueue) { showQueue = false }
     BackHandler(enabled = showNowPlaying) { showNowPlaying = false }
     BackHandler(enabled = selectedPlaylistId != 0L) { selectedPlaylistId = 0L }
+    // Album and artist pages can be stacked (artist → album); back pops one level.
+    BackHandler(enabled = selectedArtistName != null) { selectedArtistName = null }
+    BackHandler(enabled = selectedAlbumId != 0L) { selectedAlbumId = 0L }
 
     val onTrackClick: (Track) -> Unit = { playerViewModel.playSingle(context, it, tracks) }
     val onToggleFavorite: (Track) -> Unit = { libraryViewModel.toggleFavorite(it) }
@@ -234,6 +251,8 @@ fun MusicApp(
 
     val screen: Screen = when {
         selectedPlaylistId != 0L && selectedPlaylist != null -> Screen.Playlist
+        selectedAlbumId != 0L && selectedAlbum != null -> Screen.Album
+        selectedArtistName != null && selectedArtist != null -> Screen.Artist
         selectedTab == 0 -> Screen.Home
         selectedTab == 1 -> Screen.Library
         else -> Screen.Search
@@ -269,10 +288,13 @@ fun MusicApp(
                     )
                     items.forEach { (index, label, icon) ->
                         NavigationBarItem(
-                            selected = selectedTab == index && selectedPlaylistId == 0L,
+                            selected = selectedTab == index && selectedPlaylistId == 0L &&
+                                selectedAlbumId == 0L && selectedArtistName == null,
                             onClick = {
                                 selectedTab = index
                                 selectedPlaylistId = 0L
+                                selectedAlbumId = 0L
+                                selectedArtistName = null
                             },
                             icon = { Icon(icon, contentDescription = label) },
                             label = { Text(label) },
@@ -328,6 +350,52 @@ fun MusicApp(
                         )
                     }
 
+                    Screen.Album -> selectedAlbum?.let { album ->
+                        AlbumDetailScreen(
+                            album = album,
+                            currentTrackId = currentTrack?.id,
+                            isPlaying = isPlaying,
+                            favoriteIds = favoriteIds,
+                            onToggleFavorite = onToggleFavorite,
+                            onBack = { selectedAlbumId = 0L },
+                            onPlayAll = { playerViewModel.playQueue(context, album.tracks, 0) },
+                            onShuffle = { playerViewModel.playQueue(context, album.tracks, 0, shuffle = true) },
+                            onTrackClick = { track ->
+                                val index = album.tracks.indexOfFirst { it.id == track.id }
+                                playerViewModel.playQueue(context, album.tracks, index.coerceAtLeast(0))
+                            },
+                            onTrackMenu = onTrackMenu,
+                            // Compilations have no single artist page to go to.
+                            onArtistClick = if (album.isVariousArtists) {
+                                null
+                            } else {
+                                {
+                                    selectedArtistName = album.artist
+                                    selectedAlbumId = 0L
+                                }
+                            }
+                        )
+                    }
+
+                    Screen.Artist -> selectedArtist?.let { artist ->
+                        ArtistDetailScreen(
+                            artist = artist,
+                            currentTrackId = currentTrack?.id,
+                            isPlaying = isPlaying,
+                            favoriteIds = favoriteIds,
+                            onToggleFavorite = onToggleFavorite,
+                            onBack = { selectedArtistName = null },
+                            onPlayAll = { playerViewModel.playQueue(context, artist.tracks, 0) },
+                            onShuffle = { playerViewModel.playQueue(context, artist.tracks, 0, shuffle = true) },
+                            onTrackClick = { track ->
+                                val index = artist.tracks.indexOfFirst { it.id == track.id }
+                                playerViewModel.playQueue(context, artist.tracks, index.coerceAtLeast(0))
+                            },
+                            onTrackMenu = onTrackMenu,
+                            onAlbumClick = { selectedAlbumId = it.id }
+                        )
+                    }
+
                     Screen.Home -> HomeScreen(
                         tracks = tracks,
                         playlists = playlists,
@@ -352,6 +420,8 @@ fun MusicApp(
 
                     Screen.Library -> LibraryScreen(
                         tracks = tracks,
+                        albums = albums,
+                        artists = artists,
                         playlists = playlists,
                         playlistCovers = playlistCovers,
                         playlistCounts = playlistCounts,
@@ -362,6 +432,8 @@ fun MusicApp(
                         onTrackClick = onTrackClick,
                         onTrackMenu = onTrackMenu,
                         onToggleFavorite = onToggleFavorite,
+                        onAlbumClick = { selectedAlbumId = it.id },
+                        onArtistClick = { selectedArtistName = it.name },
                         onPlaylistClick = { selectedPlaylistId = it.id },
                         onCreatePlaylist = { editorTarget = PlaylistEditorTarget.Create() },
                         onAddSongsToPlaylist = { editorTarget = PlaylistEditorTarget.AddSongs(it.id, it.name) },
@@ -371,6 +443,8 @@ fun MusicApp(
 
                     Screen.Search -> SearchScreen(
                         tracks = tracks,
+                        albums = albums,
+                        artists = artists,
                         playlists = playlists,
                         playlistCovers = playlistCovers,
                         playlistCounts = playlistCounts,
@@ -380,7 +454,9 @@ fun MusicApp(
                         onTrackClick = onTrackClick,
                         onTrackMenu = onTrackMenu,
                         onToggleFavorite = onToggleFavorite,
-                        onPlaylistClick = { selectedPlaylistId = it.id }
+                        onPlaylistClick = { selectedPlaylistId = it.id },
+                        onAlbumClick = { selectedAlbumId = it.id },
+                        onArtistClick = { selectedArtistName = it.name }
                     )
                 }
             }

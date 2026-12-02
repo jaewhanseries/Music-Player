@@ -20,7 +20,9 @@ data class Track(
     val folderPath: String,
     val dateAddedSec: Long,
     val mimeType: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    /** Track number from the file's tags (0 when unknown) — used to order album tracks. */
+    val trackNumber: Int = 0
 ) {
     /** content://media/external/audio/albumart/<albumId> — empty when unknown. */
     val artworkUri: Uri
