@@ -44,13 +44,11 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.media3.common.Player
-import coil.compose.AsyncImage
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.model.formatDuration
 import com.offlinemusic.player.ui.theme.YtmAccent
@@ -99,10 +97,8 @@ fun NowPlayingSheet(
     Box(modifier = Modifier.fillMaxSize().background(YtmBackground)) {
         // Dynamic blurred backdrop from album art
         if (track.artworkUri != Uri.EMPTY) {
-            AsyncImage(
-                model = track.artworkUri,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+            TrackArtworkImage(
+                track = track,
                 modifier = Modifier
                     .fillMaxSize()
                     .blur(60.dp)
@@ -177,12 +173,7 @@ fun NowPlayingSheet(
                         modifier = Modifier.size(artworkSize * 0.4f)
                     )
                     if (track.artworkUri != Uri.EMPTY) {
-                        AsyncImage(
-                            model = track.artworkUri,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        TrackArtworkImage(track = track, modifier = Modifier.fillMaxSize())
                     }
                 }
 

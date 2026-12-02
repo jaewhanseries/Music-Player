@@ -17,10 +17,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -28,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.model.formatDuration
+import com.offlinemusic.player.data.model.hasEmbeddedPicture
 import com.offlinemusic.player.data.model.formatSize
 import com.offlinemusic.player.ui.theme.YtmAccent
 import com.offlinemusic.player.ui.theme.YtmError
@@ -106,6 +111,18 @@ fun ConfirmDialog(
 /** Read-only details of a track (path, format, size, …). */
 @Composable
 fun SongInfoDialog(track: Track, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    // What the song's picture is: its own (from the file's tags) or the album's shared one.
+    var artworkNote by remember(track.id) { mutableStateOf("checking…") }
+    LaunchedEffect(track.id) {
+        artworkNote = withContext(Dispatchers.IO) {
+            when (hasEmbeddedPicture(context, track.uri)) {
+                true -> "Own picture in the file"
+                false -> "None in the file — shows the album's picture"
+                null -> "File could not be read"
+            }
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Song info") },
@@ -114,6 +131,7 @@ fun SongInfoDialog(track: Track, onDismiss: () -> Unit) {
                 InfoLine("Title", track.title)
                 InfoLine("Artist", track.artist)
                 InfoLine("Album", track.album)
+                InfoLine("Artwork", artworkNote)
                 InfoLine("Duration", formatDuration(track.durationMs))
                 InfoLine("Folder", track.folderPath.ifBlank { "—" })
                 InfoLine("Type", track.mimeType.ifBlank { "—" })

@@ -11,6 +11,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,8 +23,37 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.compose.AsyncImagePainter
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
+
+/**
+ * The song's picture via Coil, in order: the picture embedded in the file itself
+ * ([Track.artworkUri]) → the album's picture ([Track.albumArtworkUri], one per MediaStore album,
+ * i.e. the first file of that album) → nothing, in which case the caller's placeholder shows.
+ * Before this two-step chain every song in a MediaStore "album" (same album tag + folder) wore
+ * the same picture.
+ */
+@Composable
+fun TrackArtworkImage(
+    track: Track,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop
+) {
+    var model by remember(track.id) { mutableStateOf(track.artworkUri) }
+    AsyncImage(
+        model = model,
+        contentDescription = null,
+        contentScale = contentScale,
+        onState = { state ->
+            val albumArt = track.albumArtworkUri
+            if (state is AsyncImagePainter.State.Error && model != albumArt && albumArt != Uri.EMPTY) {
+                model = albumArt
+            }
+        },
+        modifier = modifier
+    )
+}
 
 /** Album art via Coil; sleek dark vinyl / music-note fallback when missing. */
 @Composable
@@ -42,12 +75,7 @@ fun TrackArtwork(
             modifier = Modifier.fillMaxSize(0.5f)
         )
         if (track.artworkUri != Uri.EMPTY) {
-            AsyncImage(
-                model = track.artworkUri,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
+            TrackArtworkImage(track = track, modifier = Modifier.fillMaxSize())
         }
     }
 }

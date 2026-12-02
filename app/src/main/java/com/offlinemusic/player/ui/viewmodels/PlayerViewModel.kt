@@ -273,7 +273,6 @@ class PlayerViewModel : ViewModel() {
     private fun placeholderTrack(mediaItem: MediaItem): Track? {
         val id = mediaItem.mediaId.toLongOrNull() ?: return null
         val metadata = mediaItem.mediaMetadata
-        val artwork = metadata.artworkUri
         return Track(
             id = id,
             uri = mediaItem.localConfiguration?.uri ?: Uri.EMPTY,
@@ -281,7 +280,9 @@ class PlayerViewModel : ViewModel() {
             artist = metadata.artist?.toString()?.takeIf { it.isNotBlank() } ?: "Unknown Artist",
             album = metadata.albumTitle?.toString()?.takeIf { it.isNotBlank() } ?: "Unknown Album",
             durationMs = PlayerManager.playerOrNull()?.duration?.coerceAtLeast(0) ?: 0L,
-            albumId = artwork?.lastPathSegment?.toLongOrNull() ?: 0L,
+            // The album id isn't carried in the MediaItem; artwork comes from the file itself
+            // (Track.artworkUri is derived from the track id).
+            albumId = 0L,
             folderPath = "",
             dateAddedSec = 0L,
             mimeType = "",

@@ -222,7 +222,7 @@ shot 01-home
 report || FAILED=1
 GUEST_PING="$(adb shell ping -c 1 -W 3 lrclib.net 2>&1 | tr -d '\r' | head -1)"
 GUEST_HTTP="$(adb shell wget -q -O - -T 8 http://example.com 2>&1 | tr -d '\r' | grep -o 'Example Domain' | head -1)"
-note "guest network: ping lrclib.net → $GUEST_PING; wget example.com → ${GUEST_HTTP:-<failed>}; props: $(adb shell getprop 2>/dev/null | tr -d '\r' | grep -iE 'net.dns|wifi.interface|gsm.network.type' | head -4 | tr '\n' ' ')"
+echo "guest network (log only): ping lrclib.net → $GUEST_PING; wget example.com → ${GUEST_HTTP:-<failed>}; props: $(adb shell getprop 2>/dev/null | tr -d '\r' | grep -iE 'net.dns|wifi.interface|gsm.network.type' | head -4 | tr '\n' ' ')"
 HOME_TEXTS="$(ui_texts)"
 note "$UPGRADE""installed + launched; MediaStore row: $INDEXED; home shows: $HOME_TEXTS"
 
@@ -270,8 +270,7 @@ if printf '%s' "$LYRICS_TEXTS" | grep -q "Find lyrics"; then
   LYRICS_TEXTS="$(ui_texts)"
 fi
 NET="$(adb shell dumpsys connectivity 2>/dev/null | tr -d '\r' | grep -iA1 'Active default network' | tail -1 | cut -c1-160)"
-note "network: $NET; snackbar after Find lyrics: ${SNACK:-<none>}"
-note "now playing: $NP_TAP; lyrics: $LAST_TAP; find lyrics: $FIND; lyrics screen shows: $LYRICS_TEXTS"
+note "network: $NET; now playing: $NP_TAP; lyrics: $LAST_TAP; find lyrics: $FIND; lyrics screen shows: $LYRICS_TEXTS"
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
@@ -379,8 +378,7 @@ BG_ADV="n/a"
 if [ -n "$BG_POS_OFF" ] && [ -n "$BG_POS_BACK" ]; then
   if [ "$BG_POS_BACK" -gt "$BG_POS_OFF" ]; then BG_ADV="yes ($BG_POS_OFF → $BG_POS_BACK ms)"; else BG_ADV="no ($BG_POS_OFF → $BG_POS_BACK ms)"; fi
 fi
-note "background playback: $BG — playing: $BG_PLAY; after Home: service $BG_SVC_HOME; screen off 30 s: service $BG_SVC_OFF, notification records ${BG_NOTIF_OFF:-0}, pid ${BG_PID_OFF:-none}; back in the app: position ${BG_POS_BACK:-?} ms (advanced: $BG_ADV), pid ${BG_PID_BACK:-none}, mini-player shows Pause: $BG_MINI"
-note "media session (screen off): ${BG_RAW_OFF:-<none>}"
+note "background playback: $BG — playing: $BG_PLAY; after Home: service $BG_SVC_HOME; screen off 30 s: service $BG_SVC_OFF, notification records ${BG_NOTIF_OFF:-0}, pid ${BG_PID_OFF:-none}; back in the app: position ${BG_POS_BACK:-?} ms (advanced: $BG_ADV), pid ${BG_PID_BACK:-none}, mini-player shows Pause: $BG_MINI; session (screen off): ${BG_RAW_OFF:-<none>}"
 report || FAILED=1
 
 echo "== notifications: an upgraded install that never granted them gets the one-time prompt =="
@@ -435,6 +433,41 @@ fi
 adb logcat -c
 sleep 2
 report || FAILED=1
+
+echo "== per-file artwork: an MP3 with its own embedded ID3 picture must answer audio/media/<id>/albumart with a JPEG =="
+# ID3v2.3 tag with one APIC frame (a 1x1 JPEG) followed by MPEG-1 Layer III frames of zeroes:
+# enough for MediaStore to file it as audio and for the thumbnailer to find the picture.
+python3 - <<'PY'
+import base64, struct
+jpeg = base64.b64decode("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAAgACADASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUH/8QAFhAAAwAAAAAAAAAAAAAAAAAAABNh/8QAFwEBAQEBAAAAAAAAAAAAAAAAAAgCB//EABcRAAMBAAAAAAAAAAAAAAAAAAAWYWL/2gAMAwEAAhEDEQA/AMkfQ+kt9D6YV8lJsdKj6H0lvofQr5DHSY+h9Jb6H0o1XhwRjpUfQ+kt9D6FeBjp/9k=")
+assert jpeg[:3] == b"\xff\xd8\xff" and jpeg[-2:] == b"\xff\xd9", "not a JPEG"
+body = b"\x00" + b"image/jpeg\x00" + b"\x03" + b"\x00" + jpeg          # encoding, mime, type (front cover), description, picture
+apic = b"APIC" + struct.pack(">I", len(body)) + b"\x00\x00" + body
+def syncsafe(n): return bytes([(n >> 21) & 0x7F, (n >> 14) & 0x7F, (n >> 7) & 0x7F, n & 0x7F])
+tag = b"ID3\x03\x00\x00" + syncsafe(len(apic)) + apic
+frame = b"\xff\xfb\x90\x00" + b"\x00" * 413                                 # 128 kbps, 44.1 kHz, 417-byte frame
+open("/tmp/Cover Test - Embedded Art.mp3", "wb").write(tag + frame * 400)
+PY
+adb push "/tmp/Cover Test - Embedded Art.mp3" "/sdcard/Music/Cover Test - Embedded Art.mp3" | tail -1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Music/Cover%20Test%20-%20Embedded%20Art.mp3" >/dev/null 2>&1 || true
+sleep 5
+MP3_ROW="$(adb shell content query --uri content://media/external/audio/media --projection _id:title:_size 2>/dev/null | tr -d '\r' | grep "Cover Test" | head -1)"
+MP3_ID="$(printf '%s' "$MP3_ROW" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2)"
+ARTWORK="MP3 not indexed by MediaStore"
+if [ -n "$MP3_ID" ]; then
+  adb exec-out content read --uri "content://media/external/audio/media/$MP3_ID/albumart" > "$OUT/per-file-artwork.bin" 2>/dev/null || true
+  ART_SIZE="$(wc -c < "$OUT/per-file-artwork.bin" 2>/dev/null || echo 0)"
+  ART_MAGIC="$(head -c 3 "$OUT/per-file-artwork.bin" 2>/dev/null | od -An -tx1 | tr -d ' \n')"
+  if [ "${ART_SIZE:-0}" -gt 100 ] && [ "$ART_MAGIC" = "ffd8ff" ]; then
+    ARTWORK="per-file thumbnail is a JPEG ($ART_SIZE bytes) for MediaStore id $MP3_ID"
+  else
+    ARTWORK="NO JPEG for MediaStore id $MP3_ID (size ${ART_SIZE:-0}, magic ${ART_MAGIC:-none})"
+    echo "::error title=smoke::audio/media/<id>/albumart returned no picture for a file with an embedded one"
+    FAILED=1
+  fi
+fi
+[ -n "$MP3_ID" ] || { echo "::error title=smoke::The test MP3 with an embedded picture was not indexed by MediaStore"; FAILED=1; }
+note "artwork: $ARTWORK"
 
 echo "logcat lines: $(collect_logcat; wc -l < "$OUT/logcat.txt")"
 grep -E " E AndroidRuntime| W Lyrics | E MediaSession|PlaybackException| F ExoPlayerImpl| E MediaPlayer|AndroidRuntime: " "$OUT/logcat.txt" | head -30 || true
