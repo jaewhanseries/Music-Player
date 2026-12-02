@@ -1,220 +1,41 @@
-# Music — offline Android music player
+# Offline Music Player — Android 17 (API 37)
 
-**Music** is a free, offline music player for Android. Point it at the songs already on your
-phone: it builds your library automatically, keeps playing in the background with lock-screen and
-headset controls, and lets you organise songs into unlimited playlists.
-
-- **Works offline** — plays the audio files on your device. No internet, no account, no ads.
-- **Private** — nothing is uploaded; the library and playlists never leave your phone.
-- **Android 8.0+** (API 26), built for Android 17 (API 37). About 15 MB.
-
-Built with Kotlin + Jetpack Compose (Material 3), styled after YouTube Music's dark UI; playback
-runs on AndroidX Media3 (ExoPlayer + `MediaSessionService`). The guide below covers installing
-and using the app; the *[For developers](#for-developers)* section covers building the APK yourself.
-
-## Table of contents
-
-- [Get the app](#get-the-app)
-- [How to use](#how-to-use)
-- [Troubleshooting](#troubleshooting)
-- [Features](#features)
-- [For developers](#for-developers)
-- [Project structure](#project-structure)
-
----
-
-## Get the app
-
-### 1. Download the APK
-
-No build tools are needed — GitHub builds it for you:
-
-1. Open **[Actions → Build APK](https://github.com/jaewhanseries/Offline-music/actions/workflows/build-apk.yml)**.
-2. Click the most recent run with a green ✔ that was made on the `main` branch.
-3. At the bottom of the run page, under **Artifacts**, download **`Music-debug.apk`**.
-
-If a version has been published, the easier way is **[Releases](https://github.com/jaewhanseries/Offline-music/releases)** →
-expand *Assets* → download the `.apk`. (There may be no releases yet — use Actions.)
-
-### 2. Install on your phone
-
-1. Copy the APK to the phone (USB cable, Drive, Send Anywhere, …).
-2. Open it with your file manager (Files / My Files / File Manager).
-3. If the phone says installs from this source aren't allowed, tap **Settings**, switch on
-   **Allow from this source**, go back and tap **Install**.
-4. If Google Play Protect warns about an *"unrecognised developer"*, choose **Install anyway** —
-   the APK is simply signed with a developer key instead of a Play Store identity.
-5. Open **Music**.
-
-Prefer a cable? `adb install -r Music-debug.apk` does the same thing.
-
-**Updating:** download the newest build and install it *over* the installed app — your library and
-playlists are kept. The workflow caches its debug signing key so successive builds are compatible;
-if Android still refuses with *"App not installed"*, see [Troubleshooting](#troubleshooting).
-
-### 3. First launch — permission
-
-The app needs to read the audio files on the phone:
-
-- Tap **Grant permission** → allow **Music & audio**.
-- You are also asked about **notifications**. Allow it so playback controls appear in the
-  notification shade; playback itself works even if you decline.
-- Tapped *Don't allow* by mistake? Open the app again and tap **Grant permission**, or
-  **Open app settings** → Permissions → Music & audio → *Allow*.
-
----
-
-## How to use
-
-### Your library
-
-- Put songs anywhere on the phone — `Music/`, `Download/`, a memory card, any folder.
-  Supported formats: **MP3, M4A/AAC, FLAC, WAV, OGG, Opus**.
-- The library is scanned automatically when the app opens. Added or removed files since?
-  Tap the **⟳** button at the top of the **Home** tab. Rescanning never touches your playlists.
-- **Home** tab — a short overview: *Shuffle* (plays everything in random order),
-  *Recently added* (newest 10 songs), *Quick picks*, and *Your playlists*.
-- **Library** tab → **Songs** — every song. Use the **sort** button (top right) for
-  *Title / Artist / Recently added*. → **Playlists** — all playlists, plus **New Playlist**.
-- **Search** tab — type to filter by song title, artist, album or playlist name.
-
-### Playing music
-
-- Tap any song. It starts playing and the rest of that list becomes the queue, so the next song
-  starts automatically. (From search results, the whole library is the queue.)
-- **Mini-player** (above the bottom bar): artwork, title (scrolls if long), play/pause, next.
-  Tap it to open **Now Playing**.
-- **Now Playing** (full screen):
-
-  | Control | What it does |
-  |---|---|
-  | Slider | Drag to seek; elapsed / total time shown |
-  | ⏮ / ⏭ | Previous / next song |
-  | ⏯ | Play / pause |
-  | Shuffle | Plays the queue in random order (tap again to turn off) |
-  | Repeat | Cycles **Off → All → One** (one = repeat this song) |
-  | Queue (top right) | Shows what plays next — tap any entry to jump to it |
-  | ▼ or back | Closes the screen; music keeps playing |
-
-- **Song menu (⋮)** on any row: **Add to Playlist**, **Play Next** (inserts the song right after
-  the current one), **Song Info** (title, artist, album, duration, folder, file size).
-- **In the background:** playback continues with the screen off or the app minimised. Use the
-  lock screen, the notification shade, or Bluetooth / headset buttons to pause, skip and seek.
-  Music pauses automatically during phone calls and when headphones are unplugged, and resumes
-  afterwards.
-
-### Playlists
-
-**Create a playlist** — Home → *New Playlist* tile, or Library → Playlists → **New Playlist**.
-In the editor you can:
-
-- type a name (suggestions such as *My Playlist 2* are offered),
-- search your songs,
-- **Select all / Deselect all** with one button,
-- switch on **Hide songs already in playlists** to see only songs that aren't in any playlist yet —
-  songs that *are* in other playlists carry a small badge with the number of playlists they're in,
-- tap **Create playlist · N songs**.
-
-**Add one song** — tap ⋮ on a song → **Add to Playlist**. Tick one or more playlists (a playlist
-that already contains the song is pre-ticked — untick to remove it from that playlist), or tap
-**+ New Playlist** (the song comes along pre-selected).
-
-**Add many songs** — open a playlist → **Add songs**, or Library → Playlists → ⋮ → **Add songs**.
-The same editor appears; songs already in that playlist are marked *Added*. Tap **Add N songs**.
-
-**Playlist screen** — 2×2 artwork cover, song count and total running time, **Play**, **Shuffle**
-and **Add songs**. Swipe a song to the left to remove it; the message at the bottom offers **Undo**.
-
-**Rename or delete** — Library → Playlists → ⋮. Deleting a playlist only removes the list — your
-music files stay untouched.
-
-Every action confirms itself with a short message at the bottom of the screen
-(*"Added to Workout"*, *"Playlist created"*, …).
-
-### Quick reference
-
-| I want to… | Do this |
-|---|---|
-| Play everything at random | Home → **Shuffle** |
-| Jump to a song that plays later | Now Playing → **Queue** → tap it |
-| Queue a song right after this one | Song ⋮ → **Play Next** |
-| Make a new playlist from scratch | Home → *New Playlist* tile (or Library → Playlists → **New Playlist**) |
-| Put a song in a playlist | Song ⋮ → **Add to Playlist** |
-| Put many songs in a playlist | Playlist → **Add songs** → **Select all** or pick individually |
-| See only songs not yet in any playlist | In the editor, switch on **Hide songs already in playlists** |
-| Take a song out of a playlist | Open the playlist → swipe the song left (or ⋮ → Add to Playlist → untick) |
-| Undo a removal | Tap **Undo** in the message at the bottom |
-| See a song's file details | Song ⋮ → **Song Info** |
-| Pick up new files I just copied | Home → **⟳** |
-| Stop the music | Pause from the notification shade or lock screen |
-
----
-
-## Troubleshooting
-
-- **Empty library / some songs are missing.** Files must be recognised by Android as music: the
-  app lists `.mp3 .m4a .aac .flac .wav .ogg .opus` files that Android's media store marks as
-  music — ringtones, voice memos and recordings are skipped on purpose. Copy the files to
-  `Music/`, wait a few seconds for Android to index them, then tap **⟳** on Home.
-- **"App not installed" when updating.** The build's signature differs from the installed one
-  (debug builds from different sources are signed with different keys). Install a build from the
-  same source — `main` runs share one cached key. If that isn't possible, uninstall first; note
-  that this deletes the playlists stored on the device. For a permanent fix, build *signed release*
-  APKs with your own key (see [Signed release APKs](#signed-release-apks-optional)).
-- **"Install blocked" / "Not allowed to install unknown apps".** Tap **Settings** in the dialog and
-  allow installs from the app you used to open the APK (file manager / browser), then retry.
-- **No media controls in the notification shade.** Notifications were declined. Settings → Apps →
-  Music → Notifications → allow.
-- **Music stops when the screen is off (some phones).** The phone's battery saver is killing the
-  app. Settings → Apps → Music → Battery → **Unrestricted** (Samsung: *Disabled* / *No restrictions*;
-  Xiaomi: *No restrictions* + "Start in background"; vivo/OPPO/realme: allow *Background* and
-  *High background power consumption*). Then remove Music from any "deep-sleep" list.
-- **Music pauses when another app plays a sound.** That's Android audio focus — playback resumes
-  when the other app is done. Phone calls behave the same way.
-- **A song disappeared from a playlist.** The file was moved or deleted; playlists reference the
-  files on your phone. Copy the file back and rescan, or add a different song.
-- **Where are playlists stored? Can I back them up?** Only on the phone, inside the app's private
-  data. Uninstalling the app (or clearing its storage) deletes them. There is no export yet.
-- **A song won't play and "Can't play … — skipping" appears.** The file is corrupt or uses a codec
-  the phone doesn't support. The app skips to the next song automatically.
-
----
+A complete, production-ready **offline** music player in **Kotlin + Jetpack Compose (Material 3)**,
+styled after YouTube Music's dark UI. It automatically scans every audio file on your phone
+via `MediaStore`, plays them through a foreground `MediaSessionService` (Media3 / ExoPlayer),
+and lets you build unlimited custom playlists with Room — no internet, no account, no ads.
 
 ## Features
 
 - **Automatic library scan** — queries `MediaStore.Audio.Media` (`IS_MUSIC != 0`) for
-  `.mp3 / .m4a / .aac / .flac / .wav / .ogg / .opus` in every folder. Extracts title, artist,
-  album, duration, folder path, size and embedded album art (loaded with Coil, dark vinyl
-  fallback).
-- **Rescan** from the Home tab — re-queries MediaStore instantly; playlists (stored by MediaStore
-  track ID) are never lost. A scan never blocks the UI: the previous library stays visible and a
-  thin indicator shows progress.
-- **Playback** — shared ExoPlayer inside a `MediaSessionService`: background playback, lock-screen
-  / notification / Bluetooth-headset controls, audio focus (pauses on calls), pause on headphone
-  unplug, wake lock for local decoding, ±10 s seeks. Broken files are skipped automatically.
-- **Playlists (Room + Flow)** — unlimited playlists; `PlaylistEntity` + `PlaylistSongCrossRef(position)`
-  for custom ordering. Create / rename / delete, batch-add with **Select all / Deselect all**,
-  **"Hide songs already in other playlists"** filter and per-song playlist-count badge, add a single
-  song from its ⋮ menu, swipe-to-remove with **Undo**, 2×2 artwork covers. Every action reports back
-  through a snackbar.
-- **YouTube Music-style dark UI** — `#030303` canvas, `#121212` surfaces, `#1E1E1E` inputs/chips,
-  `#262626` menus, `#FFFFFF / #B3B3B3 / #8A8A8A` text tiers, `#FF0033` accent; Material 3
-  typography and shapes, 48 dp touch targets, skeleton loading, crossfade screen transitions,
-  full-screen Now Playing with blurred artwork backdrop and scrubber.
-- **Navigation** — bottom bar with **Home / Library / Search**; back gesture closes overlays
-  (queue, Now Playing, playlist) before leaving the app.
-- **Android 17 (API 37) compliance** — `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `READ_MEDIA_AUDIO`,
-  `READ_EXTERNAL_STORAGE (maxSdk 32)`, `POST_NOTIFICATIONS`, `WAKE_LOCK`; `MediaSessionService`
-  with `foregroundServiceType="mediaPlayback"`, immutable `MediaSession`.
-- **Adaptive launcher icon** — artwork in the 72 dp safe zone, per-density mipmaps, monochrome
-  layer for themed icons (Android 13+).
-- **Permissions & adaptive layout** — first-launch permission screen (re-checked on resume,
-  Settings deep-link); orientation is not locked, so the layout adapts to phones, split-screen,
-  foldables and large screens.
+  `.mp3 / .m4a / .flac / .wav / .ogg` in `Music/`, `Download/` and any other folder.
+  Extracts title, artist, album, duration, folder path and embedded album art
+  (`content://media/external/audio/albumart/<albumId>`, loaded with Coil, dark vinyl fallback).
+- **Refresh / Rescan** button in the top bar — re-queries MediaStore instantly;
+  playlists (stored by MediaStore track ID) are never lost.
+- **Playlists (Room + Flow)** — create / rename / delete unlimited playlists;
+  `PlaylistEntity` + `PlaylistSongCrossRef(position)` for custom ordering.
+  - Song `⋮` menu: **Add to Playlist** (bottom sheet, multi-select checkboxes + “+ New Playlist”),
+    **Play Next**, **Song Info**.
+  - Playlist view: **+ Add Songs** searchable checklist (batch add), **swipe-to-remove**,
+    **Play All / Shuffle**, 2×2 album-art cover grid.
+- **YouTube Music dark UI** — `#030303` background, `#121212` surfaces, `#1E1E1E` sheets/mini-player,
+  `#FFFFFF / #AAAAAA` text, `#FF0033` accent.
+  - Bottom nav: **Home** (Recently Added, Quick Picks, Your Playlists), **Library**
+    (Songs / Playlists sub-tabs, sort by Title / Artist / Recently Added), **Search** (instant filtering).
+  - Persistent **mini-player** above the nav bar: artwork, marquee title, artist, play/pause, next, thin progress line.
+  - Full-screen **Now Playing**: large artwork, blurred gradient backdrop, seek slider with timestamps,
+    Shuffle / Previous / Play-Pause / Next / Repeat (Off → All → One), **Queue** bottom sheet.
+- **Android 17 background-audio compliance** — `FOREGROUND_SERVICE`,
+  `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `READ_MEDIA_AUDIO`, `READ_EXTERNAL_STORAGE (maxSdk 32)`,
+  `POST_NOTIFICATIONS`; `MediaSessionService` (`media3-session:1.11.1`) with
+  `foregroundServiceType="mediaPlayback"`, `exported=true`. Playback survives screen lock / minimisation.
+- **Permissions & adaptive layout** — clean first-launch permission screen for
+  `READ_MEDIA_AUDIO` + `POST_NOTIFICATIONS` (re-checked on resume / Settings deep-link).
+  `screenOrientation` is **not** locked, so the layout adapts to phones, split-screen,
+  large screens and App Bubbles.
 
-## For developers
-
-### Tech stack
+## Tech stack
 
 | Layer | Choice |
 |---|---|
@@ -226,101 +47,53 @@ Every action confirms itself with a short message at the bottom of the screen
 | Images | Coil 2.7.0 (`AsyncImage`) |
 | Coroutines | kotlinx-coroutines-android 1.10.2 |
 
-### Build the APK — Option A: GitHub Actions (no local Android setup)
+## Build the APK
 
-Every push to `main` (and every pull request) runs the **Build APK** workflow; you can also start
-it manually from the **Actions** tab on any branch (**Run workflow**). When it finishes (~3 min),
-open the run and download **`Music-debug.apk`** — a normal, *installable* APK (signed with the
-debug key, verified with `apksigner` during the run).
+### Option A — GitHub Actions (recommended, no local Android setup)
 
-How the workflow (`.github/workflows/build-apk.yml`) works:
+1. Push this project to a GitHub repository.
+2. Open the **Actions** tab → **Build Debug APK** → **Run workflow**
+   (or just push to `main`/`master`).
+3. When it finishes, download the **`app-debug`** artifact — that's your installable APK:
+   `app/build/outputs/apk/debug/app-debug.apk`.
 
-| Step | What it does |
-|---|---|
-| `actions/setup-java` | Temurin **JDK 21** + Gradle dependency cache |
-| Set up Android SDK | Uses the **Android SDK that GitHub's ubuntu image already ships** (cmdline-tools, build-tools 37.0.0, `platforms;android-37.0`) — accepts the SDK licences and installs anything missing. No third-party SDK action is used (see *Why not `android-actions/setup-android`?* below). |
-| Stable debug signing key | Caches `~/.android/debug.keystore` so every build is signed with the **same** debug key and installs over older builds |
-| Configure release signing | Only when `OFFLINE_MUSIC_KEYSTORE_*` secrets exist |
-| Build | `./gradlew assembleDebug` (plus `assembleRelease` when signing secrets exist) |
-| Collect and verify | `apksigner verify` on every APK — the job fails if an APK is not properly signed |
-| Upload | The raw `.apk` files as artifacts (no zip) |
-| Publish (tags only) | Pushing a tag such as `v1.0.0` attaches the APKs to a **GitHub Release** |
+The workflow (`.github/workflows/build-apk.yml`) uses `actions/checkout@v4`,
+`actions/setup-java@v4` (Temurin JDK 21), `android-actions/setup-android@v3`,
+`./gradlew assembleDebug` and `actions/upload-artifact@v4`.
 
-### Build the APK — Option B: locally
+### Option B — Locally
 
-Requirements: **JDK 17 or newer** (21 is what CI uses) and an Android SDK with
-**`platforms;android-37.0`** + build-tools **37.0.0**. The Android Gradle Plugin downloads
-missing SDK packages automatically once the licences have been accepted
-(`yes | sdkmanager --licenses`).
+Requirements: **JDK 21** and Android SDK with **platform 37** + build-tools 37
+(the Android Gradle Plugin downloads any missing SDK package automatically).
 
 ```bash
 chmod +x gradlew
 ./gradlew assembleDebug
 # APK: app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-> **Why `android-37.0` and not `android-37`?** From API 37 on, platform packages carry a minor
-> version (`android-37.0`, `android-37.1`, …) — there is no plain `platforms;android-37`.
-> AGP 9 resolves `compileSdk = 37` to `android-37.0`, so the workflow installs exactly that.
+> If `gradlew` / `gradle-wrapper.jar` are missing (e.g. you downloaded a ZIP without them),
+> generate them once with any Gradle 9.x install: `gradle wrapper --gradle-version 9.9.3`.
+> The CI workflow does this automatically if needed.
 >
-> **Build-toolchain note:** the Gradle wrapper is pinned to **9.9.3** (SHA-256 verified) and
-> AGP 9.5 ships Kotlin support built in. This project keeps the classic Kotlin Android plugin
-> via `android.builtInKotlin=false` / `android.newDsl=false` in `gradle.properties`
-> (the supported opt-out for AGP 9; the migration becomes mandatory in AGP 10).
+> **Build-toolchain note:** AGP 9.5 requires Gradle 9.6+ and ships Kotlin support built in.
+> This project keeps the classic Kotlin Android plugin via
+> `android.builtInKotlin=false` / `android.newDsl=false` in `gradle.properties`
+> (the supported opt-out for AGP 9; it becomes mandatory to migrate in AGP 10).
 
-### Signed release APKs (optional)
-
-A release build is only installable once it is signed with your own key, and the key should
-never be committed. The workflow therefore builds `assembleRelease` **only when** these
-repository secrets exist (**Settings → Secrets and variables → Actions**):
-
-| Secret | Content |
-|---|---|
-| `OFFLINE_MUSIC_KEYSTORE_BASE64` | your `.jks`/`.keystore` file, Base64-encoded |
-| `OFFLINE_MUSIC_KEYSTORE_PASSWORD` | keystore password |
-| `OFFLINE_MUSIC_KEY_ALIAS` | key alias inside the keystore |
-| `OFFLINE_MUSIC_KEY_PASSWORD` | password of that key |
-
-Create a keystore once (keep it and the passwords somewhere safe — you need the *same* key
-for every future update of the app):
+Install on a device (Android 8.0+; fully tested target is Android 17):
 
 ```bash
-keytool -genkeypair -v -keystore music.jks -alias music \
-  -keyalg RSA -keysize 2048 -validity 10000
-base64 -w0 music.jks        # paste this into OFFLINE_MUSIC_KEYSTORE_BASE64
+adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The same four values work locally through environment variables —
-`OFFLINE_MUSIC_KEYSTORE_FILE=/path/music.jks`, `OFFLINE_MUSIC_KEYSTORE_PASSWORD`,
-`OFFLINE_MUSIC_KEY_ALIAS`, `OFFLINE_MUSIC_KEY_PASSWORD` — then `./gradlew assembleRelease`
-produces `app/build/outputs/apk/release/app-release.apk`. Without them the release build is
-*unsigned* (not installable), which is why CI skips it.
-
-### Publishing a release
-
-```bash
-git tag v1.0.0 && git push origin v1.0.0
-```
-
-The workflow builds the APK(s) and creates a GitHub Release `v1.0.0` with the APK files attached
-(re-running the tag overwrites the assets). Without signing secrets the release contains the
-debug APK; with them it contains the signed release APK as well.
-
-### Why not `android-actions/setup-android`?
-
-The original workflow used `android-actions/setup-android@v3`, which hard-codes an old
-command-line-tools build (16.0). GitHub's current `ubuntu-latest` image ships cmdline-tools **20.0**,
-so the action logged *"Wrong version in preinstalled sdkmanager"*, downloaded the **older** tools,
-dropped them into the newer SDK and crashed inside `sdkmanager --licenses` — before Gradle ever
-ran, so no APK was produced. The runner image already contains everything the build needs, so the
-workflow now uses it directly (and `sdkmanager` only installs packages that are actually missing).
+Then launch **Offline Music**, grant audio permission, and your library appears automatically.
 
 ## Project structure
 
 ```
 app/src/main/java/com/offlinemusic/player/
-├── MainActivity.kt                  # Single-activity host (ViewModels, Compose root)
+├── MainActivity.kt                  # Permissions, bottom nav, mini-player, sheets, navigation
 ├── MusicApplication.kt              # Application class
 ├── data/
 │   ├── model/Track.kt               # MediaStore track model + duration/size formatting
@@ -330,23 +103,19 @@ app/src/main/java/com/offlinemusic/player/
 │   ├── PlaybackService.kt           # MediaSessionService (foreground mediaPlayback)
 │   └── PlayerManager.kt             # Shared ExoPlayer singleton + queue helpers
 └── ui/
-    ├── MusicApp.kt                  # Navigation, snackbar host, sheets & dialogs wiring
-    ├── theme/                       # Dark palette / typography / shapes / vector icons
+    ├── theme/                       # YouTube Music dark colors / theme / typography / vector icons
     ├── viewmodels/                  # LibraryViewModel, PlayerViewModel
-    ├── components/                  # SongRow, MiniPlayer, NowPlayingSheet, PlaylistEditorSheet, dialogs…
+    ├── components/                  # SongRow, MiniPlayer, NowPlayingSheet, artwork, bottom sheets
     └── screens/                     # Home, Library, Search, PlaylistDetail, Permission
-app/src/main/res/
-├── drawable/ic_launcher_background.xml   # Adaptive-icon background (deep navy)
-├── mipmap-anydpi-v26/             # Adaptive launcher icon (background + foreground + monochrome layers)
-├── mipmap-{mdpi…xxxhdpi}/         # Launcher artwork (foreground) + monochrome note silhouette, per density
-└── values/strings.xml             # App display name ("Music")
-docs/PLAYBACK_STABILITY.md         # What caused the playback crashes and how each was fixed
 ```
 
-## Notes for developers
+## Notes & troubleshooting
 
-- Playback crash analysis and fixes: [`docs/PLAYBACK_STABILITY.md`](docs/PLAYBACK_STABILITY.md).
-- Playlists reference MediaStore IDs: deleting or adding files never wipes them; a deleted file
-  simply disappears from the playlist view.
-- Repository layout: the application id is `com.offlinemusic.player`; the display name is
-  `Music` (`res/values/strings.xml`).
+- **Empty library?** Put audio files in `Music/` or `Download/`, then tap the refresh icon.
+  Files must be recognised by MediaStore as music (`IS_MUSIC`).
+- **Permission denied?** Re-open the app and tap “Grant permission”, or go to
+  Settings → Apps → Offline Music → Permissions → Music & audio.
+- **Android 17 notifications:** the media notification requires `POST_NOTIFICATIONS`;
+  playback itself works even if you deny it, but controls in the shade need the permission.
+- **Playlists after a rescan:** playlists reference MediaStore IDs, so deleting/adding files
+  never wipes them. If a file is deleted, its row simply disappears from the playlist view.
