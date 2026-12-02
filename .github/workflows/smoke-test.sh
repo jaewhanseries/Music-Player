@@ -227,6 +227,13 @@ HOME_TEXTS="$(ui_texts)"
 note "$UPGRADE""installed + launched; MediaStore row: $INDEXED; home shows: $HOME_TEXTS"
 
 echo "== tap the song =="
+# Newer MediaProviders may still be scanning when the app first queried (duration=NULL,
+# "No music found") — rescan once before giving up.
+if ! has_text "The Weeknd - Blinding Lights"; then
+  echo "song not listed yet — rescan library"
+  tap_text "Rescan library" >/dev/null 2>&1 || true
+  sleep 4
+fi
 tap_text "The Weeknd - Blinding Lights" || FAILED=1
 sleep 8
 shot 02-playing
@@ -305,11 +312,14 @@ END_SESSION="$(grep -oE 'state=[0-9]+\([A-Z]+\)|position=[0-9]+' "$OUT/media_ses
 note "batch: $BATCH; sound boost: $BOOST; after 25 s the media session reports: ${END_SESSION:-<none found>}; app pid: $(adb shell pidof "$APP" | tr -d '\r' | cut -d' ' -f1)"
 
 echo "== background playback: Home, then screen off for 30 s — still playing, service foreground, notification up? =="
-# dumpsys media_session prints: "state=PlaybackState {state=playing(3), position=…, buffered position=…"
-session_line() { adb shell dumpsys media_session 2>/dev/null | tr -d '\r' | grep -A 24 "package=$APP" | head -30; }
+# dumpsys media_session lists the session's PlaybackState; the exact text differs per version
+# ("state=PlaybackState {state=playing(3), position=…"), so state/position are parsed loosely and the
+# raw lines go into the summary.
+session_line() { adb shell dumpsys media_session 2>/dev/null | tr -d '\r' | grep -A 30 "package=$APP" | head -40; }
 sess_state() { session_line | grep -oE '\{state=[a-z_]+\([0-9]+\)' | head -1 | grep -oE '[0-9]+'; }   # 3 = playing, 2 = paused, 6 = buffering
-sess_raw() { session_line | grep -oE 'state=PlaybackState \{[^}]{0,120}' | head -1; }
 sess_pos() { session_line | grep -oE 'position=[0-9]+' | head -1 | cut -d= -f2; }
+sess_active() { session_line | grep -oE 'active=(true|false)' | head -1; }
+sess_raw() { session_line | grep -E 'active=|state=|position=' | head -5 | tr -s ' ' | tr '\n' ';' | cut -c1-500; }
 svc_dump() { adb shell dumpsys activity services "$APP" 2>/dev/null | tr -d '\r'; }
 svc_info() {
   local d fg
@@ -318,7 +328,6 @@ svc_info() {
   fg="$(printf '%s' "$d" | awk '/ServiceRecord.*PlaybackService/{f=1} f && /isForeground=/{print; exit}' | grep -oE 'isForeground=[a-z]+' | head -1)"
   echo "exists ${fg:-isForeground=?}"
 }
-svc_excerpt() { svc_dump | awk '/ServiceRecord.*PlaybackService/{f=1} f{print; n++} n>=16{exit}' | tr -s ' ' | tr '\n' ';' | cut -c1-420; }
 notif_dump() {
   local d
   d="$(adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r')"
@@ -326,44 +335,52 @@ notif_dump() {
   printf '%s' "$d"
 }
 notif_n() { notif_dump | grep -c "pkg=$APP " || true; }
-notif_excerpt() { notif_dump | grep "pkg=$APP " | head -2 | cut -c1-200 | tr '\n' ';'; }
 app_pid() { adb shell pidof "$APP" | tr -d '\r' | cut -d' ' -f1; }
 ensure_app
 adb shell input keyevent KEYCODE_HOME; sleep 4
-BG_STATE_HOME="$(sess_state)"; BG_SVC_HOME="$(svc_info)"
+BG_SVC_HOME="$(svc_info)"
 adb shell input keyevent KEYCODE_SLEEP; sleep 30
-BG_STATE_OFF="$(sess_state)"; BG_POS_OFF="$(sess_pos)"; BG_SVC_OFF="$(svc_info)"; BG_NOTIF_OFF="$(notif_n)"; BG_PID_OFF="$(app_pid)"
-BG_SVC_EXCERPT="$(svc_excerpt)"; BG_NOTIF_EXCERPT="$(notif_excerpt)"
+BG_STATE_OFF="$(sess_state)"; BG_POS_OFF="$(sess_pos)"; BG_ACTIVE_OFF="$(sess_active)"; BG_RAW_OFF="$(sess_raw)"
+BG_SVC_OFF="$(svc_info)"; BG_NOTIF_OFF="$(notif_n)"; BG_PID_OFF="$(app_pid)"
 adb shell input keyevent KEYCODE_WAKEUP; sleep 3
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true; sleep 2
 adb shell am start -W -n "$APP/.MainActivity" | grep -E "Status|Error" || true
 sleep 4
 dismiss_anr
-BG_POS_BACK="$(sess_pos)"; BG_PID_BACK="$(app_pid)"; BG_RAW="$(sess_raw)"
+BG_POS_BACK="$(sess_pos)"; BG_PID_BACK="$(app_pid)"
 BG_MINI="no"; has_text "Pause" && BG_MINI="yes"
+
 BG="yes"
-case "$BG_STATE_OFF" in 3|6) ;; *)
-  BG="NO"
-  echo "::error title=smoke::Background playback: with the screen off the media session is ${BG_STATE_OFF:-<gone>} (3 = playing), pid ${BG_PID_OFF:-<gone>}"
-  FAILED=1;;
+case "$BG_STATE_OFF" in
+  3|6) BG_PLAY="yes (state $BG_STATE_OFF)";;
+  *)
+    # State text not parseable on this version: an active session whose position advanced is
+    # playback continuing.
+    if [ "$BG_ACTIVE_OFF" = "active=true" ] && [ -n "$BG_POS_OFF" ] && [ -n "$BG_POS_BACK" ] && [ "$BG_POS_BACK" -gt "$BG_POS_OFF" ]; then
+      BG_PLAY="yes (state text unparsed; active=true and position advanced)"
+    else
+      BG_PLAY="NO"; BG="NO"
+      echo "::error title=smoke::Background playback: with the screen off the media session is not playing (state=${BG_STATE_OFF:-?}, ${BG_ACTIVE_OFF:-active=?}, position ${BG_POS_OFF:-?} → ${BG_POS_BACK:-?})"
+      FAILED=1
+    fi;;
 esac
-[ -n "$BG_PID_OFF" ] || { BG="NO"; echo "::error title=smoke::Background playback: app process gone with the screen off"; FAILED=1; }
+if [ -z "$BG_PID_OFF" ]; then
+  BG="NO"; echo "::error title=smoke::Background playback: app process gone with the screen off"; FAILED=1
+fi
 case "$BG_SVC_OFF" in
   "exists isForeground=true") ;;
   gone) BG="NO"; echo "::error title=smoke::Background playback: PlaybackService not running while playing"; FAILED=1;;
-  "exists isForeground=false") BG="NO"; echo "::error title=smoke::Background playback: PlaybackService is NOT a foreground service while playing"; FAILED=1;;
+  *) BG="NO"; echo "::error title=smoke::Background playback: PlaybackService is ${BG_SVC_OFF} while playing"; FAILED=1;;
 esac
 if [ "${BG_NOTIF_OFF:-0}" = "0" ]; then
-  BG="NO"
-  echo "::error title=smoke::Background playback: no media notification while playing with the screen off"
-  FAILED=1
+  BG="NO"; echo "::error title=smoke::Background playback: no media notification while playing with the screen off"; FAILED=1
 fi
 BG_ADV="n/a"
 if [ -n "$BG_POS_OFF" ] && [ -n "$BG_POS_BACK" ]; then
   if [ "$BG_POS_BACK" -gt "$BG_POS_OFF" ]; then BG_ADV="yes ($BG_POS_OFF → $BG_POS_BACK ms)"; else BG_ADV="no ($BG_POS_OFF → $BG_POS_BACK ms)"; fi
 fi
-note "background playback: $BG; after Home: session state ${BG_STATE_HOME:-?} service ${BG_SVC_HOME:-?}; screen off 30 s: session state ${BG_STATE_OFF:-?}, service ${BG_SVC_OFF:-?}, notification records ${BG_NOTIF_OFF:-0}, pid ${BG_PID_OFF:-none}, position ${BG_POS_OFF:-?} ms; back in the app: position ${BG_POS_BACK:-?} ms (advanced: $BG_ADV), pid ${BG_PID_BACK:-none}, mini-player shows Pause: $BG_MINI"
-note "service dump: ${BG_SVC_EXCERPT:-<none>}; notification records: ${BG_NOTIF_EXCERPT:-<none>}; session after return: ${BG_RAW:-<none>}"
+note "background playback: $BG — playing: $BG_PLAY; after Home: service $BG_SVC_HOME; screen off 30 s: service $BG_SVC_OFF, notification records ${BG_NOTIF_OFF:-0}, pid ${BG_PID_OFF:-none}; back in the app: position ${BG_POS_BACK:-?} ms (advanced: $BG_ADV), pid ${BG_PID_BACK:-none}, mini-player shows Pause: $BG_MINI"
+note "media session (screen off): ${BG_RAW_OFF:-<none>}"
 report || FAILED=1
 
 echo "== notifications: an upgraded install that never granted them gets the one-time prompt =="
