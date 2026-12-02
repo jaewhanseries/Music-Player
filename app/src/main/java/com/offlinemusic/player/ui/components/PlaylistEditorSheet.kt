@@ -100,10 +100,6 @@ fun PlaylistEditorSheet(
     onDismiss: () -> Unit
 ) {
     val isCreate = target is PlaylistEditorTarget.Create
-    // Reject names that already exist (case-insensitive) — including the built-in "Favorites".
-    val trimmedName = name.trim()
-    val nameTaken = isCreate && trimmedName.isNotEmpty() &&
-        existingPlaylistNames.any { it.equals(trimmedName, ignoreCase = true) }
     val targetPlaylistId = (target as? PlaylistEditorTarget.AddSongs)?.playlistId
     val targetPlaylistName = (target as? PlaylistEditorTarget.AddSongs)?.playlistName.orEmpty()
     val focusManager = LocalFocusManager.current
@@ -111,6 +107,10 @@ fun PlaylistEditorSheet(
     var name by remember(target) {
         mutableStateOf(if (isCreate) suggestPlaylistName(existingPlaylistNames) else targetPlaylistName)
     }
+    // Reject names that already exist (case-insensitive) — including the built-in "Favorites".
+    val trimmedName = name.trim()
+    val nameTaken = isCreate && trimmedName.isNotEmpty() &&
+        existingPlaylistNames.any { it.equals(trimmedName, ignoreCase = true) }
     var query by remember(target) { mutableStateOf("") }
     var hideInOtherPlaylists by remember(target) { mutableStateOf(false) }
     var selected by remember(target) {
