@@ -1,13 +1,17 @@
 package com.offlinemusic.player.playback
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 
 /** What the "Keep music playing in the background" card needs to know. */
 data class BackgroundStatus(
@@ -29,6 +33,7 @@ data class BackgroundStatus(
 object BackgroundPlayback {
     private const val PREFS = "background_playback"
     private const val KEY_HIDDEN_UNTIL = "hidden_until"
+    private const val KEY_NOTIFICATIONS_ASKED = "notifications_asked"
     private const val HIDE_FOR_MS = 7L * 24 * 60 * 60 * 1000
 
     fun status(context: Context): BackgroundStatus {
@@ -47,6 +52,40 @@ object BackgroundPlayback {
             .apply()
     }
 
+    // ---- notification permission (Android 13+) ------------------------------------------
+    // Without it the media notification is never shown — and on some ROMs the app is then
+    // treated like a background app and killed once the screen is off.
+
+    /** Android 13+ and the media-notification permission hasn't been granted. */
+    fun needsNotificationPermission(context: Context): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Installs that granted access to music before Music asked for notifications get the system
+     * prompt once at launch. Fresh installs are asked together with the audio permission by the
+     * permission screen (see MusicApp), which also marks the question as asked.
+     */
+    fun shouldPromptNotificationPermission(context: Context): Boolean =
+        !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_NOTIFICATIONS_ASKED, false) &&
+            needsNotificationPermission(context)
+
+    fun markNotificationPermissionAsked(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_NOTIFICATIONS_ASKED, true)
+            .apply()
+    }
+
+    /** The system dialog can still appear (declined once, not permanently). */
+    fun canAskNotificationPermissionAgain(activity: Activity): Boolean =
+        needsNotificationPermission(activity) &&
+            ActivityCompat.shouldShowRequestPermissionRationale(
+                activity, Manifest.permission.POST_NOTIFICATIONS
+            )
+
+    /** Opens the system notification settings for the app (works even after "don't ask again"). */
     fun openNotificationSettings(context: Context) {
         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
@@ -80,6 +119,7 @@ object BackgroundPlayback {
         "vivo", "iqoo" -> "vivo / iQOO: Settings → Battery → Background power consumption → allow for Music."
         "oppo", "realme" -> "OPPO / realme: Settings → Battery → let Music run in the background (turn off App freeze / auto-optimisation for it)."
         "huawei", "honor" -> "Huawei / Honor: Settings → Apps → Music → Power usage → Manage manually → allow background activity."
+        "motorola" -> "Motorola: Settings → Apps → All apps → Music → Battery → Unrestricted, and keep Settings → Battery → Battery Saver off (it limits background apps)."
         else -> null
     }
 

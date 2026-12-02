@@ -69,9 +69,14 @@ thread's uncaught-exception handler.
   correctly on calls and resumes afterwards.
 - `setWakeMode(C.WAKE_MODE_LOCAL)` keeps the CPU awake while a local file is
   being decoded, preventing stalls when the screen is off.
-- The player is released when the activity is destroyed and nothing is playing
-  (`releaseIfIdle()`), so swiping the app away no longer leaks an `ExoPlayer`
-  + service.
+- `PlaybackService.onTaskRemoved`: swiping the app away from Recents while something is
+  playing leaves the foreground service alone (playback continues); while paused/idle it
+  pauses and calls `stopSelf()`. `onDestroy` — the only place that releases the session —
+  also drops the player through `releaseIfIdle()`, so a swipe-away while paused no longer leaks
+  an `ExoPlayer` + service.
+- The Activity and the ViewModels never pause or release the player in `onPause` / `onStop` /
+  `DisposableEffect`; the UI observes the same process-wide player that the service's session
+  wraps, so the mini-player and Now Playing are correct when the app is reopened.
 - `MediaSession` uses `FLAG_IMMUTABLE` as required on Android 14+.
 
 ## 6. The "Play Next" duplicate-key crash

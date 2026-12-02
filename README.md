@@ -231,14 +231,18 @@ phone** — once found, they display with no connection at all. Internet is used
   APKs with your own key (see [Signed release APKs](#signed-release-apks-optional)).
 - **"Install blocked" / "Not allowed to install unknown apps".** Tap **Settings** in the dialog and
   allow installs from the app you used to open the APK (file manager / browser), then retry.
-- **No media controls in the notification shade.** Notifications were declined. Settings → Apps →
-  Music → Notifications → allow.
+- **No media controls in the notification shade / lock screen.** Notifications are off for Music.
+  On Android 13+ the app asks once at launch (new installs: together with the music-files
+  permission); otherwise Home → the *Keep music playing* card → **Allow** — that opens the system
+  dialog while Android still shows it, or Settings → Apps → Music → Notifications afterwards.
 - **Music stops when the screen is off (some phones).** The phone's battery saver is killing the
   app. Home shows a *Keep music playing in the background* card when it detects this — tap
   **Unrestrict** (or do it manually: Settings → Apps → Music → Battery → **Unrestricted**; Samsung:
   *Disabled* / *No restrictions*; Xiaomi: *No restrictions* + "Start in background"; vivo/OPPO/realme:
-  allow *Background* and *High background power consumption*). Then remove Music from any
-  "deep-sleep" list.
+  allow *Background* and *High background power consumption*; Motorola: also keep Settings → Battery →
+  **Battery Saver** off). Then remove Music from any "deep-sleep" list. Swiping Music away from
+  Recents is fine while something plays — the foreground service keeps running; it stops itself
+  only when you swipe it away while paused.
 - **"Sound boost — not supported on this phone".** The phone's audio framework doesn't provide
   Android's loudness effect (some custom ROMs). The entry is disabled; there is nothing to set.
 - **Sound boost sounds harsh or distorted.** Lower the phone's volume one or two steps — the
@@ -282,6 +286,10 @@ phone** — once found, they display with no connection at all. Internet is used
 - **Playback** — shared ExoPlayer inside a `MediaSessionService`: background playback, lock-screen
   / notification / Bluetooth-headset controls, audio focus (pauses on calls), pause on headphone
   unplug, wake lock for local decoding, ±10 s seeks. Broken files are skipped automatically.
+  `onTaskRemoved` keeps the foreground service while playing and stops it cleanly when paused; the
+  service also answers the legacy `android.media.browse.MediaBrowserService` action; the
+  notification permission (Android 13+) is requested together with `READ_MEDIA_AUDIO` on first
+  launch and once at launch for installs that granted music access earlier.
 - **Crash reporter (offline)** — an uncaught exception is written to app storage with the app /
   Android / device info and the stack trace (`diagnostics/CrashLog`, chained to the previous
   handler); the next launch shows it in a dialog with **Copy & close** and then deletes it.
@@ -330,14 +338,33 @@ phone** — once found, they display with no connection at all. Internet is used
 | Images | Coil 2.7.0 (`AsyncImage`) |
 | Coroutines | kotlinx-coroutines-android 1.10.2 |
 
+### Background playback — how it fits together
+
+| Piece | Where | Role |
+|---|---|---|
+| `PlaybackService : MediaSessionService` | `playback/PlaybackService.kt` | Owns the `MediaSession`; Android keeps it as a **foreground service** (`foregroundServiceType="mediaPlayback"`) while a song plays, which is what survives the screen turning off and the app being swiped between. `onGetSession` hands the session to the notification / lock-screen / headset / Android Auto; `onTaskRemoved` keeps it while playing and `stopSelf()`s when paused; `onDestroy` is the only place the session (and an idle player) is released. |
+| Shared `ExoPlayer` | `playback/PlayerManager.kt` | One process-wide player with `AudioAttributes(USAGE_MEDIA, AUDIO_CONTENT_TYPE_MUSIC)`, `handleAudioFocus = true` (pauses on calls, resumes after), `setHandleAudioBecomingNoisy(true)` (headphones unplugged → pause) and `setWakeMode(WAKE_MODE_LOCAL)` (CPU stays awake for decoding). The service creates it in `onCreate`; the UI drives the *same* instance, so there is no controller round-trip for a local-only player and the mini-player / Now Playing are always in sync when the app is reopened. |
+| Service start | `PlayerManager.startService` | Plain `startService()` from the foreground UI; Media3 promotes the service itself once the player is really playing (a `startForegroundService()` start would kill the app if the first file is unreadable — see `docs/PLAYBACK_STABILITY.md` §1). |
+| UI lifecycle | `MainActivity`, `MusicApp.kt`, ViewModels | Nothing pauses or releases the player in `onPause`/`onStop`/`DisposableEffect`; the Activity only observes state. |
+| Manifest | `AndroidManifest.xml` | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`, `WAKE_LOCK`, `READ_MEDIA_AUDIO`; the service is `exported="true"` with the `androidx.media3.session.MediaSessionService` and `android.media.browse.MediaBrowserService` actions. |
+| Permissions | `MusicApp.kt`, `playback/BackgroundPlayback.kt` | First launch asks for `READ_MEDIA_AUDIO` **and** `POST_NOTIFICATIONS` (Android 13+) together; installs that granted music access earlier get the notification prompt once at launch; the *Keep music playing* card covers the rest (settings deep links, battery optimisation). |
+
+Why not a `MediaController` between the UI and the service? It would only add an asynchronous
+hop: both live in the same process, the session's player *is* the UI's player, and the
+reliability of background playback comes from the foreground service + wake lock, not from the
+controller. (A `MediaController` is what other apps / the system use to reach the session.)
+
 ### Smoke test (emulator)
 
 A second workflow, **Smoke test (emulator)**, runs on pull requests that touch the app: it
-builds the debug APK, boots Android 14 and 15 emulators, installs the build *over the previous
-release* (so the database migration runs on real data), indexes a generated audio file, taps it
-to play, opens Now Playing and the lyrics screen, runs the library-wide lyrics lookup, toggles
-the sound boost, forces a crash and checks that the crash-report dialog appears on the next
-launch, and fails — with the crash trace in the run summary — if the app crashed at any point. It also runs on
+builds the debug APK, boots Android 14, 15 and 17 emulators, installs the build *over the
+previous release* (so the database migration runs on real data), indexes a generated audio file,
+taps it to play, opens Now Playing and the lyrics screen, runs the library-wide lyrics lookup,
+toggles the sound boost, presses Home and turns the screen off for 30 s (the media session must
+still report *playing*, the service *foreground* and the media notification present), revokes the
+notification permission to check the one-time prompt, forces a crash and checks that the
+crash-report dialog appears on the next launch, and fails — with the crash trace in the run
+summary — if the app crashed at any point. It also runs on
 every push to `arena/**` branches and manually (*Run workflow*).
 
 ### Build the APK — Option A: GitHub Actions (no local Android setup)
