@@ -436,6 +436,41 @@ adb logcat -c
 sleep 2
 report || FAILED=1
 
+echo "== per-file artwork: an MP3 with its own embedded ID3 picture must answer audio/media/<id>/albumart with a JPEG =="
+# ID3v2.3 tag with one APIC frame (a 1x1 JPEG) followed by MPEG-1 Layer III frames of zeroes:
+# enough for MediaStore to file it as audio and for the thumbnailer to find the picture.
+python3 - <<'PY'
+import base64, struct
+jpeg = base64.b64decode("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=")
+assert jpeg[:3] == b"\xff\xd8\xff" and jpeg[-2:] == b"\xff\xd9", "not a JPEG"
+body = b"\x00" + b"image/jpeg\x00" + b"\x03" + b"\x00" + jpeg          # encoding, mime, type (front cover), description, picture
+apic = b"APIC" + struct.pack(">I", len(body)) + b"\x00\x00" + body
+def syncsafe(n): return bytes([(n >> 21) & 0x7F, (n >> 14) & 0x7F, (n >> 7) & 0x7F, n & 0x7F])
+tag = b"ID3\x03\x00\x00" + syncsafe(len(apic)) + apic
+frame = b"\xff\xfb\x90\x00" + b"\x00" * 413                                 # 128 kbps, 44.1 kHz, 417-byte frame
+open("/tmp/Cover Test - Embedded Art.mp3", "wb").write(tag + frame * 400)
+PY
+adb push "/tmp/Cover Test - Embedded Art.mp3" "/sdcard/Music/Cover Test - Embedded Art.mp3" | tail -1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Music/Cover%20Test%20-%20Embedded%20Art.mp3" >/dev/null 2>&1 || true
+sleep 5
+MP3_ROW="$(adb shell content query --uri content://media/external/audio/media --projection _id:title:_size 2>/dev/null | tr -d '\r' | grep "Cover Test" | head -1)"
+MP3_ID="$(printf '%s' "$MP3_ROW" | grep -oE '_id=[0-9]+' | head -1 | cut -d= -f2)"
+ARTWORK="MP3 not indexed by MediaStore"
+if [ -n "$MP3_ID" ]; then
+  adb exec-out content read --uri "content://media/external/audio/media/$MP3_ID/albumart" > "$OUT/per-file-artwork.bin" 2>/dev/null || true
+  ART_SIZE="$(wc -c < "$OUT/per-file-artwork.bin" 2>/dev/null || echo 0)"
+  ART_MAGIC="$(head -c 3 "$OUT/per-file-artwork.bin" 2>/dev/null | od -An -tx1 | tr -d ' \n')"
+  if [ "${ART_SIZE:-0}" -gt 100 ] && [ "$ART_MAGIC" = "ffd8ff" ]; then
+    ARTWORK="per-file thumbnail is a JPEG ($ART_SIZE bytes) for MediaStore id $MP3_ID"
+  else
+    ARTWORK="NO JPEG for MediaStore id $MP3_ID (size ${ART_SIZE:-0}, magic ${ART_MAGIC:-none})"
+    echo "::error title=smoke::audio/media/<id>/albumart returned no picture for a file with an embedded one"
+    FAILED=1
+  fi
+fi
+[ -n "$MP3_ID" ] || { echo "::error title=smoke::The test MP3 with an embedded picture was not indexed by MediaStore"; FAILED=1; }
+note "artwork: $ARTWORK"
+
 echo "logcat lines: $(collect_logcat; wc -l < "$OUT/logcat.txt")"
 grep -E " E AndroidRuntime| W Lyrics | E MediaSession|PlaybackException| F ExoPlayerImpl| E MediaPlayer|AndroidRuntime: " "$OUT/logcat.txt" | head -30 || true
 if [ "$FAILED" != "0" ]; then
