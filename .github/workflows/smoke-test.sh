@@ -441,7 +441,7 @@ echo "== per-file artwork: an MP3 with its own embedded ID3 picture must answer 
 # enough for MediaStore to file it as audio and for the thumbnailer to find the picture.
 python3 - <<'PY'
 import base64, struct
-jpeg = base64.b64decode("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=")
+jpeg = base64.b64decode("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAAgACADASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUH/8QAFhAAAwAAAAAAAAAAAAAAAAAAABNh/8QAFwEBAQEBAAAAAAAAAAAAAAAAAAgCB//EABcRAAMBAAAAAAAAAAAAAAAAAAAWYWL/2gAMAwEAAhEDEQA/AMkfQ+kt9D6YV8lJsdKj6H0lvofQr5DHSY+h9Jb6H0o1XhwRjpUfQ+kt9D6FeBjp/9k=")
 assert jpeg[:3] == b"\xff\xd8\xff" and jpeg[-2:] == b"\xff\xd9", "not a JPEG"
 body = b"\x00" + b"image/jpeg\x00" + b"\x03" + b"\x00" + jpeg          # encoding, mime, type (front cover), description, picture
 apic = b"APIC" + struct.pack(">I", len(body)) + b"\x00\x00" + body
