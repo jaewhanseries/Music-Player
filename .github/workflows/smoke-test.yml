@@ -1,8 +1,12 @@
 name: Smoke test (emulator)
 
-# Builds the debug APK, boots an Android emulator, installs the app, plays a song, opens the
-# lyrics screen and fails on any crash (FATAL EXCEPTION in logcat). The crash trace is also
-# emitted as workflow annotations, which are readable through the GitHub API.
+# Builds the debug APK, boots an Android emulator, installs the app (over the previous release,
+# so the database migration runs), plays a song, opens Now Playing and the lyrics screen, runs
+# the library-wide lookup and fails on any crash (FATAL EXCEPTION in logcat). The crash trace is
+# also emitted as workflow annotations, which are readable through the GitHub API.
+#
+# Known limitation: the emulator's only network is a simulated cell with no data egress, so
+# anything that needs the internet (an actual LRCLIB answer) ends as "service unavailable" here.
 
 on:
   push:
