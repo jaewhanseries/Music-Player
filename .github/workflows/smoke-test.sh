@@ -105,11 +105,11 @@ tap_text() {
       xy=$(python3 - "$want" "$pick" "$OUT/ui.xml" <<'PY'
 import os, re, sys
 want, pick, path = sys.argv[1], sys.argv[2], sys.argv[3]
-pkg = os.environ.get("TAP_PKG")  # only nodes of this package, e.g. a system dialog over the app
+pkgs = [p for p in os.environ.get("TAP_PKG", "").split(",") if p]  # only these packages, e.g. a system dialog over the app
 xml = open(path, encoding="utf-8", errors="replace").read()
 hits = []
 for node in re.findall(r"<node [^>]*>", xml):
-    if pkg and f'package="{pkg}"' not in node:
+    if pkgs and not any(f'package="{p}"' in node for p in pkgs):
         continue
     text = re.search(r' text="([^"]*)"', node)
     desc = re.search(r' content-desc="([^"]*)"', node)
@@ -187,12 +187,12 @@ echo "== install the new build =="
 adb install -r -g "$NEW_APK" 2>&1 | tail -1
 
 # ------------------------------------------------------------------- song ----
-echo "== add a 200 s WAV named after a well-known song (so LRCLIB has synced lyrics for it) =="
+echo "== add a 600 s WAV named after a well-known song (long enough that it never ends during the test) =="
 python3 - <<'PY'
-import math, struct, wave
+import math, wave
 w = wave.open("/tmp/The Weeknd - Blinding Lights.wav", "wb")
 w.setnchannels(1); w.setsampwidth(1); w.setframerate(8000)
-w.writeframes(bytes(int(127 + 100 * math.sin(2 * math.pi * 440 * i / 8000)) for i in range(8000 * 200)))
+w.writeframes(bytes(int(127 + 100 * math.sin(2 * math.pi * 440 * i / 8000)) for i in range(8000 * 600)))
 w.close()
 PY
 adb shell mkdir -p /sdcard/Music
@@ -316,7 +316,7 @@ echo "== background playback: Home, then screen off for 30 s — still playing, 
 # ("state=PlaybackState {state=playing(3), position=…"), so state/position are parsed loosely and the
 # raw lines go into the summary.
 session_line() { adb shell dumpsys media_session 2>/dev/null | tr -d '\r' | grep -A 30 "package=$APP" | head -40; }
-sess_state() { session_line | grep -oE '\{state=[a-z_]+\([0-9]+\)' | head -1 | grep -oE '[0-9]+'; }   # 3 = playing, 2 = paused, 6 = buffering
+sess_state() { session_line | grep -oE '\{state=[A-Za-z_]+\([0-9]+\)' | head -1 | grep -oE '[0-9]+'; }   # 3 = PLAYING, 2 = PAUSED, 6 = BUFFERING, 1 = STOPPED
 sess_pos() { session_line | grep -oE 'position=[0-9]+' | head -1 | cut -d= -f2; }
 sess_active() { session_line | grep -oE 'active=(true|false)' | head -1; }
 sess_raw() { session_line | grep -E 'active=|state=|position=' | head -5 | tr -s ' ' | tr '\n' ';' | cut -c1-500; }
@@ -394,8 +394,13 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then
   PROMPT="not shown"
   if has_text "send you notifications"; then PROMPT="shown"; fi
   if [ "$PROMPT" = "shown" ]; then
-    # The dialog's buttons are "Allow" or "ALLOW" depending on the Android version.
-    TAP_PKG=com.android.permissioncontroller tap_text "Allow" >/dev/null || TAP_PKG=com.android.permissioncontroller tap_text "ALLOW" >/dev/null || true
+    # The dialog's buttons are "Allow" or "ALLOW" depending on the Android version; the dialog's
+    # package is com.android.permissioncontroller (AOSP) or com.google.android.permissioncontroller
+    # (Google-APIs images). Fallback: the bottom-most "Allow" on screen (the dialog is centred, the
+    # Home card's Allow sits near the top).
+    TAP_PKG=com.android.permissioncontroller,com.google.android.permissioncontroller tap_text "Allow" >/dev/null \
+      || TAP_PKG=com.android.permissioncontroller,com.google.android.permissioncontroller tap_text "ALLOW" >/dev/null \
+      || tap_text "Allow" lowest >/dev/null || true
     sleep 3
     GRANTED="$(adb shell dumpsys package "$APP" | tr -d '\r' | grep -E "POST_NOTIFICATIONS: granted=" | head -1 | grep -oE "granted=[a-z]+")"
     if [ "$GRANTED" != "granted=true" ]; then
