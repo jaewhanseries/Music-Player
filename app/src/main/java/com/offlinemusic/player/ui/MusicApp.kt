@@ -377,7 +377,7 @@ fun MusicApp(
                 when (current) {
                     Screen.Playlist -> selectedPlaylist?.let { playlist ->
                         val playlistTracks = remember(tracks, crossRefs, playlist.id) {
-                            libraryViewModel.playlistTracks(playlist.id)
+                            libraryViewModel.playlistTracks(playlist)
                         }
                         PlaylistDetailScreen(
                             playlist = playlist,
@@ -398,6 +398,7 @@ fun MusicApp(
                                 libraryViewModel.removeFromPlaylist(playlist.id, track.id, playlist.name, track.title)
                             },
                             onReorder = { ids -> libraryViewModel.reorderPlaylist(playlist.id, ids) },
+                            onSortChange = { libraryViewModel.setPlaylistSort(playlist.id, it) },
                             onAddSongsClick = {
                                 editorTarget = PlaylistEditorTarget.AddSongs(playlist.id, playlist.name)
                             }

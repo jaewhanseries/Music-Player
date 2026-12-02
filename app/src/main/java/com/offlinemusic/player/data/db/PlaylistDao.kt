@@ -16,6 +16,9 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists ORDER BY updatedAt DESC")
     suspend fun getAllOnce(): List<PlaylistEntity>
 
+    @Query("SELECT * FROM playlists WHERE id = :id")
+    suspend fun getById(id: Long): PlaylistEntity?
+
     /** The built-in Favorites playlist, if it has been created yet. */
     @Query("SELECT * FROM playlists WHERE isFavorites = 1 LIMIT 1")
     suspend fun getFavorites(): PlaylistEntity?
@@ -67,6 +70,9 @@ interface PlaylistDao {
 
     @Query("UPDATE playlist_songs SET position = :position WHERE playlistId = :playlistId AND trackId = :trackId")
     suspend fun updatePosition(playlistId: Long, trackId: Long, position: Int)
+
+    @Query("UPDATE playlists SET sortMode = :sortMode WHERE id = :id")
+    suspend fun setSortMode(id: Long, sortMode: String)
 
     @Query("UPDATE playlists SET updatedAt = :updatedAt WHERE id = :playlistId")
     suspend fun touch(playlistId: Long, updatedAt: Long)
