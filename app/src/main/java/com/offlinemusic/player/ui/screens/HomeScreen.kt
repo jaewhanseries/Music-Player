@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,11 +49,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Track
+import com.offlinemusic.player.ui.components.BackgroundPlaybackCard
 import com.offlinemusic.player.ui.components.PlaylistCoverGrid
 import com.offlinemusic.player.ui.components.SongListSkeleton
 import com.offlinemusic.player.ui.components.SongMenuAction
 import com.offlinemusic.player.ui.components.SongRow
 import com.offlinemusic.player.ui.components.TrackArtwork
+import com.offlinemusic.player.playback.BackgroundStatus
 import com.offlinemusic.player.ui.pluralSongs
 import com.offlinemusic.player.ui.theme.YtmAccent
 import com.offlinemusic.player.ui.theme.YtmIcons
@@ -89,7 +92,16 @@ fun HomeScreen(
     onStartLyricsBatch: () -> Unit = {},
     onCancelLyricsBatch: () -> Unit = {},
     onToggleLyricsAutoFetch: () -> Unit = {},
-    onToggleLyricsWifiOnly: () -> Unit = {}
+    onToggleLyricsWifiOnly: () -> Unit = {},
+    // Sound boost (Home ⋮) and the "Keep music playing in the background" check card.
+    soundBoostEnabled: Boolean = false,
+    soundBoostSupported: Boolean = true,
+    onToggleSoundBoost: () -> Unit = {},
+    backgroundStatus: BackgroundStatus? = null,
+    backgroundHint: String? = null,
+    onFixNotifications: () -> Unit = {},
+    onFixBattery: () -> Unit = {},
+    onDismissBackgroundCard: () -> Unit = {}
 ) {
     val greeting = remember {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -134,7 +146,7 @@ fun HomeScreen(
             }
             Box {
                 IconButton(onClick = { lyricsMenuExpanded = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "Lyrics options", tint = YtmPrimaryText)
+                    Icon(Icons.Filled.MoreVert, contentDescription = "More options", tint = YtmPrimaryText)
                 }
                 DropdownMenu(
                     expanded = lyricsMenuExpanded,
@@ -167,6 +179,20 @@ fun HomeScreen(
                         onClick = {
                             lyricsMenuExpanded = false
                             onToggleLyricsWifiOnly()
+                        }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = {
+                            Text(if (soundBoostSupported) "Sound boost (2×)" else "Sound boost — not supported on this phone")
+                        },
+                        enabled = soundBoostSupported,
+                        trailingIcon = {
+                            if (soundBoostEnabled) Icon(Icons.Filled.Check, contentDescription = null, tint = YtmAccent)
+                        },
+                        onClick = {
+                            lyricsMenuExpanded = false
+                            onToggleSoundBoost()
                         }
                     )
                 }
@@ -204,6 +230,17 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+
+        // Only when something on this phone is likely to stop background playback.
+        backgroundStatus?.takeIf { it.showCard }?.let { status ->
+            BackgroundPlaybackCard(
+                status = status,
+                hint = backgroundHint,
+                onFixNotifications = onFixNotifications,
+                onFixBattery = onFixBattery,
+                onDismiss = onDismissBackgroundCard
+            )
         }
 
         when {

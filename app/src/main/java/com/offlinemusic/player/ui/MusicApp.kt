@@ -57,6 +57,7 @@ import com.offlinemusic.player.data.model.Artist
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.AddToPlaylistSheet
 import com.offlinemusic.player.ui.components.ConfirmDialog
+import com.offlinemusic.player.ui.components.LastCrashDialog
 import com.offlinemusic.player.ui.components.LyricsScreen
 import com.offlinemusic.player.ui.components.MiniPlayer
 import com.offlinemusic.player.ui.components.NowPlayingSheet
@@ -74,6 +75,8 @@ import com.offlinemusic.player.ui.screens.PermissionScreen
 import com.offlinemusic.player.ui.screens.PlaylistDetailScreen
 import com.offlinemusic.player.ui.screens.SearchScreen
 import com.offlinemusic.player.ui.theme.OfflineMusicTheme
+import com.offlinemusic.player.playback.BackgroundPlayback
+import com.offlinemusic.player.playback.SoundBoost
 import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
@@ -95,6 +98,8 @@ fun MusicAppRoot(
 ) {
     OfflineMusicTheme {
         MusicApp(libraryViewModel, playerViewModel, lyricsViewModel)
+        // After a crash, the next launch shows what happened (read from disk, see CrashLog).
+        LastCrashDialog()
     }
 }
 
@@ -116,6 +121,9 @@ fun MusicApp(
 ) {
     val context = LocalContext.current
     var hasPermission by remember { mutableStateOf(hasAudioPermission(context)) }
+    // "Keep music playing" check; re-evaluated on resume (the user may have changed settings).
+    var backgroundStatus by remember { mutableStateOf(BackgroundPlayback.status(context)) }
+    val backgroundHint = remember { BackgroundPlayback.brandHint() }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -141,6 +149,7 @@ fun MusicApp(
                 } else if (granted) {
                     hasPermission = true
                 }
+                backgroundStatus = BackgroundPlayback.status(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -194,6 +203,8 @@ fun MusicApp(
     val lyricsBatch by lyricsViewModel.batch.collectAsStateWithLifecycle()
     val lyricsAutoFetch by lyricsViewModel.autoFetch.collectAsStateWithLifecycle()
     val lyricsWifiOnly by lyricsViewModel.wifiOnly.collectAsStateWithLifecycle()
+    val soundBoostEnabled by SoundBoost.enabled.collectAsStateWithLifecycle()
+    val soundBoostSupported = remember { SoundBoost.isSupported() }
     // Lyrics belong to the song they were found for; never show another song's.
     val currentLyricsUi = currentTrack?.let { track -> lyrics?.takeIf { it.trackId == track.id } }
 
@@ -448,7 +459,18 @@ fun MusicApp(
                         onStartLyricsBatch = { lyricsViewModel.startBatch(tracks) },
                         onCancelLyricsBatch = { lyricsViewModel.cancelBatch() },
                         onToggleLyricsAutoFetch = { lyricsViewModel.setAutoFetch(!lyricsAutoFetch) },
-                        onToggleLyricsWifiOnly = { lyricsViewModel.setWifiOnly(!lyricsWifiOnly) }
+                        onToggleLyricsWifiOnly = { lyricsViewModel.setWifiOnly(!lyricsWifiOnly) },
+                        soundBoostEnabled = soundBoostEnabled,
+                        soundBoostSupported = soundBoostSupported,
+                        onToggleSoundBoost = { SoundBoost.setEnabled(context, !soundBoostEnabled) },
+                        backgroundStatus = backgroundStatus,
+                        backgroundHint = backgroundHint,
+                        onFixNotifications = { BackgroundPlayback.openNotificationSettings(context) },
+                        onFixBattery = { BackgroundPlayback.requestIgnoreBatteryOptimizations(context) },
+                        onDismissBackgroundCard = {
+                            BackgroundPlayback.dismiss(context)
+                            backgroundStatus = BackgroundPlayback.status(context)
+                        }
                     )
 
                     Screen.Library -> LibraryScreen(
