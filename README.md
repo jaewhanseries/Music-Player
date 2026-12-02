@@ -289,6 +289,15 @@ phone** — once found, they display with no connection at all. Internet is used
 | Images | Coil 2.7.0 (`AsyncImage`) |
 | Coroutines | kotlinx-coroutines-android 1.10.2 |
 
+### Smoke test (emulator)
+
+A second workflow, **Smoke test (emulator)**, runs on pull requests that touch the app: it
+builds the debug APK, boots Android 14 and 15 emulators, installs the build *over the previous
+release* (so the database migration runs on real data), indexes a generated audio file, taps it
+to play, opens Now Playing and the lyrics screen, runs the library-wide lyrics lookup and fails
+— with the crash trace in the run summary — if the app crashed at any point. It also runs on
+every push to `arena/**` branches and manually (*Run workflow*).
+
 ### Build the APK — Option A: GitHub Actions (no local Android setup)
 
 Every push to `main` (and every pull request) runs the **Build APK** workflow; you can also start

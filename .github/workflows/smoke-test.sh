@@ -1,0 +1,275 @@
+#!/usr/bin/env bash
+# End-to-end smoke test on an Android emulator (run by smoke-test.yml).
+#
+# Installs the debug APK (optionally over an older build, to exercise the database upgrade),
+# drops a generated audio file into Music/, taps it to play, opens Now Playing and the lyrics
+# screen, runs the whole-library lyrics lookup, lets it play, and fails the job if the app
+# crashed (FATAL EXCEPTION in logcat) or its process is gone.
+#
+# Job logs are not reachable from every environment, so key facts (where taps landed, what the
+# lyrics screen shows, playback state) and any crash trace are also emitted as workflow
+# annotations, which the GitHub API exposes.
+set -uo pipefail
+
+APP=com.offlinemusic.player
+OUT="$GITHUB_WORKSPACE/smoke"
+NEW_APK="$GITHUB_WORKSPACE/app/build/outputs/apk/debug/app-debug.apk"
+OLD_APK="${OLD_APK:-}"
+mkdir -p "$OUT"
+FAILED=0
+
+adb wait-for-device
+for i in $(seq 1 30); do
+  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 2
+done
+echo "== device: Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r')), $(adb shell wm size | tr -d '\r') =="
+# Cold-boot grace: the launcher can ANR while the system is still settling on a slow runner.
+sleep 20
+
+# Annotations: '%' and '::' have meaning inside workflow commands, so keep them out of the text.
+note() { local msg; msg="$(printf '%s' "$*" | sed 's/%//g; s/::/;/g')"; echo "::notice title=smoke::$msg"; echo "== $* =="; }
+
+collect_logcat() { adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true; }
+crashed() { grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; }
+
+# Fails (with the trace as annotations) when the app crashed or vanished since the last logcat -c.
+report() {
+  collect_logcat
+  local pid; pid=$(adb shell pidof "$APP" 2>/dev/null | tr -d '\r')
+  if crashed; then
+    python3 - "$OUT/logcat.txt" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+m = re.search(r"FATAL EXCEPTION.*?(?=\n\d\d-\d\d \d\d:\d\d:\d\d\.\d+ +\d+ +\d+ [A-Z] |\Z)", text, re.S)
+trace = re.sub(r"\s+", " ", m.group(0) if m else text[-5000:])[:6300]
+print("CRASH TRACE >>>", trace[:3000])
+for i in range(0, len(trace), 900):
+    print(f"::error title=App crashed (part {i // 900 + 1}/{(len(trace) + 899) // 900})::{trace[i:i + 900]}")
+PY
+    return 1
+  elif [ -z "$pid" ]; then
+    echo "::error title=smoke::App process is gone but no FATAL EXCEPTION was logged"
+    return 1
+  fi
+  echo "app alive (pid $pid), no crash so far"
+  return 0
+}
+
+dump_ui() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 || true
+  [ -s "$OUT/ui.xml" ] || return 1
+  return 0
+}
+
+# All visible labels, for the annotations.
+ui_texts() {
+  dump_ui || { echo "(uiautomator could not dump the UI — an animation is probably running)"; return 0; }
+  python3 - "$OUT/ui.xml" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+out = []
+for node in re.findall(r"<node [^>]*>", xml):
+    text = re.search(r' text="([^"]*)"', node)
+    desc = re.search(r' content-desc="([^"]*)"', node)
+    label = (text.group(1) if text else "") or (desc.group(1) if desc else "")
+    if label and label not in out:
+        out.append(label)
+print(" | ".join(out)[:1500])
+PY
+}
+
+# Tap the centre of the node whose text/content-desc is $1 ("lowest" = the match nearest the
+# bottom). uiautomator can't dump a UI that never goes idle (the playing bars animate for
+# ever), so $2/$3 give a fallback coordinate for that case.
+LAST_TAP=""
+tap_text() {
+  local want="$1" pick="${2:-}" fx="${3:-}" fy="${4:-}"
+  rm -f "$OUT/ui.xml"
+  for attempt in 1 2 3 4; do
+    if dump_ui; then
+      local xy
+      xy=$(python3 - "$want" "$pick" "$OUT/ui.xml" <<'PY'
+import re, sys
+want, pick, path = sys.argv[1], sys.argv[2], sys.argv[3]
+xml = open(path, encoding="utf-8", errors="replace").read()
+hits = []
+for node in re.findall(r"<node [^>]*>", xml):
+    text = re.search(r' text="([^"]*)"', node)
+    desc = re.search(r' content-desc="([^"]*)"', node)
+    label = (text.group(1) if text else "") or (desc.group(1) if desc else "")
+    if label == want:
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", re.search(r' bounds="([^"]*)"', node).group(1)))
+        hits.append(((x1 + x2) // 2, (y1 + y2) // 2))
+if not hits:
+    sys.exit(1)
+hits.sort(key=lambda p: p[1])
+print(*hits[-1] if pick == "lowest" else hits[0])
+PY
+      ) && { LAST_TAP="'$want' via UI dump at ($xy)"; echo "tap $LAST_TAP"; adb shell input tap $xy; return 0; }
+    fi
+    sleep 2
+  done
+  if [ -n "$fx" ]; then
+    LAST_TAP="'$want' not in UI dump → fallback ($fx, $fy)"
+    echo "tap $LAST_TAP"
+    adb shell input tap "$fx" "$fy"
+    return 0
+  fi
+  LAST_TAP="'$want' NOT FOUND"
+  echo "::error title=smoke::Could not find '$want' on screen"
+  adb exec-out screencap -p > "$OUT/error-${want// /_}.png" 2>/dev/null || true
+  return 1
+}
+
+shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
+
+# Dismiss a system "[app] isn't responding" dialog if one is covering the screen.
+dismiss_anr() {
+  if dump_ui && grep -q "isn't responding" "$OUT/ui.xml"; then
+    echo "a system ANR dialog is up — choosing Wait"
+    local xy
+    xy=$(python3 - "$OUT/ui.xml" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for node in re.findall(r"<node [^>]*>", xml):
+    if 'text="Wait"' in node:
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", re.search(r' bounds="([^"]*)"', node).group(1)))
+        print((x1 + x2) // 2, (y1 + y2) // 2); break
+PY
+    ) && [ -n "$xy" ] && adb shell input tap $xy
+    sleep 3
+  fi
+}
+
+# ---------------------------------------------------------------- install ----
+UPGRADE=""
+if [ -n "$OLD_APK" ] && [ -f "$OLD_APK" ]; then
+  echo "== upgrade path: install the previous build first =="
+  adb install -r -g "$OLD_APK" 2>&1 | tail -1
+  adb shell am start -W -n "$APP/.MainActivity" | grep -E "Status|Error" || true
+  sleep 10
+  collect_logcat
+  UPGRADE="previous build $(crashed && echo CRASHED || echo 'ran fine') → new build installed over it (DB migration); "
+  adb shell am force-stop "$APP"
+fi
+echo "== install the new build =="
+adb install -r -g "$NEW_APK" 2>&1 | tail -1
+
+# ------------------------------------------------------------------- song ----
+echo "== add a 200 s WAV named after a well-known song (so LRCLIB has synced lyrics for it) =="
+python3 - <<'PY'
+import math, struct, wave
+w = wave.open("/tmp/The Weeknd - Blinding Lights.wav", "wb")
+w.setnchannels(1); w.setsampwidth(1); w.setframerate(8000)
+w.writeframes(bytes(int(127 + 100 * math.sin(2 * math.pi * 440 * i / 8000)) for i in range(8000 * 200)))
+w.close()
+PY
+adb shell mkdir -p /sdcard/Music
+adb push "/tmp/The Weeknd - Blinding Lights.wav" "/sdcard/Music/The Weeknd - Blinding Lights.wav" | tail -1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Music/The%20Weeknd%20-%20Blinding%20Lights.wav" >/dev/null 2>&1 || true
+sleep 3
+rows() { adb shell content query --uri content://media/external/audio/media --projection _id:title:duration 2>/dev/null | tr -d '\r' | grep "Row:" || true; }
+if [ -z "$(rows)" ]; then
+  echo "broadcast scan did not index the file — rebooting so MediaProvider rescans /sdcard/Music"
+  adb reboot
+  for i in $(seq 1 60); do
+    [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+    sleep 3
+  done
+  sleep 10
+fi
+INDEXED="$(rows | head -1)"
+echo "MediaStore: $INDEXED"
+
+# ------------------------------------------------------------------ launch ---
+echo "== launch the new build =="
+adb logcat -c
+adb shell am start -W -n "$APP/.MainActivity" | grep -E "Status|Error" || true
+sleep 6
+dismiss_anr
+shot 01-home
+report || FAILED=1
+GUEST_PING="$(adb shell ping -c 1 -W 3 lrclib.net 2>&1 | tr -d '\r' | head -1)"
+GUEST_HTTP="$(adb shell wget -q -O - -T 8 http://example.com 2>&1 | tr -d '\r' | grep -o 'Example Domain' | head -1)"
+note "guest network: ping lrclib.net → $GUEST_PING; wget example.com → ${GUEST_HTTP:-<failed>}; props: $(adb shell getprop 2>/dev/null | tr -d '\r' | grep -iE 'net.dns|wifi.interface|gsm.network.type' | head -4 | tr '\n' ' ')"
+HOME_TEXTS="$(ui_texts)"
+note "$UPGRADE""installed + launched; MediaStore row: $INDEXED; home shows: $HOME_TEXTS"
+
+echo "== tap the song =="
+tap_text "The Weeknd - Blinding Lights" || FAILED=1
+sleep 8
+shot 02-playing
+adb shell dumpsys media_session 2>/dev/null | tr -d '\r' | grep -A 16 "package=$APP" | head -24 > "$OUT/media_session.txt" || true
+SESSION="$(grep -oE 'state=[0-9]+\([A-Z]+\)|active=true|active=false' "$OUT/media_session.txt" | head -3 | tr '\n' ' ')"
+report || FAILED=1
+note "play: $LAST_TAP; media session: ${SESSION:-<none found>}"
+
+echo "== open Now Playing via the mini-player =="
+tap_text "The Weeknd - Blinding Lights" lowest 540 2010 || FAILED=1
+NP_TAP="$LAST_TAP"
+sleep 3
+shot 03-now-playing
+
+echo "== open the lyrics screen =="
+tap_text "Lyrics" "" 807 147 || FAILED=1
+sleep 10
+shot 04-lyrics
+report || FAILED=1
+LYRICS_TEXTS="$(ui_texts)"
+FIND="(no 'Find lyrics' button — lyrics were already looked up)"
+if printf '%s' "$LYRICS_TEXTS" | grep -q "Find lyrics"; then
+  # Explicit request → ignores the Wi‑Fi-only gate → exercises the LRCLIB "found" path,
+  # the cache write and the synced-lyrics UI (highlight + auto-scroll).
+  echo "== tap 'Find lyrics' =="
+  tap_text "Find lyrics" || true
+  FIND="$LAST_TAP"
+  sleep 2
+  # The snackbar (gone in a few seconds) says which branch ran: offline / unreachable / nothing.
+  SNACK="$(ui_texts | sed 's/.*Find lyrics//' | cut -c1-200)"
+  sleep 12
+  shot 04b-lyrics-found
+  report || FAILED=1
+  LYRICS_TEXTS="$(ui_texts)"
+fi
+NET="$(adb shell dumpsys connectivity 2>/dev/null | tr -d '\r' | grep -iA1 'Active default network' | tail -1 | cut -c1-160)"
+note "network: $NET; snackbar after Find lyrics: ${SNACK:-<none>}"
+note "now playing: $NP_TAP; lyrics: $LAST_TAP; find lyrics: $FIND; lyrics screen shows: $LYRICS_TEXTS"
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 2
+
+echo "== whole-library lyrics lookup (Home ⋮ → allow mobile data → Get lyrics for all songs) =="
+BATCH="skipped"
+if tap_text "Lyrics options" "" 1007 157; then
+  sleep 2
+  # The emulator's network reads as metered; allow it so the batch isn't held back by Wi‑Fi-only.
+  if tap_text "Lyrics over mobile data"; then BATCH="mobile data allowed ($LAST_TAP); "; else BATCH="could not toggle mobile data; "; fi
+  sleep 2
+  if tap_text "Lyrics options" "" 1007 157; then
+    sleep 2
+    if tap_text "Get lyrics for all songs"; then BATCH="${BATCH}started ($LAST_TAP)"; else BATCH="${BATCH}menu item not found"; fi
+    sleep 2
+    BATCH="${BATCH}; snackbar: $(ui_texts | sed 's/.*Get lyrics for all songs//' | cut -c1-160)"
+    sleep 10
+    shot 05-batch
+  fi
+fi
+report || FAILED=1
+
+echo "== let it play for 25 s =="
+sleep 25
+shot 06-still-playing
+report || FAILED=1
+adb shell dumpsys media_session 2>/dev/null | tr -d '\r' | grep -A 16 "package=$APP" | head -24 > "$OUT/media_session_end.txt" || true
+END_SESSION="$(grep -oE 'state=[0-9]+\([A-Z]+\)|position=[0-9]+' "$OUT/media_session_end.txt" | head -2 | tr '\n' ' ')"
+note "batch: $BATCH; after 25 s the media session reports: ${END_SESSION:-<none found>}; app pid: $(adb shell pidof "$APP" | tr -d '\r' | cut -d' ' -f1)"
+
+echo "logcat lines: $(collect_logcat; wc -l < "$OUT/logcat.txt")"
+grep -E " E AndroidRuntime| W Lyrics | E MediaSession|PlaybackException| F ExoPlayerImpl| E MediaPlayer|AndroidRuntime: " "$OUT/logcat.txt" | head -30 || true
+if [ "$FAILED" != "0" ]; then
+  echo "::error title=smoke::Smoke test failed — see the annotations above"
+  exit 1
+fi
+echo "::notice title=smoke::SMOKE OK — installed, upgraded, played, lyrics opened, no crash"
+echo "SMOKE OK"
