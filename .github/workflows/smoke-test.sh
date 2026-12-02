@@ -191,8 +191,9 @@ sleep 6
 dismiss_anr
 shot 01-home
 report || FAILED=1
-echo "guest network: $(adb shell dumpsys connectivity 2>/dev/null | tr -d '\r' | grep -iE 'Active default network|NetworkAgentInfo.*CONNECTED' | head -2 | cut -c1-220 | tr '\n' ' ')"
-echo "guest DNS/reachability: $(adb shell ping -c 1 -W 3 lrclib.net 2>&1 | tr -d '\r' | head -1)"
+GUEST_PING="$(adb shell ping -c 1 -W 3 lrclib.net 2>&1 | tr -d '\r' | head -1)"
+GUEST_HTTP="$(adb shell wget -q -O - -T 8 http://example.com 2>&1 | tr -d '\r' | grep -o 'Example Domain' | head -1)"
+note "guest network: ping lrclib.net → $GUEST_PING; wget example.com → ${GUEST_HTTP:-<failed>}; props: $(adb shell getprop 2>/dev/null | tr -d '\r' | grep -iE 'net.dns|wifi.interface|gsm.network.type' | head -4 | tr '\n' ' ')"
 HOME_TEXTS="$(ui_texts)"
 note "$UPGRADE""installed + launched; MediaStore row: $INDEXED; home shows: $HOME_TEXTS"
 
