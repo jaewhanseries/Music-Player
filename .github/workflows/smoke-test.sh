@@ -194,7 +194,19 @@ sleep 10
 shot 04-lyrics
 report || FAILED=1
 LYRICS_TEXTS="$(ui_texts)"
-note "now playing: $NP_TAP; lyrics: $LAST_TAP; lyrics screen shows: $LYRICS_TEXTS"
+FIND="(no 'Find lyrics' button — lyrics were already looked up)"
+if printf '%s' "$LYRICS_TEXTS" | grep -q "Find lyrics"; then
+  # Explicit request → ignores the Wi‑Fi-only gate → exercises the LRCLIB "found" path,
+  # the cache write and the synced-lyrics UI (highlight + auto-scroll).
+  echo "== tap 'Find lyrics' =="
+  tap_text "Find lyrics" || true
+  FIND="$LAST_TAP"
+  sleep 14
+  shot 04b-lyrics-found
+  report || FAILED=1
+  LYRICS_TEXTS="$(ui_texts)"
+fi
+note "now playing: $NP_TAP; lyrics: $LAST_TAP; find lyrics: $FIND; lyrics screen shows: $LYRICS_TEXTS"
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
