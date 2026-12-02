@@ -68,7 +68,8 @@ jobs:
           set -euo pipefail
           DB=app/src/main/java/com/offlinemusic/player/data/db/AppDatabase.kt
           PREV=""
-          for c in $(git rev-list origin/main -- "$DB"); do
+          # Only main's first-parent spine: every commit on it was built green by CI.
+          for c in $(git rev-list --first-parent origin/main); do
             if git show "$c:$DB" 2>/dev/null | grep -q 'version = 2,'; then PREV="$c"; break; fi
           done
           if [ -z "$PREV" ]; then
@@ -79,7 +80,11 @@ jobs:
           git worktree add --quiet "$RUNNER_TEMP/prev" "$PREV"
           cd "$RUNNER_TEMP/prev"
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --console=plain -q 2>&1 | tail -n 20
+          if ! ./gradlew assembleDebug --no-daemon --console=plain -q > "$RUNNER_TEMP/prev-build.log" 2>&1; then
+            grep -nE '^e: |What went wrong|FAILURE: Build' "$RUNNER_TEMP/prev-build.log" | head -n 10 | sed 's/^/::error title=previous build::/' || true
+            tail -n 20 "$RUNNER_TEMP/prev-build.log"
+            exit 1
+          fi
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/previous.apk"
           echo "OLD_APK=$GITHUB_WORKSPACE/previous.apk" >> "$GITHUB_ENV"
 
