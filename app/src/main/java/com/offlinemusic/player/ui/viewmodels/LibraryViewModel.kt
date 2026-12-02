@@ -9,10 +9,16 @@ import com.offlinemusic.player.data.db.PlaylistSongCrossRef
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.repository.MusicRepository
 import com.offlinemusic.player.data.repository.PlaylistRepository
+import com.offlinemusic.player.ui.UiMessage
+import com.offlinemusic.player.ui.pluralSongs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -22,11 +28,17 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val database = AppDatabase.create(application)
     val playlistRepository = PlaylistRepository(database.playlistDao())
 
+    private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 16)
+    /** Snackbar events ("Added 3 songs to Road trip", undo-able removals, errors). */
+    val messages: SharedFlow<UiMessage> = _messages
+
     private val _tracks = MutableStateFlow<List<Track>>(emptyList())
     val tracks: StateFlow<List<Track>> = _tracks
 
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning
+
+    private var scanGeneration = 0
 
     val playlists: StateFlow<List<PlaylistEntity>> =
         playlistRepository.observePlaylists()
@@ -39,13 +51,21 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     /** First 4 tracks of each playlist, for the 2x2 cover grid. */
     val playlistCovers: StateFlow<Map<Long, List<Track>>> =
         combine(tracks, crossRefs) { trackList, refs ->
+            // Index once (O(n)) instead of `find` per reference (O(n*m)) — keeps large
+            // libraries smooth whenever a playlist changes.
+            val byId = trackList.associateBy { it.id }
             refs.groupBy { it.playlistId }
                 .mapValues { (_, list) ->
                     list.sortedBy { it.position }
-                        .mapNotNull { ref -> trackList.find { it.id == ref.trackId } }
+                        .mapNotNull { ref -> byId[ref.trackId] }
                         .take(4)
                 }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** How many playlists each track belongs to (trackId → count). */
+    val playlistTrackCounts: StateFlow<Map<Long, Int>> =
+        crossRefs.map { refs -> refs.groupingBy { it.trackId }.eachCount() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Ordered tracks for one playlist (empty while the library is still scanning). */
     fun playlistTracks(playlistId: Long): List<Track> {
@@ -57,47 +77,117 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         return ids.mapNotNull { byId[it] }
     }
 
-    fun playlistSongCount(playlistId: Long): Int =
-        crossRefs.value.count { it.playlistId == playlistId }
-
     fun playlistIdsForTrack(trackId: Long): Set<Long> =
         crossRefs.value.filter { it.trackId == trackId }.map { it.playlistId }.toSet()
 
+    /**
+     * Re-queries MediaStore. Overlapping scans are allowed; only the newest one may
+     * publish, so a slow older scan can never overwrite fresher results.
+     */
     fun refreshLibrary() {
-        viewModelScope.launch {
+        val generation = ++scanGeneration
+        launchSafely {
             _isScanning.value = true
             try {
-                _tracks.value = musicRepository.loadTracks()
+                val result = musicRepository.loadTracks()
+                if (generation == scanGeneration) _tracks.value = result
             } finally {
-                _isScanning.value = false
+                if (generation == scanGeneration) _isScanning.value = false
             }
         }
     }
 
-    fun createPlaylist(name: String, onCreated: (Long) -> Unit = {}) {
-        viewModelScope.launch {
-            val id = playlistRepository.createPlaylist(name)
+    fun createPlaylist(
+        name: String,
+        trackIds: List<Long> = emptyList(),
+        onCreated: (Long) -> Unit = {}
+    ) {
+        val finalName = name.trim().ifBlank { "Untitled Playlist" }
+        launchSafely {
+            val id = playlistRepository.createPlaylist(finalName, trackIds)
+            _messages.tryEmit(
+                UiMessage(
+                    if (trackIds.isEmpty()) "Playlist \"$finalName\" created"
+                    else "Playlist \"$finalName\" created with ${pluralSongs(trackIds.size)}"
+                )
+            )
             onCreated(id)
         }
     }
 
     fun renamePlaylist(id: Long, name: String) {
-        viewModelScope.launch { playlistRepository.renamePlaylist(id, name) }
+        val finalName = name.trim()
+        if (finalName.isBlank()) return
+        launchSafely {
+            playlistRepository.renamePlaylist(id, finalName)
+            _messages.tryEmit(UiMessage("Renamed to \"$finalName\""))
+        }
     }
 
-    fun deletePlaylist(id: Long) {
-        viewModelScope.launch { playlistRepository.deletePlaylist(id) }
+    fun deletePlaylist(id: Long, name: String) {
+        launchSafely {
+            playlistRepository.deletePlaylist(id)
+            _messages.tryEmit(UiMessage("Playlist \"$name\" deleted"))
+        }
     }
 
-    fun addToPlaylist(playlistId: Long, trackId: Long) {
-        viewModelScope.launch { playlistRepository.addSongToPlaylist(playlistId, trackId) }
+    fun addToPlaylist(playlistId: Long, playlistName: String, track: Track) {
+        launchSafely {
+            val already = playlistRepository.getTrackIdsOnce(playlistId).contains(track.id)
+            if (already) {
+                _messages.tryEmit(UiMessage("\"${track.title}\" is already in $playlistName"))
+            } else {
+                playlistRepository.addSongToPlaylist(playlistId, track.id)
+                _messages.tryEmit(UiMessage("Added \"${track.title}\" to $playlistName"))
+            }
+        }
     }
 
-    fun addTracksToPlaylist(playlistId: Long, trackIds: List<Long>) {
-        viewModelScope.launch { playlistRepository.addSongsToPlaylist(playlistId, trackIds) }
+    fun addTracksToPlaylist(playlistId: Long, playlistName: String, trackIds: List<Long>) {
+        if (trackIds.isEmpty()) return
+        launchSafely {
+            val before = playlistRepository.getTrackIdsOnce(playlistId).size
+            playlistRepository.addSongsToPlaylist(playlistId, trackIds)
+            val added = playlistRepository.getTrackIdsOnce(playlistId).size - before
+            _messages.tryEmit(
+                UiMessage(
+                    when {
+                        added <= 0 -> "Those songs are already in $playlistName"
+                        else -> "Added ${pluralSongs(added)} to $playlistName"
+                    }
+                )
+            )
+        }
     }
 
-    fun removeFromPlaylist(playlistId: Long, trackId: Long) {
-        viewModelScope.launch { playlistRepository.removeSongFromPlaylist(playlistId, trackId) }
+    /** Removes a song and offers Undo (restores it at its original position). */
+    fun removeFromPlaylist(playlistId: Long, trackId: Long, playlistName: String, trackTitle: String) {
+        val ref = crossRefs.value.firstOrNull { it.playlistId == playlistId && it.trackId == trackId }
+        launchSafely {
+            playlistRepository.removeSongFromPlaylist(playlistId, trackId)
+            _messages.tryEmit(
+                UiMessage(
+                    text = "Removed \"$trackTitle\" from $playlistName",
+                    actionLabel = "Undo",
+                    onAction = {
+                        launchSafely {
+                            playlistRepository.addSongAt(playlistId, trackId, ref?.position ?: Int.MAX_VALUE / 2)
+                        }
+                    }
+                )
+            )
+        }
+    }
+
+    private fun launchSafely(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.tryEmit(UiMessage("Something went wrong: ${e.message ?: "unknown error"}", isError = true))
+            }
+        }
     }
 }

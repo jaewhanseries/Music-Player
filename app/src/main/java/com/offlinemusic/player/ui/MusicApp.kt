@@ -1,0 +1,519 @@
+package com.offlinemusic.player.ui
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.offlinemusic.player.data.db.PlaylistEntity
+import com.offlinemusic.player.data.model.Track
+import com.offlinemusic.player.ui.components.AddToPlaylistSheet
+import com.offlinemusic.player.ui.components.ConfirmDialog
+import com.offlinemusic.player.ui.components.MiniPlayer
+import com.offlinemusic.player.ui.components.NowPlayingSheet
+import com.offlinemusic.player.ui.components.PlaylistEditorSheet
+import com.offlinemusic.player.ui.components.PlaylistEditorTarget
+import com.offlinemusic.player.ui.components.PlaylistNameDialog
+import com.offlinemusic.player.ui.components.QueueSheet
+import com.offlinemusic.player.ui.components.SongInfoDialog
+import com.offlinemusic.player.ui.components.SongMenuAction
+import com.offlinemusic.player.ui.screens.HomeScreen
+import com.offlinemusic.player.ui.screens.LibraryScreen
+import com.offlinemusic.player.ui.screens.PermissionScreen
+import com.offlinemusic.player.ui.screens.PlaylistDetailScreen
+import com.offlinemusic.player.ui.screens.SearchScreen
+import com.offlinemusic.player.ui.theme.OfflineMusicTheme
+import com.offlinemusic.player.ui.theme.YtmBackground
+import com.offlinemusic.player.ui.theme.YtmIcons
+import com.offlinemusic.player.ui.theme.YtmPrimaryText
+import com.offlinemusic.player.ui.theme.YtmSecondaryText
+import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
+import com.offlinemusic.player.ui.viewmodels.LibraryViewModel
+import com.offlinemusic.player.ui.viewmodels.PlayerViewModel
+import kotlinx.coroutines.launch
+
+private enum class Screen { Home, Library, Search, Playlist }
+
+@Composable
+fun MusicAppRoot(libraryViewModel: LibraryViewModel, playerViewModel: PlayerViewModel) {
+    OfflineMusicTheme {
+        MusicApp(libraryViewModel, playerViewModel)
+    }
+}
+
+private fun hasAudioPermission(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+    } else {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+}
+
+@Composable
+fun MusicApp(
+    libraryViewModel: LibraryViewModel,
+    playerViewModel: PlayerViewModel
+) {
+    val context = LocalContext.current
+    var hasPermission by remember { mutableStateOf(hasAudioPermission(context)) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val audioGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            result[Manifest.permission.READ_MEDIA_AUDIO] == true
+        } else {
+            result[Manifest.permission.READ_EXTERNAL_STORAGE] == true
+        }
+        hasPermission = audioGranted
+        if (audioGranted) libraryViewModel.refreshLibrary()
+    }
+
+    // Re-check on resume (user may have granted permission in Settings).
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val granted = hasAudioPermission(context)
+                if (granted && !hasPermission) {
+                    hasPermission = true
+                    libraryViewModel.refreshLibrary()
+                } else if (granted) {
+                    hasPermission = true
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    if (!hasPermission) {
+        PermissionScreen(
+            onRequestPermission = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    permissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.READ_MEDIA_AUDIO,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        )
+                    )
+                } else {
+                    permissionLauncher.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE))
+                }
+            }
+        )
+        return
+    }
+
+    // ---- Library state -------------------------------------------------------
+    val tracks by libraryViewModel.tracks.collectAsStateWithLifecycle()
+    val playlists by libraryViewModel.playlists.collectAsStateWithLifecycle()
+    val crossRefs by libraryViewModel.crossRefs.collectAsStateWithLifecycle()
+    val playlistCovers by libraryViewModel.playlistCovers.collectAsStateWithLifecycle()
+    val isScanning by libraryViewModel.isScanning.collectAsStateWithLifecycle()
+    val trackPlaylistCounts by libraryViewModel.playlistTrackCounts.collectAsStateWithLifecycle()
+
+    // ---- Player state (low-frequency values only) ----------------------------
+    val currentTrack by playerViewModel.currentTrack.collectAsStateWithLifecycle()
+    val isPlaying by playerViewModel.isPlaying.collectAsStateWithLifecycle()
+    val isBuffering by playerViewModel.isBuffering.collectAsStateWithLifecycle()
+    val shuffleEnabled by playerViewModel.shuffleEnabled.collectAsStateWithLifecycle()
+    val repeatMode by playerViewModel.repeatMode.collectAsStateWithLifecycle()
+    val queue by playerViewModel.queue.collectAsStateWithLifecycle()
+    val queueIndex by playerViewModel.queueIndex.collectAsStateWithLifecycle()
+    // High-frequency progress is kept as State objects and read only inside the
+    // mini-player / now-playing composables, so the ticker never invalidates this scope.
+    val positionMs = playerViewModel.positionMs.collectAsStateWithLifecycle()
+    val durationMs = playerViewModel.durationMs.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        libraryViewModel.refreshLibrary()
+        playerViewModel.attachListener()
+    }
+
+    // ---- Snackbars (user feedback from both ViewModels) ----------------------
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(libraryViewModel, playerViewModel) {
+        launch {
+            libraryViewModel.messages.collect { showSnack(snackbarHostState, it) }
+        }
+        launch {
+            playerViewModel.messages.collect { showSnack(snackbarHostState, it) }
+        }
+    }
+
+    // ---- Navigation / dialog state ------------------------------------------
+    val playlistCounts: Map<Long, Int> = remember(crossRefs) {
+        crossRefs.groupingBy { it.playlistId }.eachCount()
+    }
+
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedPlaylistId by rememberSaveable { mutableLongStateOf(0L) }
+    var showNowPlaying by rememberSaveable { mutableStateOf(false) }
+    var showQueue by rememberSaveable { mutableStateOf(false) }
+    var editorTarget by remember { mutableStateOf<PlaylistEditorTarget?>(null) }
+    var addToPlaylistTrack by remember { mutableStateOf<Track?>(null) }
+    var songInfoTrack by remember { mutableStateOf<Track?>(null) }
+    var renameTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
+    var deleteTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
+
+    val selectedPlaylist: PlaylistEntity? = remember(playlists, selectedPlaylistId) {
+        playlists.find { it.id == selectedPlaylistId }
+    }
+
+    // Last non-null track so the mini-player / now-playing can animate *out*.
+    val displayedTrack = remember { mutableStateOf<Track?>(null) }
+    SideEffect { if (currentTrack != null) displayedTrack.value = currentTrack }
+
+    // System back: dismiss overlays first instead of leaving the app.
+    BackHandler(enabled = showQueue) { showQueue = false }
+    BackHandler(enabled = showNowPlaying) { showNowPlaying = false }
+    BackHandler(enabled = selectedPlaylistId != 0L) { selectedPlaylistId = 0L }
+
+    val onTrackClick: (Track) -> Unit = { playerViewModel.playSingle(context, it, tracks) }
+    val onTrackMenu: (Track, SongMenuAction) -> Unit = { track, action ->
+        when (action) {
+            SongMenuAction.ADD_TO_PLAYLIST -> addToPlaylistTrack = track
+            SongMenuAction.PLAY_NEXT -> playerViewModel.playNext(context, track)
+            SongMenuAction.SONG_INFO -> songInfoTrack = track
+        }
+    }
+
+    val screen: Screen = when {
+        selectedPlaylistId != 0L && selectedPlaylist != null -> Screen.Playlist
+        selectedTab == 0 -> Screen.Home
+        selectedTab == 1 -> Screen.Library
+        else -> Screen.Search
+    }
+
+    Scaffold(
+        containerColor = YtmBackground,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        bottomBar = {
+            Column {
+                AnimatedVisibility(
+                    visible = currentTrack != null,
+                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+                ) {
+                    displayedTrack.value?.let { track ->
+                        MiniPlayer(
+                            track = track,
+                            isPlaying = isPlaying,
+                            positionMs = positionMs,
+                            durationMs = durationMs,
+                            onClick = { showNowPlaying = true },
+                            onPlayPause = { playerViewModel.togglePlayPause(context) },
+                            onNext = { playerViewModel.next() }
+                        )
+                    }
+                }
+                NavigationBar(containerColor = YtmBackground, tonalElevation = 0.dp) {
+                    val items = listOf(
+                        Triple(0, "Home", Icons.Filled.Home),
+                        Triple(1, "Library", YtmIcons.LibraryMusic),
+                        Triple(2, "Search", Icons.Filled.Search)
+                    )
+                    items.forEach { (index, label, icon) ->
+                        NavigationBarItem(
+                            selected = selectedTab == index && selectedPlaylistId == 0L,
+                            onClick = {
+                                selectedTab = index
+                                selectedPlaylistId = 0L
+                            },
+                            icon = { Icon(icon, contentDescription = label) },
+                            label = { Text(label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = YtmPrimaryText,
+                                selectedTextColor = YtmPrimaryText,
+                                unselectedIconColor = YtmSecondaryText,
+                                unselectedTextColor = YtmSecondaryText,
+                                indicatorColor = YtmSurfaceVariant
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            Crossfade(
+                targetState = screen,
+                animationSpec = tween(durationMillis = 220),
+                label = "screen"
+            ) { current ->
+                when (current) {
+                    Screen.Playlist -> selectedPlaylist?.let { playlist ->
+                        val playlistTracks = remember(tracks, crossRefs, playlist.id) {
+                            libraryViewModel.playlistTracks(playlist.id)
+                        }
+                        PlaylistDetailScreen(
+                            playlist = playlist,
+                            tracksInOrder = playlistTracks,
+                            currentTrackId = currentTrack?.id,
+                            isPlaying = isPlaying,
+                            onBack = { selectedPlaylistId = 0L },
+                            onPlayAll = { playerViewModel.playQueue(context, playlistTracks, 0) },
+                            onShuffle = { playerViewModel.playQueue(context, playlistTracks, 0, shuffle = true) },
+                            onTrackClick = { track ->
+                                val idx = playlistTracks.indexOfFirst { it.id == track.id }
+                                playerViewModel.playQueue(context, playlistTracks, idx.coerceAtLeast(0))
+                            },
+                            onTrackMenu = onTrackMenu,
+                            onRemoveTrack = { track ->
+                                libraryViewModel.removeFromPlaylist(playlist.id, track.id, playlist.name, track.title)
+                            },
+                            onAddSongsClick = {
+                                editorTarget = PlaylistEditorTarget.AddSongs(playlist.id, playlist.name)
+                            }
+                        )
+                    }
+
+                    Screen.Home -> HomeScreen(
+                        tracks = tracks,
+                        playlists = playlists,
+                        playlistCovers = playlistCovers,
+                        playlistCounts = playlistCounts,
+                        isScanning = isScanning,
+                        currentTrackId = currentTrack?.id,
+                        isPlaying = isPlaying,
+                        onRefresh = { libraryViewModel.refreshLibrary() },
+                        onShuffleAll = {
+                            if (tracks.isNotEmpty()) {
+                                playerViewModel.playQueue(context, tracks, tracks.indices.random(), shuffle = true)
+                            }
+                        },
+                        onTrackClick = onTrackClick,
+                        onTrackMenu = onTrackMenu,
+                        onPlaylistClick = { selectedPlaylistId = it.id },
+                        onCreatePlaylist = { editorTarget = PlaylistEditorTarget.Create() }
+                    )
+
+                    Screen.Library -> LibraryScreen(
+                        tracks = tracks,
+                        playlists = playlists,
+                        playlistCovers = playlistCovers,
+                        playlistCounts = playlistCounts,
+                        isScanning = isScanning,
+                        currentTrackId = currentTrack?.id,
+                        isPlaying = isPlaying,
+                        onTrackClick = onTrackClick,
+                        onTrackMenu = onTrackMenu,
+                        onPlaylistClick = { selectedPlaylistId = it.id },
+                        onCreatePlaylist = { editorTarget = PlaylistEditorTarget.Create() },
+                        onAddSongsToPlaylist = { editorTarget = PlaylistEditorTarget.AddSongs(it.id, it.name) },
+                        onRenamePlaylist = { renameTarget = it },
+                        onDeletePlaylist = { deleteTarget = it }
+                    )
+
+                    Screen.Search -> SearchScreen(
+                        tracks = tracks,
+                        playlists = playlists,
+                        playlistCovers = playlistCovers,
+                        playlistCounts = playlistCounts,
+                        currentTrackId = currentTrack?.id,
+                        isPlaying = isPlaying,
+                        onTrackClick = onTrackClick,
+                        onTrackMenu = onTrackMenu,
+                        onPlaylistClick = { selectedPlaylistId = it.id }
+                    )
+                }
+            }
+        }
+    }
+
+    // ---- Full-screen Now Playing (slides up over everything) -----------------
+    AnimatedVisibility(
+        visible = showNowPlaying && currentTrack != null,
+        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+    ) {
+        val track = displayedTrack.value
+        if (track != null) {
+            NowPlayingSheet(
+                track = track,
+                isPlaying = isPlaying,
+                isBuffering = isBuffering,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                shuffleEnabled = shuffleEnabled,
+                repeatMode = repeatMode,
+                onClose = { showNowPlaying = false },
+                onPlayPause = { playerViewModel.togglePlayPause(context) },
+                onNext = { playerViewModel.next() },
+                onPrevious = { playerViewModel.previous() },
+                onSeek = { playerViewModel.seekTo(it) },
+                onToggleShuffle = { playerViewModel.toggleShuffle() },
+                onCycleRepeat = { playerViewModel.cycleRepeat() },
+                onQueueClick = { showQueue = true }
+            )
+        }
+    }
+
+    // ---- Sheets & dialogs ----------------------------------------------------
+    addToPlaylistTrack?.let { track ->
+        val existingIds = remember(crossRefs, track.id) {
+            crossRefs.filter { it.trackId == track.id }.map { it.playlistId }.toSet()
+        }
+        AddToPlaylistSheet(
+            track = track,
+            playlists = playlists,
+            playlistCovers = playlistCovers,
+            playlistCounts = playlistCounts,
+            existingPlaylistIds = existingIds,
+            onToggle = { playlistId, checked ->
+                val name = playlists.find { it.id == playlistId }?.name.orEmpty()
+                if (checked) {
+                    libraryViewModel.addToPlaylist(playlistId, name, track)
+                } else {
+                    libraryViewModel.removeFromPlaylist(playlistId, track.id, name, track.title)
+                }
+            },
+            onNewPlaylistClick = {
+                // Keep the song: the new playlist opens with it already ticked.
+                addToPlaylistTrack = null
+                editorTarget = PlaylistEditorTarget.Create(setOf(track.id))
+            },
+            onDismiss = { addToPlaylistTrack = null }
+        )
+    }
+
+    editorTarget?.let { target ->
+        val tracksInTarget = remember(crossRefs, target) {
+            (target as? PlaylistEditorTarget.AddSongs)?.let { add ->
+                crossRefs.filter { it.playlistId == add.playlistId }.map { it.trackId }.toSet()
+            } ?: emptySet()
+        }
+        PlaylistEditorSheet(
+            target = target,
+            tracks = tracks,
+            tracksInTarget = tracksInTarget,
+            playlistCountByTrack = trackPlaylistCounts,
+            existingPlaylistNames = playlists.map { it.name },
+            onCreatePlaylist = { name, ids ->
+                libraryViewModel.createPlaylist(name, ids) { id ->
+                    editorTarget = null
+                    selectedTab = 1
+                    selectedPlaylistId = id
+                }
+            },
+            onAddSongs = { playlistId, ids ->
+                val name = (target as? PlaylistEditorTarget.AddSongs)?.playlistName.orEmpty()
+                libraryViewModel.addTracksToPlaylist(playlistId, name, ids)
+                editorTarget = null
+            },
+            onDismiss = { editorTarget = null }
+        )
+    }
+
+    renameTarget?.let { playlist ->
+        PlaylistNameDialog(
+            title = "Rename playlist",
+            initialName = playlist.name,
+            confirmLabel = "Save",
+            onConfirm = { name ->
+                libraryViewModel.renamePlaylist(playlist.id, name)
+                renameTarget = null
+            },
+            onDismiss = { renameTarget = null }
+        )
+    }
+
+    deleteTarget?.let { playlist ->
+        ConfirmDialog(
+            title = "Delete playlist?",
+            text = "“${playlist.name}” and its song list will be removed. Your music files are not affected.",
+            confirmLabel = "Delete",
+            destructive = true,
+            onConfirm = {
+                libraryViewModel.deletePlaylist(playlist.id, playlist.name)
+                if (selectedPlaylistId == playlist.id) selectedPlaylistId = 0L
+                deleteTarget = null
+            },
+            onDismiss = { deleteTarget = null }
+        )
+    }
+
+    songInfoTrack?.let { track ->
+        SongInfoDialog(track = track, onDismiss = { songInfoTrack = null })
+    }
+
+    if (showQueue) {
+        QueueSheet(
+            queue = queue,
+            currentIndex = queueIndex,
+            isPlaying = isPlaying,
+            onPlayIndex = { index ->
+                playerViewModel.playQueueIndex(context, index)
+                showQueue = false
+            },
+            onDismiss = { showQueue = false }
+        )
+    }
+}
+
+private suspend fun showSnack(
+    host: SnackbarHostState,
+    message: UiMessage
+) {
+    val result = host.showSnackbar(
+        message = message.text,
+        actionLabel = message.actionLabel,
+        withDismissAction = message.actionLabel == null,
+        duration = if (message.actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short
+    )
+    if (result == SnackbarResult.ActionPerformed) {
+        message.onAction?.invoke()
+    }
+}

@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,9 +7,27 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+/**
+ * Release signing is optional and driven purely by environment variables, so the same
+ * build script works locally and in CI without ever committing a keystore:
+ *
+ *   OFFLINE_MUSIC_KEYSTORE_FILE       path to the .keystore / .jks file
+ *   OFFLINE_MUSIC_KEYSTORE_PASSWORD   keystore password
+ *   OFFLINE_MUSIC_KEY_ALIAS           key alias inside the keystore
+ *   OFFLINE_MUSIC_KEY_PASSWORD        password of that key
+ *
+ * When they are absent, `assembleRelease` still runs but yields an *unsigned* APK
+ * (not installable). Use `assembleDebug` for a directly installable build instead —
+ * it is signed with the auto-generated debug key.
+ */
+val releaseKeystore: File? = System.getenv("OFFLINE_MUSIC_KEYSTORE_FILE")
+    ?.takeIf { it.isNotBlank() }
+    ?.let { File(it) }
+    ?.takeIf { it.isFile }
+
 android {
     namespace = "com.offlinemusic.player"
-    // Android 17 (API 37)
+    // Android 17 (API 37). AGP 9 resolves this to the "platforms;android-37.0" package.
     compileSdk = 37
 
     defaultConfig {
@@ -23,6 +43,18 @@ android {
         }
     }
 
+    signingConfigs {
+        val keystore = releaseKeystore
+        if (keystore != null) {
+            create("release") {
+                storeFile = keystore
+                storePassword = System.getenv("OFFLINE_MUSIC_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("OFFLINE_MUSIC_KEY_ALIAS")
+                keyPassword = System.getenv("OFFLINE_MUSIC_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -30,6 +62,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (releaseKeystore != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         debug {
             // Keep the same applicationId so MediaStore URIs / playlists stay stable.
@@ -39,11 +74,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
     }
     buildFeatures {
         compose = true
@@ -58,6 +88,17 @@ android {
     // the Compose layout below is responsive (WindowSizeClass-friendly,
     // no fixed orientation) for phones, split-screen and floating windows.
 }
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+logger.lifecycle(
+    "Offline Music: release signing " +
+        if (releaseKeystore != null) "CONFIGURED (${releaseKeystore.name})" else "not configured (debug builds only)"
+)
 
 dependencies {
     implementation(libs.androidx.core.ktx)

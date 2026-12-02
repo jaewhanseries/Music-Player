@@ -1,8 +1,9 @@
-name: Build Debug APK
+name: Build APK
 
 on:
   push:
     branches: [main, master]
+    tags: ['v*']
   pull_request:
     branches: [main, master]
   workflow_dispatch:
@@ -10,49 +11,213 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch/PR cancels the older build. Tag builds are never cancelled.
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  # Android 17 (API 37) is only published as minor-versioned platform packages.
+  # AGP 9 resolves `compileSdk = 37` to `platforms;android-37.0` (there is no plain
+  # `platforms;android-37`), so install exactly that.
+  ANDROID_PLATFORM: 'platforms;android-37.0'
+  ANDROID_BUILD_TOOLS: 'build-tools;37.0.0'
+
 jobs:
   build:
+    name: Build APKs
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 21 (Temurin)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
           cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android 17 (API 37) platform and build-tools
+      # The ubuntu runner images already ship a complete Android SDK (cmdline-tools,
+      # platform-tools, build-tools 37.0.0 and platforms;android-37.x) with ANDROID_HOME
+      # set. We use it directly instead of android-actions/setup-android, whose pinned
+      # cmdline-tools download went stale ("Wrong version in preinstalled sdkmanager").
+      - name: Set up Android SDK (preinstalled on the runner image)
+        shell: bash
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0" \
-            || sdkmanager --install "platforms;android-37" "build-tools;37.0.0" \
-            || echo "SDK packages will be auto-installed by the Android Gradle Plugin"
-          sdkmanager --list_installed || true
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Ensure Gradle wrapper exists and is executable
-        run: |
-          if [ ! -f gradlew ]; then
-            gradle wrapper --gradle-version 9.9.3
+          set -euo pipefail
+          if [ -z "${ANDROID_HOME:-}" ] || [ ! -d "$ANDROID_HOME" ]; then
+            echo "::error::ANDROID_HOME is not set — this workflow relies on the Android SDK bundled with GitHub's ubuntu runner images."
+            exit 1
           fi
+          SDKMANAGER="$(ls -1 "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::No sdkmanager found under $ANDROID_HOME/cmdline-tools"
+            exit 1
+          fi
+          echo "ANDROID_HOME = $ANDROID_HOME"
+          echo "sdkmanager   = $SDKMANAGER (version $("$SDKMANAGER" --version 2>/dev/null | tail -n 1))"
+
+          # Accept the SDK licences so AGP is allowed to auto-download anything missing.
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 \
+            || echo "::notice::'sdkmanager --licenses' exited non-zero; continuing because the required packages are preinstalled."
+
+          # Install only what is actually missing (idempotent, avoids a slow no-op fetch).
+          missing=()
+          [ -d "$ANDROID_HOME/platforms/android-37.0" ] || missing+=("$ANDROID_PLATFORM")
+          [ -d "$ANDROID_HOME/build-tools/37.0.0" ] || missing+=("$ANDROID_BUILD_TOOLS")
+          if (( ${#missing[@]} )); then
+            echo "Installing: ${missing[*]}"
+            yes | "$SDKMANAGER" --install "${missing[@]}"
+          fi
+
+          echo "Installed API 37 components:"
+          "$SDKMANAGER" --list_installed | grep -E 'platforms;android-37|build-tools;37|cmdline-tools' || true
+
+      # Optional: build an installable *release* APK when signing secrets are configured
+      # (Settings → Secrets and variables → Actions). Without them only the debug APK is
+      # built — which is still a normal, installable APK (signed with the debug key).
+      - name: Configure release signing (optional, from repository secrets)
+        id: signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.OFFLINE_MUSIC_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.OFFLINE_MUSIC_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.OFFLINE_MUSIC_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.OFFLINE_MUSIC_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No OFFLINE_MUSIC_KEYSTORE_* secrets found — building the debug APK only (installable, signed with the debug key). See README → 'Signed release APKs'."
+            exit 0
+          fi
+          keystore="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$keystore"
+          {
+            echo "OFFLINE_MUSIC_KEYSTORE_FILE=$keystore"
+            echo "OFFLINE_MUSIC_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "OFFLINE_MUSIC_KEY_ALIAS=$KEY_ALIAS"
+            echo "OFFLINE_MUSIC_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+          echo "Release signing configured (keystore from secret)."
+
+      - name: Build APKs
+        shell: bash
+        run: |
+          set -euo pipefail
           chmod +x gradlew
           ./gradlew --version
+          tasks=(assembleDebug)
+          if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then
+            tasks+=(assembleRelease)
+          fi
+          echo "Gradle tasks: ${tasks[*]}"
+          # `tee` keeps the full log in the step output; build.log is parsed on failure below.
+          ./gradlew "${tasks[@]}" --stacktrace --no-daemon --console=plain 2>&1 | tee build.log
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace --no-daemon
+      # Re-emit the relevant lines of the Gradle log as annotations so compiler/build
+      # errors show up inline in the run summary instead of being buried in the log.
+      - name: Surface compiler/build errors
+        if: failure()
+        shell: bash
+        run: |
+          echo "::group::Most relevant lines from build.log"
+          grep -nE '^e: |error: |What went wrong|^> Task .* FAILED|^> Could not|^Execution failed|Could not (resolve|find|download)|Unresolved reference|FAILURE: Build|Caused by:|^\* Try:' build.log | head -n 80 || true
+          echo "::endgroup::"
+          grep -E '^e: |error: |What went wrong|^Execution failed|Could not (resolve|find|download)|FAILURE: Build' build.log \
+            | head -n 10 \
+            | while IFS= read -r line; do
+                printf -v escaped '%s' "$line"
+                escaped="${escaped//%/%25}"
+                escaped="${escaped//$'\r'/%0D}"
+                echo "::error title=Build failed::${escaped}"
+              done
 
+      - name: Collect and verify APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/OfflineMusic-debug.apk
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk dist/OfflineMusic-release.apk
+          fi
+          BUILD_TOOLS_DIR="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          for apk in dist/*.apk; do
+            echo "::group::apksigner verify $apk"
+            # Fails the step if the APK is not properly signed (= not installable).
+            "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$apk"
+            echo "::endgroup::"
+          done
+          ls -la dist
+
+      # archive=false uploads the raw .apk, so the download is the APK itself (no zip).
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: OfflineMusic-debug
+          path: dist/OfflineMusic-debug.apk
+          archive: false
           if-no-files-found: error
+
+      - name: Upload release APK
+        if: steps.signing.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: OfflineMusic-release
+          path: dist/OfflineMusic-release.apk
+          archive: false
+          if-no-files-found: error
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### APK build"
+            if [ -f dist/OfflineMusic-debug.apk ]; then
+              echo "- ✅ Debug APK (installable): \`dist/OfflineMusic-debug.apk\` ($(du -h dist/OfflineMusic-debug.apk | cut -f1))"
+            else
+              echo "- ❌ Debug APK: not produced"
+            fi
+            if [ -f dist/OfflineMusic-release.apk ]; then
+              echo "- ✅ Signed release APK (installable): \`dist/OfflineMusic-release.apk\` ($(du -h dist/OfflineMusic-release.apk | cut -f1))"
+            else
+              echo "- ℹ️ Release APK: skipped (no \`OFFLINE_MUSIC_KEYSTORE_*\` secrets — see README)"
+            fi
+            echo
+            echo 'Install: `adb install -r <apk>` or copy the APK to the phone and open it.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Pushing a tag like `v1.0.0` publishes the built APK(s) as a GitHub Release.
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') && success()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download APKs
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: '*.apk'
+          merge-multiple: true
+
+      - name: Create release and upload APKs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          ls -la dist
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "Offline Music $TAG" --generate-notes
+          fi

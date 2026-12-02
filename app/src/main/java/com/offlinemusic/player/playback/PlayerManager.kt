@@ -14,28 +14,48 @@ import com.offlinemusic.player.data.model.Track
 /**
  * Single shared ExoPlayer instance.
  *
- * The UI and [PlaybackService] deliberately use the SAME player:
- * the service creates it in onCreate via [getOrCreatePlayer], and the UI
- * can therefore control playback synchronously (no MediaController
- * round-trip needed for a local-only player). MediaSessionService still
- * owns the foreground notification / lock-screen / headset controls.
+ * The UI and [PlaybackService] deliberately use the SAME player: the service creates it
+ * in onCreate via [getOrCreatePlayer], and the UI can therefore control playback
+ * synchronously (no MediaController round-trip needed for a local-only player).
+ * MediaSessionService still owns the foreground notification / lock-screen / headset
+ * controls.
+ *
+ * Stability notes (why things are the way they are):
+ *  - The service is started with [Context.startService] (not `startForegroundService`).
+ *    MediaSessionService calls `startForeground()` itself, but only while the player is
+ *    `playWhenReady` AND in STATE_READY/STATE_BUFFERING. Starting it via
+ *    `startForegroundService()` and then hitting an unreadable file (→ STATE_IDLE) or an
+ *    empty queue means `startForeground()` is never called and Android kills the app with
+ *    `ForegroundServiceDidNotStartInTimeException` after 5 seconds. A plain started service
+ *    has no such deadline; the service promotes itself as soon as playback really starts.
+ *  - [C.WAKE_MODE_LOCAL] holds a PARTIAL_WAKE_LOCK while local files are playing, so the
+ *    CPU does not sleep and stall playback when the screen is off.
+ *  - Audio focus and "becoming noisy" (headphones unplugged) are handled by ExoPlayer.
  */
 object PlayerManager {
 
     private var player: ExoPlayer? = null
 
     fun getOrCreatePlayer(context: Context): ExoPlayer {
-        return player ?: ExoPlayer.Builder(context.applicationContext)
+        return player ?: buildPlayer(context).also { player = it }
+    }
+
+    private fun buildPlayer(context: Context): ExoPlayer {
+        return ExoPlayer.Builder(context.applicationContext)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .setUsage(C.USAGE_MEDIA)
                     .build(),
-                true // handle audio focus
+                /* handleAudioFocus = */ true
             )
             .setHandleAudioBecomingNoisy(true)
+            // Keep the CPU awake for local playback (needs the WAKE_LOCK permission, which
+            // the manifest declares). Without it playback can stall once the screen is off.
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setSeekBackIncrementMs(10_000L)
+            .setSeekForwardIncrementMs(10_000L)
             .build()
-            .also { player = it }
     }
 
     fun playerOrNull(): Player? = player
@@ -50,9 +70,33 @@ object PlayerManager {
         return p.getMediaItemAt(index).mediaMetadata
     }
 
+    /**
+     * Makes sure [PlaybackService] is running so playback gets a notification / lock-screen
+     * controls. We are always called from the foreground UI, so a normal `startService` is
+     * allowed on every API level; the foreground fallback only matters on the off chance
+     * Android considers the app backgrounded at that moment.
+     */
     fun startService(context: Context) {
-        val intent = Intent(context.applicationContext, PlaybackService::class.java)
-        ContextCompat.startForegroundService(context.applicationContext, intent)
+        val appContext = context.applicationContext
+        val intent = Intent(appContext, PlaybackService::class.java)
+        try {
+            appContext.startService(intent)
+        } catch (_: IllegalStateException) {
+            ContextCompat.startForegroundService(appContext, intent)
+        }
+    }
+
+    /**
+     * Frees decoder / audio-thread resources once nothing is playing. Called from
+     * [PlaybackService.onDestroy] (e.g. the user swiped the app away while paused) so a
+     * stale player is not kept alive for the lifetime of the process.
+     */
+    fun releaseIfIdle() {
+        val p = player ?: return
+        val busy = p.isPlaying || (p.playWhenReady && p.playbackState == Player.STATE_BUFFERING)
+        if (busy) return
+        player = null
+        runCatching { p.release() }
     }
 
     fun playQueue(
@@ -87,11 +131,17 @@ object PlayerManager {
     }
 
     fun togglePlayPause(context: Context) {
-        val p = playerOrNull() ?: run {
-            startService(context)
-            getOrCreatePlayer(context)
+        val p = player ?: getOrCreatePlayer(context)
+        if (p.isPlaying) {
+            p.pause()
+            return
         }
-        if (p.isPlaying) p.pause() else p.play()
+        if (p.mediaItemCount == 0) return // nothing queued — nothing to resume
+        if (p.playbackState == Player.STATE_IDLE) {
+            // After an error or stop(): re-prepare before (re)starting the current item.
+            p.prepare()
+        }
+        p.play()
     }
 
     fun seekTo(positionMs: Long) {
@@ -112,16 +162,6 @@ object PlayerManager {
 
     fun setRepeatMode(mode: Int) {
         playerOrNull()?.repeatMode = mode
-    }
-
-    fun stopAndRelease(context: Context) {
-        playerOrNull()?.stop()
-        playerOrNull()?.clearMediaItems()
-        // Service is stopped by MediaSessionService when playback ends;
-        // callers that need a hard stop can stop the service explicitly.
-        context.applicationContext.stopService(
-            Intent(context.applicationContext, PlaybackService::class.java)
-        )
     }
 }
 

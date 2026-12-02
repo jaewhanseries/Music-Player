@@ -1,6 +1,6 @@
 package com.offlinemusic.player.ui.screens
 
-import com.offlinemusic.player.ui.theme.YtmIcons
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,31 +11,49 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.PlaylistCoverGrid
+import com.offlinemusic.player.ui.components.SongListSkeleton
+import com.offlinemusic.player.ui.components.SongMenuAction
 import com.offlinemusic.player.ui.components.SongRow
 import com.offlinemusic.player.ui.components.TrackArtwork
+import com.offlinemusic.player.ui.pluralSongs
+import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
+import com.offlinemusic.player.ui.theme.YtmSurface
+import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
+import com.offlinemusic.player.ui.theme.YtmTertiaryText
+import java.util.Calendar
 
 @Composable
 fun HomeScreen(
@@ -45,132 +63,185 @@ fun HomeScreen(
     playlistCounts: Map<Long, Int>,
     isScanning: Boolean,
     currentTrackId: Long?,
+    isPlaying: Boolean,
     onRefresh: () -> Unit,
+    onShuffleAll: () -> Unit,
     onTrackClick: (Track) -> Unit,
-    onTrackMore: (Track) -> Unit,
+    onTrackMenu: (Track, SongMenuAction) -> Unit,
     onPlaylistClick: (PlaylistEntity) -> Unit,
     onCreatePlaylist: () -> Unit
 ) {
-    if (tracks.isEmpty() && !isScanning) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-                Icon(YtmIcons.MusicOff, contentDescription = null, tint = YtmSecondaryText, modifier = Modifier.size(64.dp))
-                Spacer(Modifier.height(16.dp))
-                Text("No music found", color = YtmPrimaryText)
-                Spacer(Modifier.height(8.dp))
+    val greeting = remember {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        when (hour) {
+            in 5..11 -> "Good morning"
+            in 12..17 -> "Good afternoon"
+            else -> "Good evening"
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(greeting, color = YtmPrimaryText, style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Add MP3, M4A, FLAC, WAV or OGG files to Music/ or Download/ and tap refresh.",
-                    color = YtmSecondaryText
+                    text = if (tracks.isEmpty()) "Your library" else pluralSongs(tracks.size),
+                    color = YtmSecondaryText,
+                    style = MaterialTheme.typography.bodySmall
                 )
-                Spacer(Modifier.height(16.dp))
+            }
+            if (tracks.isNotEmpty()) {
+                PillButton(icon = YtmIcons.Shuffle, label = "Shuffle", onClick = onShuffleAll)
+                Spacer(Modifier.width(4.dp))
+            }
+            if (isScanning) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    color = YtmPrimaryText,
+                    strokeWidth = 2.5.dp
+                )
+                Spacer(Modifier.width(16.dp))
+            } else {
                 IconButton(onClick = onRefresh) {
                     Icon(Icons.Filled.Refresh, contentDescription = "Rescan library", tint = YtmPrimaryText)
                 }
             }
         }
-        return
-    }
 
-    val recentlyAdded = tracks.sortedByDescending { it.dateAddedSec }.take(10)
-    val quickPicks = tracks.take(5)
+        when {
+            tracks.isEmpty() && isScanning -> SongListSkeleton(rows = 9)
 
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Good evening", color = YtmPrimaryText)
-                if (isScanning) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = YtmPrimaryText)
-                } else {
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Rescan library", tint = YtmPrimaryText)
-                    }
-                }
-            }
-        }
+            tracks.isEmpty() -> EmptyLibrary(onRefresh)
 
-        if (recentlyAdded.isNotEmpty()) {
-            item {
-                Text("Recently Added", color = YtmPrimaryText, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(recentlyAdded, key = { it.id }) { track ->
-                        Column(
-                            modifier = Modifier
-                                .width(120.dp)
-                                .clickable { onTrackClick(track) }
+            else -> {
+                // Remembered so a 10k-song library is never re-sorted on every recomposition.
+                val recentlyAdded = remember(tracks) { tracks.sortedByDescending { it.dateAddedSec }.take(10) }
+                val quickPicks = remember(tracks) { tracks.take(5) }
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 16.dp)
+                ) {
+                    item {
+                        SectionHeader("Recently added")
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            TrackArtwork(track = track, modifier = Modifier.size(120.dp), cornerRadius = 12.dp)
-                            Spacer(Modifier.height(8.dp))
-                            Text(track.title, color = YtmPrimaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(track.artist, color = YtmSecondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            items(recentlyAdded, key = { it.id }) { track ->
+                                Column(
+                                    modifier = Modifier
+                                        .width(132.dp)
+                                        .clickable { onTrackClick(track) }
+                                ) {
+                                    TrackArtwork(track = track, modifier = Modifier.size(132.dp), cornerRadius = 12.dp)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        track.title,
+                                        color = if (track.id == currentTrackId) YtmAccent else YtmPrimaryText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        track.artist,
+                                        color = YtmSecondaryText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
+                        Spacer(Modifier.height(20.dp))
                     }
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-        }
 
-        if (quickPicks.isNotEmpty()) {
-            item {
-                Text("Quick Picks", color = YtmPrimaryText, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-            }
-            items(quickPicks, key = { it.id }) { track ->
-                SongRow(
-                    track = track,
-                    isCurrent = track.id == currentTrackId,
-                    onClick = { onTrackClick(track) },
-                    onMoreClick = { onTrackMore(track) }
-                )
-            }
-            item { Spacer(Modifier.height(16.dp)) }
-        }
+                    if (quickPicks.isNotEmpty()) {
+                        item { SectionHeader("Quick picks") }
+                        items(quickPicks, key = { it.id }) { track ->
+                            SongRow(
+                                track = track,
+                                isCurrent = track.id == currentTrackId,
+                                isPlaying = isPlaying,
+                                onClick = { onTrackClick(track) },
+                                onMenuAction = { onTrackMenu(track, it) }
+                            )
+                        }
+                        item { Spacer(Modifier.height(12.dp)) }
+                    }
 
-        item {
-            Text("Your Playlists", color = YtmPrimaryText, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .width(120.dp)
-                            .clickable(onClick = onCreatePlaylist),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(120.dp)
-                                .padding(0.dp),
-                            contentAlignment = Alignment.Center
+                    item { SectionHeader("Your playlists") }
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            PlaylistCoverGrid(tracks = emptyList(), modifier = Modifier.size(120.dp))
-                            Icon(Icons.Filled.Add, contentDescription = null, tint = YtmPrimaryText, modifier = Modifier.size(32.dp))
+                            item {
+                                Column(
+                                    modifier = Modifier
+                                        .width(132.dp)
+                                        .clickable(onClick = onCreatePlaylist),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(132.dp)
+                                            .background(YtmSurfaceVariant, RoundedCornerShape(12.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(48.dp)
+                                                .background(YtmSurface, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.Filled.Add, contentDescription = null, tint = YtmPrimaryText, modifier = Modifier.size(28.dp))
+                                        }
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        "New Playlist",
+                                        color = YtmPrimaryText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            items(playlists, key = { it.id }) { playlist ->
+                                Column(
+                                    modifier = Modifier
+                                        .width(132.dp)
+                                        .clickable { onPlaylistClick(playlist) }
+                                ) {
+                                    PlaylistCoverGrid(
+                                        tracks = playlistCovers[playlist.id].orEmpty(),
+                                        modifier = Modifier.size(132.dp),
+                                        cornerRadius = 12.dp
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        playlist.name,
+                                        color = YtmPrimaryText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        pluralSongs(playlistCounts[playlist.id] ?: 0),
+                                        color = YtmSecondaryText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Text("New Playlist", color = YtmPrimaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                items(playlists, key = { it.id }) { playlist ->
-                    Column(
-                        modifier = Modifier
-                            .width(120.dp)
-                            .clickable { onPlaylistClick(playlist) }
-                    ) {
-                        PlaylistCoverGrid(
-                            tracks = playlistCovers[playlist.id].orEmpty(),
-                            modifier = Modifier.size(120.dp)
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(playlist.name, color = YtmPrimaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            "${playlistCounts[playlist.id] ?: 0} songs",
-                            color = YtmSecondaryText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     }
                 }
             }
@@ -178,3 +249,58 @@ fun HomeScreen(
     }
 }
 
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        color = YtmPrimaryText,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    )
+}
+
+@Composable
+private fun EmptyLibrary(onRefresh: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(YtmIcons.MusicOff, contentDescription = null, tint = YtmTertiaryText, modifier = Modifier.size(72.dp))
+        Spacer(Modifier.height(16.dp))
+        Text("No music found", color = YtmPrimaryText, style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Add MP3, M4A, FLAC, WAV or OGG files to Music/ or Download/, then rescan.",
+            color = YtmSecondaryText,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(20.dp))
+        TextButton(onClick = onRefresh) {
+            Icon(Icons.Filled.Refresh, contentDescription = null, tint = YtmPrimaryText)
+            Spacer(Modifier.width(8.dp))
+            Text("Rescan library", color = YtmPrimaryText)
+        }
+    }
+}
+
+/** Compact filled pill for header actions (48 dp tall touch target). */
+@Composable
+private fun PillButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .heightIn(min = 40.dp)
+            .background(YtmPrimaryText, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = Color.Black, style = MaterialTheme.typography.labelLarge)
+    }
+}

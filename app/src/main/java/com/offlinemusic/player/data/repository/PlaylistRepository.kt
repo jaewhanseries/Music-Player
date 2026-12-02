@@ -13,9 +13,15 @@ class PlaylistRepository(private val dao: PlaylistDao) {
 
     fun observeTrackIds(playlistId: Long): Flow<List<Long>> = dao.observeTrackIds(playlistId)
 
-    suspend fun createPlaylist(name: String): Long {
+    /** Current member ids of a playlist, for one-off checks (duplicate detection). */
+    suspend fun getTrackIdsOnce(playlistId: Long): List<Long> = dao.getTrackIdsOnce(playlistId)
+
+    /** Creates a playlist and (optionally) its initial songs in the given order. */
+    suspend fun createPlaylist(name: String, trackIds: List<Long> = emptyList()): Long {
         val trimmed = name.trim().ifBlank { "Untitled Playlist" }
-        return dao.insert(PlaylistEntity(name = trimmed))
+        val id = dao.insert(PlaylistEntity(name = trimmed))
+        addSongsToPlaylist(id, trackIds)
+        return id
     }
 
     suspend fun renamePlaylist(id: Long, name: String) {
@@ -31,6 +37,12 @@ class PlaylistRepository(private val dao: PlaylistDao) {
         if (trackId in existing) return
         val nextPosition = (dao.getMaxPosition(playlistId) ?: -1) + 1
         dao.addSong(PlaylistSongCrossRef(playlistId, trackId, nextPosition))
+        dao.touch(playlistId, System.currentTimeMillis())
+    }
+
+    /** Re-inserts a previously removed song at its original position (Undo). */
+    suspend fun addSongAt(playlistId: Long, trackId: Long, position: Int) {
+        dao.addSong(PlaylistSongCrossRef(playlistId, trackId, position))
         dao.touch(playlistId, System.currentTimeMillis())
     }
 

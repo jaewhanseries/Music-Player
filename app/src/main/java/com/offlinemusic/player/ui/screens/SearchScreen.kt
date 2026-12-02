@@ -1,20 +1,26 @@
 package com.offlinemusic.player.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,9 +35,13 @@ import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.PlaylistCoverGrid
+import com.offlinemusic.player.ui.components.SongMenuAction
 import com.offlinemusic.player.ui.components.SongRow
+import com.offlinemusic.player.ui.pluralSongs
+import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
+import com.offlinemusic.player.ui.theme.YtmTertiaryText
 
 @Composable
 fun SearchScreen(
@@ -40,8 +50,9 @@ fun SearchScreen(
     playlistCovers: Map<Long, List<Track>>,
     playlistCounts: Map<Long, Int>,
     currentTrackId: Long?,
+    isPlaying: Boolean,
     onTrackClick: (Track) -> Unit,
-    onTrackMore: (Track) -> Unit,
+    onTrackMenu: (Track, SongMenuAction) -> Unit,
     onPlaylistClick: (PlaylistEntity) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
@@ -53,21 +64,42 @@ fun SearchScreen(
             onValueChange = { query = it },
             placeholder = { Text("Search songs and playlists") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { query = "" }) {
+                        Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                    }
+                }
+            },
             singleLine = true,
+            shape = MaterialTheme.shapes.large,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         )
 
         if (q.isBlank()) {
-            Text(
-                "Type to search your local library instantly.",
-                color = YtmSecondaryText,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Filled.Search, contentDescription = null, tint = YtmTertiaryText, modifier = Modifier.size(56.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("Search your library", color = YtmPrimaryText, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Filter ${pluralSongs(tracks.size)} and ${if (playlists.size == 1) "1 playlist" else "${playlists.size} playlists"} as you type.",
+                    color = YtmSecondaryText,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
             return@Column
         }
 
+        // Filtering runs once per keystroke / library change, never on recomposition.
         val matchedTracks = remember(q, tracks) {
             tracks.filter {
                 it.title.contains(q, ignoreCase = true) ||
@@ -79,29 +111,37 @@ fun SearchScreen(
             playlists.filter { it.name.contains(q, ignoreCase = true) }
         }
 
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
-            if (matchedTracks.isNotEmpty()) {
-                item {
-                    Text("Songs", color = YtmPrimaryText, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                }
-                items(matchedTracks, key = { it.id }) { track ->
-                    SongRow(
-                        track = track,
-                        isCurrent = track.id == currentTrackId,
-                        onClick = { onTrackClick(track) },
-                        onMoreClick = { onTrackMore(track) }
-                    )
-                }
+        if (matchedTracks.isEmpty() && matchedPlaylists.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(YtmIcons.MusicOff, contentDescription = null, tint = YtmTertiaryText, modifier = Modifier.size(56.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("No results for \"$q\"", color = YtmPrimaryText, style = MaterialTheme.typography.titleMedium)
             }
+            return@Column
+        }
+
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
             if (matchedPlaylists.isNotEmpty()) {
                 item {
-                    Text("Playlists", color = YtmPrimaryText, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    Text(
+                        "Playlists",
+                        color = YtmSecondaryText,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
                 }
-                items(matchedPlaylists, key = { it.id }) { playlist ->
+                items(matchedPlaylists, key = { "p-${it.id}" }) { playlist ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onPlaylistClick(playlist) }
+                            .heightIn(min = 64.dp)
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -112,18 +152,28 @@ fun SearchScreen(
                         )
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text(playlist.name, color = YtmPrimaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${playlistCounts[playlist.id] ?: 0} songs", color = YtmSecondaryText)
+                            Text(playlist.name, color = YtmPrimaryText, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(pluralSongs(playlistCounts[playlist.id] ?: 0), color = YtmSecondaryText, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
             }
-            if (matchedTracks.isEmpty() && matchedPlaylists.isEmpty()) {
+            if (matchedTracks.isNotEmpty()) {
                 item {
                     Text(
-                        "No results for \"$q\"",
+                        "Songs",
                         color = YtmSecondaryText,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+                items(matchedTracks, key = { "t-${it.id}" }) { track ->
+                    SongRow(
+                        track = track,
+                        isCurrent = track.id == currentTrackId,
+                        isPlaying = isPlaying,
+                        onClick = { onTrackClick(track) },
+                        onMenuAction = { onTrackMenu(track, it) }
                     )
                 }
             }
