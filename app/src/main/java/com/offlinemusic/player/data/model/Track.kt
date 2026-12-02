@@ -89,7 +89,7 @@ fun hasEmbeddedPicture(context: Context, uri: Uri): Boolean? {
     val retriever = MediaMetadataRetriever()
     return try {
         retriever.setDataSource(context, uri)
-        !retriever.embeddedPicture.isNullOrEmpty()
+        (retriever.embeddedPicture?.size ?: 0) > 0
     } catch (_: Throwable) {
         null
     } finally {
