@@ -207,7 +207,7 @@ phone** — once found, they display with no connection at all. Internet is used
 | Make the music louder | Home → **⋮** → **Sound boost (2×)** (tap again to turn off) |
 | Stop the phone from pausing Music in the background | Home → **Keep music playing** card → **Unrestrict** / **Allow** (or see [Troubleshooting](#troubleshooting)) |
 | Report a crash | Relaunch Music → **Copy & close** in the *Music closed unexpectedly* dialog → paste it into the bug report |
-| See a song's file details | Song ⋮ → **Song Info** |
+| See a song's file details | Song ⋮ → **Song Info** (also says whether the file carries its own picture) |
 | Pick up new files I just copied | Home → **⟳** |
 | Stop the music | Pause from the notification shade or lock screen |
 
@@ -250,6 +250,13 @@ phone** — once found, they display with no connection at all. Internet is used
   the boost off (Home → ⋮).
 - **Music pauses when another app plays a sound.** That's Android audio focus — playback resumes
   when the other app is done. Phone calls behave the same way.
+- **All songs show the same picture.** Fixed: the app now shows the picture embedded in each
+  file itself. It used to show the *album* picture, which Android serves as the picture of the
+  first file it filed under that album — and it lumps songs together by album tag + folder (or
+  album-artist tag), so unrelated downloads in one folder with the same album tag all wore one
+  picture. Songs without their own embedded picture still show the album's picture (or the note
+  if there is none) — **Song ⋮ → Song Info** tells you which case a file is in; a tag editor
+  (e.g. *Star Music Tag Editor*, *Autotagger*) can embed a picture into files that lack one.
 - **A song disappeared from a playlist.** The file was moved or deleted; playlists reference the
   files on your phone. Copy the file back and rescan, or add a different song.
 - **"No lyrics found" / wrong lyrics.** The lookup needs decent tags (title, artist) and matches
@@ -267,8 +274,9 @@ phone** — once found, they display with no connection at all. Internet is used
 
 - **Automatic library scan** — queries `MediaStore.Audio.Media` (`IS_MUSIC != 0`) for
   `.mp3 / .m4a / .aac / .flac / .wav / .ogg / .opus` in every folder. Extracts title, artist,
-  album, duration, folder path, size and embedded album art (loaded with Coil, dark vinyl
-  fallback).
+  album, duration, folder path, size and artwork — each file's **own embedded picture**
+  (MediaStore's per-file artwork thumbnail, `audio/media/<id>/albumart`, loaded with Coil), the
+  album's picture as fallback, a dark vinyl note otherwise.
 - **Favorites (♥)** — one tap on any song row, in Now Playing or the ⋮ menu. Favorites is a
   built-in playlist pinned to the top of *Playlists* and *Home*, with Play/Shuffle like any other
   playlist; unliking offers **Undo**. Favorites never counts toward the "already in playlists" badge.

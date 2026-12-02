@@ -1,6 +1,8 @@
 package com.offlinemusic.player.data.model
 
 import android.content.ContentUris
+import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
 
@@ -24,13 +26,30 @@ data class Track(
     /** Track number from the file's tags (0 when unknown) — used to order album tracks. */
     val trackNumber: Int = 0
 ) {
-    /** content://media/external/audio/albumart/<albumId> — empty when unknown. */
+    /**
+     * This file's OWN picture: MediaStore's per-file artwork thumbnail
+     * `content://media/external/audio/media/<id>/albumart`, generated from the picture stored in
+     * the file's tags (ID3 APIC / MP4 covr / FLAC PICTURE) and cached on disk by MediaStore.
+     * Empty only for an unknown id.
+     */
     val artworkUri: Uri
+        get() = if (id != 0L) {
+            ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+                .buildUpon()
+                .appendPath("albumart")
+                .build()
+        } else {
+            Uri.EMPTY
+        }
+
+    /**
+     * The ALBUM's picture: `content://media/external/audio/albumart/<albumId>`. MediaStore
+     * answers this with the embedded picture of the *first* file it filed under that album id —
+     * and it groups by album tag plus folder (or album-artist tag), so unrelated songs that share
+     * a folder and an album tag all get that one picture. Used only when [artworkUri] has nothing.
+     */
+    val albumArtworkUri: Uri
         get() = if (albumId != 0L) {
-            // MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI already ends in
-            // "/audio/albums", so this yields
-            // content://media/external/audio/albumart/<albumId> once Coil asks
-            // the album provider for the art of that album id.
             ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, albumId)
         } else {
             Uri.EMPTY
@@ -58,5 +77,22 @@ fun formatSize(bytes: Long): String {
         mb >= 1 -> "%.1f MB".format(mb)
         kb >= 1 -> "%.0f KB".format(kb)
         else -> "$bytes B"
+    }
+}
+
+/**
+ * Whether the audio file at [uri] carries its own embedded picture. Null when the file could not
+ * be read. Reads only the tags (no audio decoded).
+ */
+fun hasEmbeddedPicture(context: Context, uri: Uri): Boolean? {
+    if (uri == Uri.EMPTY) return null
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(context, uri)
+        !retriever.embeddedPicture.isNullOrEmpty()
+    } catch (_: Throwable) {
+        null
+    } finally {
+        runCatching { retriever.release() }
     }
 }
