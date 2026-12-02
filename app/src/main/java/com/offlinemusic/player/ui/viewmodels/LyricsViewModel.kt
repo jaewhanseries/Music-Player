@@ -91,7 +91,7 @@ class LyricsViewModel(
                 // the collectors (an uncaught exception there would crash the app) — it just
                 // reads as "nothing yet".
                 repository.observe(track.id)
-                    .map { entity -> toUi(track.id, entity) }
+                    .map<LyricsEntity?, LyricsUi?> { entity -> toUi(track.id, entity) }
                     .catch {
                         Log.w(TAG, "lyrics query failed", it)
                         emit(null)
