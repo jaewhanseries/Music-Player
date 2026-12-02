@@ -50,7 +50,7 @@ PY
     echo "::error title=smoke::App process is gone but no FATAL EXCEPTION was logged"
     return 1
   fi
-  note "app alive (pid $pid), no crash so far"
+  echo "app alive (pid $pid), no crash so far"
   return 0
 }
 
@@ -81,6 +81,7 @@ PY
 # Tap the centre of the node whose text/content-desc is $1 ("lowest" = the match nearest the
 # bottom). uiautomator can't dump a UI that never goes idle (the playing bars animate for
 # ever), so $2/$3 give a fallback coordinate for that case.
+LAST_TAP=""
 tap_text() {
   local want="$1" pick="${2:-}" fx="${3:-}" fy="${4:-}"
   rm -f "$OUT/ui.xml"
@@ -104,15 +105,17 @@ if not hits:
 hits.sort(key=lambda p: p[1])
 print(*hits[-1] if pick == "lowest" else hits[0])
 PY
-      ) && { note "tap '$want' via UI dump at $xy"; adb shell input tap $xy; return 0; }
+      ) && { LAST_TAP="'$want' via UI dump at ($xy)"; echo "tap $LAST_TAP"; adb shell input tap $xy; return 0; }
     fi
     sleep 2
   done
   if [ -n "$fx" ]; then
-    note "'$want' not found in a UI dump — tapping fallback coordinate ($fx, $fy)"
+    LAST_TAP="'$want' not in UI dump → fallback ($fx, $fy)"
+    echo "tap $LAST_TAP"
     adb shell input tap "$fx" "$fy"
     return 0
   fi
+  LAST_TAP="'$want' NOT FOUND"
   echo "::error title=smoke::Could not find '$want' on screen"
   adb exec-out screencap -p > "$OUT/error-${want// /_}.png" 2>/dev/null || true
   return 1
@@ -121,21 +124,21 @@ PY
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 
 # ---------------------------------------------------------------- install ----
+UPGRADE=""
 if [ -n "$OLD_APK" ] && [ -f "$OLD_APK" ]; then
-  note "upgrade path: install the previous build first ($(basename "$OLD_APK"))"
+  echo "== upgrade path: install the previous build first =="
   adb install -r -g "$OLD_APK" 2>&1 | tail -1
   adb shell am start -W -n "$APP/.MainActivity" | grep -E "Status|Error" || true
   sleep 10
   collect_logcat
-  note "previous build: $(crashed && echo CRASHED || echo ran fine); databases now: $(adb shell run-as "$APP" ls databases 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
+  UPGRADE="previous build $(crashed && echo CRASHED || echo 'ran fine') → new build installed over it (DB migration); "
   adb shell am force-stop "$APP"
 fi
-
-note "install the new build$( [ -n "$OLD_APK" ] && echo ' over it (keeps app data → runs the DB migration)' )"
+echo "== install the new build =="
 adb install -r -g "$NEW_APK" 2>&1 | tail -1
 
 # ------------------------------------------------------------------- song ----
-note "add a 200 s WAV named after a well-known song (so LRCLIB has synced lyrics for it)"
+echo "== add a 200 s WAV named after a well-known song (so LRCLIB has synced lyrics for it) =="
 python3 - <<'PY'
 import math, struct, wave
 w = wave.open("/tmp/The Weeknd - Blinding Lights.wav", "wb")
@@ -157,54 +160,61 @@ if [ -z "$(rows)" ]; then
   done
   sleep 10
 fi
-note "MediaStore audio rows: $(rows | head -3)"
+INDEXED="$(rows | head -1)"
+echo "MediaStore: $INDEXED"
 
 # ------------------------------------------------------------------ launch ---
-note "launch the new build"
+echo "== launch the new build =="
 adb logcat -c
 adb shell am start -W -n "$APP/.MainActivity" | grep -E "Status|Error" || true
 sleep 6
 shot 01-home
 report || FAILED=1
-note "home screen shows: $(ui_texts)"
+HOME_TEXTS="$(ui_texts)"
+note "$UPGRADE""installed + launched; MediaStore row: $INDEXED; home shows: $HOME_TEXTS"
 
-note "tap the song"
+echo "== tap the song =="
 tap_text "The Weeknd - Blinding Lights" || FAILED=1
 sleep 8
 shot 02-playing
 adb shell dumpsys media_session 2>/dev/null | tr -d '\r' | grep -A 16 "package=$APP" | head -24 > "$OUT/media_session.txt" || true
-note "media session: $(grep -oE 'state=[0-9]+\([A-Z]+\)|active=true|active=false' "$OUT/media_session.txt" | head -3 | tr '\n' ' ')"
+SESSION="$(grep -oE 'state=[0-9]+\([A-Z]+\)|active=true|active=false' "$OUT/media_session.txt" | head -3 | tr '\n' ' ')"
 report || FAILED=1
+note "play: $LAST_TAP; media session: ${SESSION:-<none found>}"
 
-note "open Now Playing via the mini-player"
+echo "== open Now Playing via the mini-player =="
 tap_text "The Weeknd - Blinding Lights" lowest 540 2010 || FAILED=1
+NP_TAP="$LAST_TAP"
 sleep 3
 shot 03-now-playing
 
-note "open the lyrics screen"
+echo "== open the lyrics screen =="
 tap_text "Lyrics" "" 807 147 || FAILED=1
 sleep 10
 shot 04-lyrics
 report || FAILED=1
-note "lyrics screen shows: $(ui_texts)"
+LYRICS_TEXTS="$(ui_texts)"
+note "now playing: $NP_TAP; lyrics: $LAST_TAP; lyrics screen shows: $LYRICS_TEXTS"
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
-note "whole-library lyrics lookup (Home ⋮ → Get lyrics for all songs)"
+echo "== whole-library lyrics lookup (Home ⋮ → Get lyrics for all songs) =="
+BATCH="skipped"
 if tap_text "Lyrics options" "" 1007 157; then
   sleep 2
-  tap_text "Get lyrics for all songs" || note "(menu item not found — skipping the batch step)"
+  if tap_text "Get lyrics for all songs"; then BATCH="started ($LAST_TAP)"; else BATCH="menu item not found"; fi
   sleep 10
   shot 05-batch
 fi
 report || FAILED=1
 
-note "let it play for 25 s"
+echo "== let it play for 25 s =="
 sleep 25
 shot 06-still-playing
 report || FAILED=1
 adb shell dumpsys media_session 2>/dev/null | tr -d '\r' | grep -A 16 "package=$APP" | head -24 > "$OUT/media_session_end.txt" || true
-note "media session after 25 s: $(grep -oE 'state=[0-9]+\([A-Z]+\)|position=[0-9]+' "$OUT/media_session_end.txt" | head -2 | tr '\n' ' ')"
+END_SESSION="$(grep -oE 'state=[0-9]+\([A-Z]+\)|position=[0-9]+' "$OUT/media_session_end.txt" | head -2 | tr '\n' ' ')"
+note "batch: $BATCH; after 25 s the media session reports: ${END_SESSION:-<none found>}; app pid: $(adb shell pidof "$APP" | tr -d '\r' | cut -d' ' -f1)"
 
 echo "logcat lines: $(collect_logcat; wc -l < "$OUT/logcat.txt")"
 grep -E " E AndroidRuntime| W Lyrics | E MediaSession|PlaybackException| F ExoPlayerImpl| E MediaPlayer|AndroidRuntime: " "$OUT/logcat.txt" | head -30 || true
