@@ -17,8 +17,12 @@ and lets you build unlimited custom playlists with Room — no internet, no acco
   `PlaylistEntity` + `PlaylistSongCrossRef(position)` for custom ordering.
   - Song `⋮` menu: **Add to Playlist** (bottom sheet, multi-select checkboxes + “+ New Playlist”),
     **Play Next**, **Song Info**.
-  - Playlist view: **+ Add Songs** searchable checklist (batch add), **swipe-to-remove**,
+  - Playlist view: **+ Add Songs** (batch add), **swipe-to-remove** (with Undo),
     **Play All / Shuffle**, 2×2 album-art cover grid.
+  - **Playlist editor** (create & add-songs): **Select all / Deselect all** toggle,
+    **“Hide songs already in other playlists”** filter, per-song badge showing how many
+    playlists a song is already in, search, and auto-suggested playlist names.
+  - Every action reports back via a snackbar (“Added to Workout”, “Playlist created”…).
 - **YouTube Music dark UI** — `#030303` background, `#121212` surfaces, `#1E1E1E` sheets/mini-player,
   `#FFFFFF / #AAAAAA` text, `#FF0033` accent.
   - Bottom nav: **Home** (Recently Added, Quick Picks, Your Playlists), **Library**
@@ -167,6 +171,8 @@ app/src/main/java/com/offlinemusic/player/
 ```
 
 ## Notes & troubleshooting
+
+- See [`docs/PLAYBACK_STABILITY.md`](docs/PLAYBACK_STABILITY.md) for the playback crash analysis and fixes.
 
 - **Empty library?** Put audio files in `Music/` or `Download/`, then tap the refresh icon.
   Files must be recognised by MediaStore as music (`IS_MUSIC`).
