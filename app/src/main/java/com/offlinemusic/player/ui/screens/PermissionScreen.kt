@@ -2,6 +2,7 @@ package com.offlinemusic.player.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,6 +73,12 @@ fun PermissionScreen(onRequestPermission: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         Text(
             "$appName reads the audio files on this device to build your library. " +
+                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    "Android will also ask for notifications — that's where the play/pause " +
+                        "controls live while the screen is off. "
+                } else {
+                    ""
+                }) +
                 "Nothing is uploaded — everything stays on your phone.",
             color = YtmSecondaryText,
             style = MaterialTheme.typography.bodyMedium,

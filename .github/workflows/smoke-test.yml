@@ -2,7 +2,9 @@ name: Smoke test (emulator)
 
 # Builds the debug APK, boots an Android emulator, installs the app (over the previous release,
 # so the database migration runs), plays a song, opens Now Playing and the lyrics screen, runs
-# the library-wide lookup and fails on any crash (FATAL EXCEPTION in logcat). The crash trace is
+# the library-wide lookup, checks that playback survives Home + screen off (service foreground,
+# media notification present) and that upgraded installs get the notification-permission prompt,
+# and fails on any crash (FATAL EXCEPTION in logcat). The crash trace is
 # also emitted as workflow annotations, which are readable through the GitHub API.
 #
 # Known limitation: the emulator's only network is a simulated cell with no data egress, so
@@ -36,7 +38,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [34, 35]
+        # `default` is the AOSP image; the newest API level gets the Google-APIs image (the AOSP
+        # one appears later). An API 37 (Android 17) image was not available on the runner yet.
+        include:
+          - api-level: 34
+            target: default
+          - api-level: 35
+            target: default
+          - api-level: 36
+            target: google_apis
     steps:
       - name: Checkout (full history — the previous release is built from it)
         uses: actions/checkout@v7
@@ -116,7 +126,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
-          target: default
+          target: ${{ matrix.target }}
           arch: x86_64
           profile: pixel_6
           force-avd-create: true

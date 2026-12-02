@@ -1,6 +1,7 @@
 package com.offlinemusic.player.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -137,6 +138,21 @@ fun MusicApp(
         if (audioGranted) libraryViewModel.refreshLibrary()
     }
 
+    // Android 13+: the media notification (lock-screen / notification-shade controls) needs
+    // POST_NOTIFICATIONS. New installs are asked together with the audio permission below;
+    // installs that granted audio access before Music asked get the system prompt once here.
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        backgroundStatus = BackgroundPlayback.status(context)
+    }
+    LaunchedEffect(hasPermission) {
+        if (hasPermission && BackgroundPlayback.shouldPromptNotificationPermission(context)) {
+            BackgroundPlayback.markNotificationPermissionAsked(context)
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     // Re-check on resume (user may have granted permission in Settings).
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -160,6 +176,7 @@ fun MusicApp(
         PermissionScreen(
             onRequestPermission = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    BackgroundPlayback.markNotificationPermissionAsked(context)
                     permissionLauncher.launch(
                         arrayOf(
                             Manifest.permission.READ_MEDIA_AUDIO,
@@ -465,7 +482,15 @@ fun MusicApp(
                         onToggleSoundBoost = { SoundBoost.setEnabled(context, !soundBoostEnabled) },
                         backgroundStatus = backgroundStatus,
                         backgroundHint = backgroundHint,
-                        onFixNotifications = { BackgroundPlayback.openNotificationSettings(context) },
+                        onFixNotifications = {
+                            // System dialog while Android still shows it; settings page afterwards.
+                            val activity = context as? Activity
+                            if (activity != null && BackgroundPlayback.canAskNotificationPermissionAgain(activity)) {
+                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                BackgroundPlayback.openNotificationSettings(context)
+                            }
+                        },
                         onFixBattery = { BackgroundPlayback.requestIgnoreBatteryOptimizations(context) },
                         onDismissBackgroundCard = {
                             BackgroundPlayback.dismiss(context)

@@ -81,6 +81,16 @@ print(" | ".join(out)[:1500])
 PY
 }
 
+# True when a label is on screen (no tap). Retries: uiautomator can miss nodes during animations.
+has_text() {
+  local i
+  for i in 1 2 3 4; do
+    ui_texts | grep -qF -- "$1" && return 0
+    sleep 3
+  done
+  return 1
+}
+
 # Tap the centre of the node whose text/content-desc is $1 ("lowest" = the match nearest the
 # bottom). uiautomator can't dump a UI that never goes idle (the playing bars animate for
 # ever), so $2/$3 give a fallback coordinate for that case.
@@ -89,15 +99,18 @@ tap_text() {
   local want="$1" pick="${2:-}" fx="${3:-}" fy="${4:-}"
   rm -f "$OUT/ui.xml"
   for attempt in 1 2 3 4 5 6 7 8; do
-    if [ "$attempt" = 5 ]; then dismiss_anr; fi
+    dismiss_anr   # a system "[x] isn't responding" / "[x] keeps stopping" dialog swallows taps
     if dump_ui; then
       local xy
       xy=$(python3 - "$want" "$pick" "$OUT/ui.xml" <<'PY'
-import re, sys
+import os, re, sys
 want, pick, path = sys.argv[1], sys.argv[2], sys.argv[3]
+pkgs = [p for p in os.environ.get("TAP_PKG", "").split(",") if p]  # only these packages, e.g. a system dialog over the app
 xml = open(path, encoding="utf-8", errors="replace").read()
 hits = []
 for node in re.findall(r"<node [^>]*>", xml):
+    if pkgs and not any(f'package="{p}"' in node for p in pkgs):
+        continue
     text = re.search(r' text="([^"]*)"', node)
     desc = re.search(r' content-desc="([^"]*)"', node)
     label = (text.group(1) if text else "") or (desc.group(1) if desc else "")
@@ -127,6 +140,17 @@ PY
 }
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
+
+# Bring the app back to the front if the launcher (or a system dialog) has pushed it away.
+ensure_app() {
+  dismiss_anr
+  if ! dump_ui || ! grep -q "package=\"$APP\"" "$OUT/ui.xml"; then
+    echo "app not in front — relaunching"
+    adb shell am start -W -n "$APP/.MainActivity" | grep -E "Status|Error" || true
+    sleep 3
+    dismiss_anr
+  fi
+}
 
 # Dismiss a system dialog if one is covering the screen: "[app] isn't responding" → Wait,
 # "[app] keeps stopping" (after a crash) → Close app.
@@ -163,12 +187,12 @@ echo "== install the new build =="
 adb install -r -g "$NEW_APK" 2>&1 | tail -1
 
 # ------------------------------------------------------------------- song ----
-echo "== add a 200 s WAV named after a well-known song (so LRCLIB has synced lyrics for it) =="
+echo "== add a 600 s WAV named after a well-known song (long enough that it never ends during the test) =="
 python3 - <<'PY'
-import math, struct, wave
+import math, wave
 w = wave.open("/tmp/The Weeknd - Blinding Lights.wav", "wb")
 w.setnchannels(1); w.setsampwidth(1); w.setframerate(8000)
-w.writeframes(bytes(int(127 + 100 * math.sin(2 * math.pi * 440 * i / 8000)) for i in range(8000 * 200)))
+w.writeframes(bytes(int(127 + 100 * math.sin(2 * math.pi * 440 * i / 8000)) for i in range(8000 * 600)))
 w.close()
 PY
 adb shell mkdir -p /sdcard/Music
@@ -203,6 +227,13 @@ HOME_TEXTS="$(ui_texts)"
 note "$UPGRADE""installed + launched; MediaStore row: $INDEXED; home shows: $HOME_TEXTS"
 
 echo "== tap the song =="
+# Newer MediaProviders may still be scanning when the app first queried (duration=NULL,
+# "No music found") — rescan once before giving up.
+if ! has_text "The Weeknd - Blinding Lights"; then
+  echo "song not listed yet — rescan library"
+  tap_text "Rescan library" >/dev/null 2>&1 || true
+  sleep 4
+fi
 tap_text "The Weeknd - Blinding Lights" || FAILED=1
 sleep 8
 shot 02-playing
@@ -244,6 +275,7 @@ note "now playing: $NP_TAP; lyrics: $LAST_TAP; find lyrics: $FIND; lyrics screen
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
+ensure_app
 echo "== whole-library lyrics lookup (Home ⋮ → allow mobile data → Get lyrics for all songs) =="
 BATCH="skipped"
 if tap_text "More options" "" 1007 157; then
@@ -279,6 +311,111 @@ adb shell dumpsys media_session 2>/dev/null | tr -d '\r' | grep -A 16 "package=$
 END_SESSION="$(grep -oE 'state=[0-9]+\([A-Z]+\)|position=[0-9]+' "$OUT/media_session_end.txt" | head -2 | tr '\n' ' ')"
 note "batch: $BATCH; sound boost: $BOOST; after 25 s the media session reports: ${END_SESSION:-<none found>}; app pid: $(adb shell pidof "$APP" | tr -d '\r' | cut -d' ' -f1)"
 
+echo "== background playback: Home, then screen off for 30 s — still playing, service foreground, notification up? =="
+# dumpsys media_session lists the session's PlaybackState; the exact text differs per version
+# ("state=PlaybackState {state=playing(3), position=…"), so state/position are parsed loosely and the
+# raw lines go into the summary.
+session_line() { adb shell dumpsys media_session 2>/dev/null | tr -d '\r' | grep -A 30 "package=$APP" | head -40; }
+sess_state() { session_line | grep -oE '\{state=[A-Za-z_]+\([0-9]+\)' | head -1 | grep -oE '[0-9]+'; }   # 3 = PLAYING, 2 = PAUSED, 6 = BUFFERING, 1 = STOPPED
+sess_pos() { session_line | grep -oE 'position=[0-9]+' | head -1 | cut -d= -f2; }
+sess_active() { session_line | grep -oE 'active=(true|false)' | head -1; }
+sess_raw() { session_line | grep -E 'active=|state=|position=' | head -5 | tr -s ' ' | tr '\n' ';' | cut -c1-500; }
+svc_dump() { adb shell dumpsys activity services "$APP" 2>/dev/null | tr -d '\r'; }
+svc_info() {
+  local d fg
+  d="$(svc_dump)"
+  printf '%s' "$d" | grep -q "ServiceRecord.*PlaybackService" || { echo "gone"; return; }
+  fg="$(printf '%s' "$d" | awk '/ServiceRecord.*PlaybackService/{f=1} f && /isForeground=/{print; exit}' | grep -oE 'isForeground=[a-z]+' | head -1)"
+  echo "exists ${fg:-isForeground=?}"
+}
+notif_dump() {
+  local d
+  d="$(adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r')"
+  printf '%s' "$d" | grep -q "NotificationRecord" || d="$(adb shell dumpsys notification 2>/dev/null | tr -d '\r')"
+  printf '%s' "$d"
+}
+notif_n() { notif_dump | grep -c "pkg=$APP " || true; }
+app_pid() { adb shell pidof "$APP" | tr -d '\r' | cut -d' ' -f1; }
+ensure_app
+adb shell input keyevent KEYCODE_HOME; sleep 4
+BG_SVC_HOME="$(svc_info)"
+adb shell input keyevent KEYCODE_SLEEP; sleep 30
+BG_STATE_OFF="$(sess_state)"; BG_POS_OFF="$(sess_pos)"; BG_ACTIVE_OFF="$(sess_active)"; BG_RAW_OFF="$(sess_raw)"
+BG_SVC_OFF="$(svc_info)"; BG_NOTIF_OFF="$(notif_n)"; BG_PID_OFF="$(app_pid)"
+adb shell input keyevent KEYCODE_WAKEUP; sleep 3
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true; sleep 2
+adb shell am start -W -n "$APP/.MainActivity" | grep -E "Status|Error" || true
+sleep 4
+dismiss_anr
+BG_POS_BACK="$(sess_pos)"; BG_PID_BACK="$(app_pid)"
+BG_MINI="no"; has_text "Pause" && BG_MINI="yes"
+
+BG="yes"
+case "$BG_STATE_OFF" in
+  3|6) BG_PLAY="yes (state $BG_STATE_OFF)";;
+  *)
+    # State text not parseable on this version: an active session whose position advanced is
+    # playback continuing.
+    if [ "$BG_ACTIVE_OFF" = "active=true" ] && [ -n "$BG_POS_OFF" ] && [ -n "$BG_POS_BACK" ] && [ "$BG_POS_BACK" -gt "$BG_POS_OFF" ]; then
+      BG_PLAY="yes (state text unparsed; active=true and position advanced)"
+    else
+      BG_PLAY="NO"; BG="NO"
+      echo "::error title=smoke::Background playback: with the screen off the media session is not playing (state=${BG_STATE_OFF:-?}, ${BG_ACTIVE_OFF:-active=?}, position ${BG_POS_OFF:-?} → ${BG_POS_BACK:-?})"
+      FAILED=1
+    fi;;
+esac
+if [ -z "$BG_PID_OFF" ]; then
+  BG="NO"; echo "::error title=smoke::Background playback: app process gone with the screen off"; FAILED=1
+fi
+case "$BG_SVC_OFF" in
+  "exists isForeground=true") ;;
+  gone) BG="NO"; echo "::error title=smoke::Background playback: PlaybackService not running while playing"; FAILED=1;;
+  *) BG="NO"; echo "::error title=smoke::Background playback: PlaybackService is ${BG_SVC_OFF} while playing"; FAILED=1;;
+esac
+if [ "${BG_NOTIF_OFF:-0}" = "0" ]; then
+  BG="NO"; echo "::error title=smoke::Background playback: no media notification while playing with the screen off"; FAILED=1
+fi
+BG_ADV="n/a"
+if [ -n "$BG_POS_OFF" ] && [ -n "$BG_POS_BACK" ]; then
+  if [ "$BG_POS_BACK" -gt "$BG_POS_OFF" ]; then BG_ADV="yes ($BG_POS_OFF → $BG_POS_BACK ms)"; else BG_ADV="no ($BG_POS_OFF → $BG_POS_BACK ms)"; fi
+fi
+note "background playback: $BG — playing: $BG_PLAY; after Home: service $BG_SVC_HOME; screen off 30 s: service $BG_SVC_OFF, notification records ${BG_NOTIF_OFF:-0}, pid ${BG_PID_OFF:-none}; back in the app: position ${BG_POS_BACK:-?} ms (advanced: $BG_ADV), pid ${BG_PID_BACK:-none}, mini-player shows Pause: $BG_MINI"
+note "media session (screen off): ${BG_RAW_OFF:-<none>}"
+report || FAILED=1
+
+echo "== notifications: an upgraded install that never granted them gets the one-time prompt =="
+PROMPT="skipped (API < 33)"
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then
+  adb shell pm revoke "$APP" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+  adb shell am force-stop "$APP"; sleep 2
+  adb shell am start -W -n "$APP/.MainActivity" | grep -E "Status|Error" || true
+  sleep 4
+  dismiss_anr
+  PROMPT="not shown"
+  if has_text "send you notifications"; then PROMPT="shown"; fi
+  if [ "$PROMPT" = "shown" ]; then
+    # The dialog's buttons are "Allow" or "ALLOW" depending on the Android version; the dialog's
+    # package is com.android.permissioncontroller (AOSP) or com.google.android.permissioncontroller
+    # (Google-APIs images). Fallback: the bottom-most "Allow" on screen (the dialog is centred, the
+    # Home card's Allow sits near the top).
+    TAP_PKG=com.android.permissioncontroller,com.google.android.permissioncontroller tap_text "Allow" >/dev/null \
+      || TAP_PKG=com.android.permissioncontroller,com.google.android.permissioncontroller tap_text "ALLOW" >/dev/null \
+      || tap_text "Allow" lowest >/dev/null || true
+    sleep 3
+    GRANTED="$(adb shell dumpsys package "$APP" | tr -d '\r' | grep -E "POST_NOTIFICATIONS: granted=" | head -1 | grep -oE "granted=[a-z]+")"
+    if [ "$GRANTED" != "granted=true" ]; then
+      echo "::error title=smoke::Notification prompt: tapped Allow but POST_NOTIFICATIONS is ${GRANTED:-unknown}"
+      FAILED=1
+    fi
+    PROMPT="shown, Allow tapped → ${GRANTED:-unknown}"
+  else
+    echo "::error title=smoke::Notification prompt: no system prompt after revoking POST_NOTIFICATIONS on an upgraded install; screen shows: $(ui_texts | sed 's/%//g; s/::/;/g' | cut -c1-300)"
+    FAILED=1
+  fi
+fi
+note "notification permission prompt (existing install, permission revoked): $PROMPT"
+report || FAILED=1
+
 echo "== crash reporter: force a crash, relaunch, expect the report dialog =="
 adb shell am crash "$APP" >/dev/null 2>&1 || true
 sleep 6
@@ -305,5 +442,5 @@ if [ "$FAILED" != "0" ]; then
   echo "::error title=smoke::Smoke test failed — see the annotations above"
   exit 1
 fi
-echo "::notice title=smoke::SMOKE OK — installed, upgraded, played, lyrics opened, no crash"
+echo "::notice title=smoke::SMOKE OK — installed, upgraded, played, lyrics opened, background playback OK, no crash"
 echo "SMOKE OK"
