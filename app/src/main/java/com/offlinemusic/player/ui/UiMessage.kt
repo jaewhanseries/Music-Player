@@ -17,3 +17,7 @@ data class UiMessage(
 
 /** "1 song" / "3 songs" helper for user-facing copy. */
 internal fun pluralSongs(count: Int): String = if (count == 1) "$count song" else "$count songs"
+
+internal fun pluralAlbums(count: Int): String = if (count == 1) "$count album" else "$count albums"
+
+internal fun pluralArtists(count: Int): String = if (count == 1) "$count artist" else "$count artists"

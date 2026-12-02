@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.offlinemusic.player.data.db.AppDatabase
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.db.PlaylistSongCrossRef
+import com.offlinemusic.player.data.model.Album
+import com.offlinemusic.player.data.model.Artist
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.repository.MusicRepository
 import com.offlinemusic.player.data.repository.PlaylistRepository
@@ -95,6 +97,32 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         // or after updating from a version without it).
         launchSafely { playlistRepository.ensureFavoritesPlaylist() }
     }
+
+    /** Every album in the library, alphabetically; tracks inside each album in track order. */
+    val albums: StateFlow<List<Album>> =
+        tracks.map { list ->
+            list.groupBy { it.albumId }
+                .map { (id, tracks) -> Album.from(id, tracks) }
+                .sortedBy { it.title.lowercase() }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Every artist (by track artist tag), alphabetically, with that artist's albums. */
+    val artists: StateFlow<List<Artist>> =
+        tracks.map { list ->
+            val byAlbum = list.groupBy { it.albumId }
+            list.groupBy { it.artist }
+                .map { (name, tracks) ->
+                    val artistAlbums = tracks.map { it.albumId }.distinct()
+                        .mapNotNull { albumId -> byAlbum[albumId]?.let { Album.from(albumId, it, name) } }
+                        .sortedBy { it.title.lowercase() }
+                    Artist(
+                        name = name,
+                        tracks = tracks.sortedWith(compareBy({ it.album.lowercase() }, { it.trackNumber }, { it.title.lowercase() })),
+                        albums = artistAlbums
+                    )
+                }
+                .sortedBy { it.name.lowercase() }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Ordered tracks for one playlist (empty while the library is still scanning). */
     fun playlistTracks(playlistId: Long): List<Track> {

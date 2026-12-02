@@ -43,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.db.PlaylistEntity
+import com.offlinemusic.player.data.model.Album
+import com.offlinemusic.player.data.model.Artist
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.PlaylistCoverGrid
 import com.offlinemusic.player.ui.components.SongListSkeleton
@@ -65,6 +67,8 @@ private enum class SortOption(val label: String) {
 @Composable
 fun LibraryScreen(
     tracks: List<Track>,
+    albums: List<Album>,
+    artists: List<Artist>,
     playlists: List<PlaylistEntity>,
     playlistCovers: Map<Long, List<Track>>,
     playlistCounts: Map<Long, Int>,
@@ -75,6 +79,8 @@ fun LibraryScreen(
     onTrackClick: (Track) -> Unit,
     onTrackMenu: (Track, SongMenuAction) -> Unit,
     onToggleFavorite: (Track) -> Unit,
+    onAlbumClick: (Album) -> Unit,
+    onArtistClick: (Artist) -> Unit,
     onPlaylistClick: (PlaylistEntity) -> Unit,
     onCreatePlaylist: () -> Unit,
     onAddSongsToPlaylist: (PlaylistEntity) -> Unit,
@@ -98,7 +104,9 @@ fun LibraryScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = selectedTab) {
             Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Songs") })
-            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Playlists") })
+            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Albums") })
+            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Artists") })
+            Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("Playlists") })
         }
 
         // Thin scan indicator — never blocks the list, which keeps showing the last result.
@@ -175,6 +183,10 @@ fun LibraryScreen(
                     }
                 }
             }
+        } else if (selectedTab == 1) {
+            AlbumsTab(albums = albums, isScanning = isScanning, onAlbumClick = onAlbumClick)
+        } else if (selectedTab == 2) {
+            ArtistsTab(artists = artists, isScanning = isScanning, onArtistClick = onArtistClick)
         } else {
             Row(
                 modifier = Modifier

@@ -74,9 +74,14 @@ The app needs to read the audio files on the phone:
   Tap the **⟳** button at the top of the **Home** tab. Rescanning never touches your playlists.
 - **Home** tab — a short overview: *Shuffle* (plays everything in random order),
   *Recently added* (newest 10 songs), *Quick picks*, and *Your playlists*.
-- **Library** tab → **Songs** — every song. Use the **sort** button (top right) for
-  *Title / Artist / Recently added*. → **Playlists** — all playlists, plus **New Playlist**.
-- **Search** tab — type to filter by song title, artist, album or playlist name.
+- **Library** tab has four sub-tabs:
+  - **Songs** — every song. Use the **sort** button (top right) for *Title / Artist / Recently added*.
+  - **Albums** — a cover grid of every album. Tap one for its track list (in the album's real
+    track order), total running time and **Play / Shuffle**. The artist name opens the artist page.
+  - **Artists** — every artist with album and song counts. The artist page shows **Play / Shuffle**,
+    the artist's albums (tap to open one) and all their songs.
+  - **Playlists** — all playlists, plus **New Playlist**.
+- **Search** tab — type to filter songs, albums, artists and playlists as you type.
 
 ### Playing music
 
@@ -149,6 +154,9 @@ Every action confirms itself with a short message at the bottom of the screen
 | Put a song in a playlist | Song ⋮ → **Add to Playlist** |
 | Put many songs in a playlist | Playlist → **Add songs** → **Select all** or pick individually |
 | See only songs not yet in any playlist | In the editor, switch on **Hide songs already in playlists** |
+| Play an album from its first track | Library → **Albums** → tap the cover → **Play** |
+| See everything by one artist | Library → **Artists** → tap the name (or tap the artist on any album page) |
+| Find a specific album or artist fast | **Search** tab → start typing; Albums and Artists get their own sections |
 | Take a song out of a playlist | Open the playlist → swipe the song left (or ⋮ → Add to Playlist → untick) |
 | Undo a removal | Tap **Undo** in the message at the bottom |
 | See a song's file details | Song ⋮ → **Song Info** |
@@ -196,6 +204,9 @@ Every action confirms itself with a short message at the bottom of the screen
 - **Favorites (♥)** — one tap on any song row, in Now Playing or the ⋮ menu. Favorites is a
   built-in playlist pinned to the top of *Playlists* and *Home*, with Play/Shuffle like any other
   playlist; unliking offers **Undo**. Favorites never counts toward the "already in playlists" badge.
+- **Albums & Artists browsing** — derived from the scanned tracks (no extra database): album grid
+  with covers, album pages in track order (MediaStore track numbers), artist pages with albums +
+  songs, compilations grouped as *Various Artists*. Also searchable.
 - **Rescan** from the Home tab — re-queries MediaStore instantly; playlists (stored by MediaStore
   track ID) are never lost. A scan never blocks the UI: the previous library stays visible and a
   thin indicator shows progress.
@@ -335,6 +346,7 @@ app/src/main/java/com/offlinemusic/player/
 ├── MusicApplication.kt              # Application class
 ├── data/
 │   ├── model/Track.kt               # MediaStore track model + duration/size formatting
+│   ├── model/Album.kt               # Album / Artist, derived from tracks (no Room table)
 │   ├── db/                          # PlaylistEntity (+Favorites flag), PlaylistSongCrossRef, PlaylistDao, AppDatabase (v2, migrations)
 │   └── repository/                  # MusicRepository (MediaStore scan), PlaylistRepository
 ├── playback/
@@ -345,7 +357,7 @@ app/src/main/java/com/offlinemusic/player/
     ├── theme/                       # Dark palette / typography / shapes / vector icons
     ├── viewmodels/                  # LibraryViewModel, PlayerViewModel
     ├── components/                  # SongRow, MiniPlayer, NowPlayingSheet, PlaylistEditorSheet, dialogs…
-    └── screens/                     # Home, Library, Search, PlaylistDetail, Permission
+    └── screens/                     # Home, Library, Search, PlaylistDetail, Albums/Artists, Permission
 app/src/main/res/
 ├── drawable/ic_launcher_background.xml   # Adaptive-icon background (deep navy)
 ├── mipmap-anydpi-v26/             # Adaptive launcher icon (background + foreground + monochrome layers)
