@@ -1,0 +1,242 @@
+package com.offlinemusic.player.ui.components
+
+import com.offlinemusic.player.ui.theme.YtmIcons
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import androidx.media3.common.Player
+import coil.compose.AsyncImage
+import com.offlinemusic.player.data.model.Track
+import com.offlinemusic.player.data.model.formatDuration
+import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmBackground
+import com.offlinemusic.player.ui.theme.YtmPrimaryText
+import com.offlinemusic.player.ui.theme.YtmSecondaryText
+
+@Composable
+fun NowPlayingSheet(
+    track: Track,
+    isPlaying: Boolean,
+    positionMs: Long,
+    durationMs: Long,
+    shuffleEnabled: Boolean,
+    repeatMode: Int,
+    onClose: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onQueueClick: () -> Unit
+) {
+    // Local drag state so the thumb tracks the finger smoothly while the
+    // player keeps reporting its own position every 500 ms.
+    var scrubPosition by remember(track.id) { mutableFloatStateOf(-1f) }
+    val maxDuration = durationMs.coerceAtLeast(1).toFloat()
+    val sliderValue = if (scrubPosition >= 0f) scrubPosition.coerceIn(0f, maxDuration)
+    else positionMs.toFloat().coerceIn(0f, maxDuration)
+
+    Box(modifier = Modifier.fillMaxSize().background(YtmBackground)) {
+        // Dynamic blurred backdrop from album art
+        if (track.artworkUri != Uri.EMPTY) {
+            AsyncImage(
+                model = track.artworkUri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blur(80.dp)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0x99030303), Color(0xFF030303))
+                    )
+                )
+        )
+
+        // Responsive: artwork shrinks on short/split-screen windows and the whole
+        // panel scrolls, so nothing is clipped on phones, split-screen or bubbles.
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val artworkSize = min(
+                maxWidth * 0.72f,
+                min(maxHeight * 0.40f, 320.dp)
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Close", tint = YtmPrimaryText)
+                    }
+                    Text("Now Playing", color = YtmSecondaryText)
+                    IconButton(onClick = onQueueClick) {
+                        Icon(YtmIcons.QueueMusic, contentDescription = "Queue", tint = YtmPrimaryText)
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                Box(
+                    modifier = Modifier
+                        .size(artworkSize)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF1E1E1E)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        YtmIcons.MusicNote,
+                        contentDescription = null,
+                        tint = Color(0xFF666666),
+                        modifier = Modifier.size(artworkSize * 0.4f)
+                    )
+                    if (track.artworkUri != Uri.EMPTY) {
+                        AsyncImage(
+                            model = track.artworkUri,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(24.dp))
+
+                Text(
+                    text = track.title,
+                    color = YtmPrimaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = track.artist,
+                    color = YtmSecondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                Slider(
+                    value = sliderValue,
+                    onValueChange = { scrubPosition = it },
+                    onValueChangeFinished = {
+                        if (scrubPosition >= 0f) onSeek(scrubPosition.toLong())
+                        scrubPosition = -1f
+                    },
+                    valueRange = 0f..maxDuration,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = SliderDefaults.colors(
+                        thumbColor = YtmPrimaryText,
+                        activeTrackColor = YtmPrimaryText,
+                        inactiveTrackColor = Color(0xFF444444)
+                    )
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(formatDuration(sliderValue.toLong()), color = YtmSecondaryText)
+                    Text(formatDuration(durationMs), color = YtmSecondaryText)
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .sizeIn(maxWidth = 420.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    IconButton(onClick = onToggleShuffle) {
+                        Icon(
+                            YtmIcons.Shuffle,
+                            contentDescription = "Shuffle",
+                            tint = if (shuffleEnabled) YtmAccent else YtmPrimaryText
+                        )
+                    }
+                    IconButton(onClick = onPrevious) {
+                        Icon(YtmIcons.SkipPrevious, contentDescription = "Previous", tint = YtmPrimaryText, modifier = Modifier.size(40.dp))
+                    }
+                    IconButton(
+                        onClick = onPlayPause,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .background(YtmPrimaryText, CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) YtmIcons.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = YtmBackground,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+                    IconButton(onClick = onNext) {
+                        Icon(YtmIcons.SkipNext, contentDescription = "Next", tint = YtmPrimaryText, modifier = Modifier.size(40.dp))
+                    }
+                    IconButton(onClick = onCycleRepeat) {
+                        Icon(
+                            imageVector = if (repeatMode == Player.REPEAT_MODE_ONE) YtmIcons.RepeatOne else YtmIcons.Repeat,
+                            contentDescription = "Repeat",
+                            tint = if (repeatMode != Player.REPEAT_MODE_OFF) YtmAccent else YtmPrimaryText
+                        )
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}

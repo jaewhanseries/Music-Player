@@ -1,0 +1,58 @@
+package com.offlinemusic.player.data.repository
+
+import com.offlinemusic.player.data.db.PlaylistDao
+import com.offlinemusic.player.data.db.PlaylistEntity
+import com.offlinemusic.player.data.db.PlaylistSongCrossRef
+import kotlinx.coroutines.flow.Flow
+
+class PlaylistRepository(private val dao: PlaylistDao) {
+
+    fun observePlaylists(): Flow<List<PlaylistEntity>> = dao.observeAll()
+
+    fun observeAllCrossRefs(): Flow<List<PlaylistSongCrossRef>> = dao.observeAllCrossRefs()
+
+    fun observeTrackIds(playlistId: Long): Flow<List<Long>> = dao.observeTrackIds(playlistId)
+
+    suspend fun createPlaylist(name: String): Long {
+        val trimmed = name.trim().ifBlank { "Untitled Playlist" }
+        return dao.insert(PlaylistEntity(name = trimmed))
+    }
+
+    suspend fun renamePlaylist(id: Long, name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isNotBlank()) dao.rename(id, trimmed, System.currentTimeMillis())
+    }
+
+    suspend fun deletePlaylist(id: Long) = dao.deleteById(id)
+
+    /** Adds one song, appending at the end (position = max + 1). No-op if already present. */
+    suspend fun addSongToPlaylist(playlistId: Long, trackId: Long) {
+        val existing = dao.getTrackIdsOnce(playlistId)
+        if (trackId in existing) return
+        val nextPosition = (dao.getMaxPosition(playlistId) ?: -1) + 1
+        dao.addSong(PlaylistSongCrossRef(playlistId, trackId, nextPosition))
+        dao.touch(playlistId, System.currentTimeMillis())
+    }
+
+    /** Batch add preserving the order of [trackIds]; skips duplicates. */
+    suspend fun addSongsToPlaylist(playlistId: Long, trackIds: List<Long>) {
+        if (trackIds.isEmpty()) return
+        val existing = dao.getTrackIdsOnce(playlistId).toMutableSet()
+        var nextPosition = (dao.getMaxPosition(playlistId) ?: -1) + 1
+        val refs = mutableListOf<PlaylistSongCrossRef>()
+        for (trackId in trackIds) {
+            if (trackId in existing) continue
+            refs += PlaylistSongCrossRef(playlistId, trackId, nextPosition++)
+            existing += trackId
+        }
+        if (refs.isNotEmpty()) {
+            dao.addSongs(refs)
+            dao.touch(playlistId, System.currentTimeMillis())
+        }
+    }
+
+    suspend fun removeSongFromPlaylist(playlistId: Long, trackId: Long) {
+        dao.removeSong(playlistId, trackId)
+        dao.touch(playlistId, System.currentTimeMillis())
+    }
+}
