@@ -144,7 +144,7 @@ object PlayerManager {
         val current = p.currentMediaItemIndex
         val first = if (current >= 0) current + 1 else 0
         val removed = p.mediaItemCount - first
-        if (removed > 0) p.removeMediaItemRange(first, p.mediaItemCount)
+        if (removed > 0) p.removeMediaItems(first, p.mediaItemCount)
         return removed.coerceAtLeast(0)
     }
 
