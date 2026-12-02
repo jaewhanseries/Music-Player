@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
@@ -131,7 +131,7 @@ fun LibraryScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(sortOption.label, color = YtmPrimaryText, style = MaterialTheme.typography.labelLarge)
-                        Icon(Icons.AutoMirrored.Filled.ArrowDropDown, contentDescription = "Sort by", tint = YtmPrimaryText)
+                        Icon(Icons.Filled.ArrowDropDown, contentDescription = "Sort by", tint = YtmPrimaryText)
                     }
                     DropdownMenu(
                         expanded = sortMenuExpanded,
