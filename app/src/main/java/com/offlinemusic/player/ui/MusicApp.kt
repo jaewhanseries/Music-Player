@@ -57,6 +57,7 @@ import com.offlinemusic.player.data.model.Artist
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.AddToPlaylistSheet
 import com.offlinemusic.player.ui.components.ConfirmDialog
+import com.offlinemusic.player.ui.components.LyricsScreen
 import com.offlinemusic.player.ui.components.MiniPlayer
 import com.offlinemusic.player.ui.components.NowPlayingSheet
 import com.offlinemusic.player.ui.components.PlaylistEditorSheet
@@ -79,15 +80,21 @@ import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
 import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
 import com.offlinemusic.player.ui.viewmodels.LibraryViewModel
+import com.offlinemusic.player.ui.viewmodels.LyricsUi
+import com.offlinemusic.player.ui.viewmodels.LyricsViewModel
 import com.offlinemusic.player.ui.viewmodels.PlayerViewModel
 import kotlinx.coroutines.launch
 
 private enum class Screen { Home, Library, Search, Playlist, Album, Artist }
 
 @Composable
-fun MusicAppRoot(libraryViewModel: LibraryViewModel, playerViewModel: PlayerViewModel) {
+fun MusicAppRoot(
+    libraryViewModel: LibraryViewModel,
+    playerViewModel: PlayerViewModel,
+    lyricsViewModel: LyricsViewModel
+) {
     OfflineMusicTheme {
-        MusicApp(libraryViewModel, playerViewModel)
+        MusicApp(libraryViewModel, playerViewModel, lyricsViewModel)
     }
 }
 
@@ -104,7 +111,8 @@ private fun hasAudioPermission(context: Context): Boolean {
 @Composable
 fun MusicApp(
     libraryViewModel: LibraryViewModel,
-    playerViewModel: PlayerViewModel
+    playerViewModel: PlayerViewModel,
+    lyricsViewModel: LyricsViewModel
 ) {
     val context = LocalContext.current
     var hasPermission by remember { mutableStateOf(hasAudioPermission(context)) }
@@ -181,6 +189,14 @@ fun MusicApp(
     val positionMs = playerViewModel.positionMs.collectAsStateWithLifecycle()
     val durationMs = playerViewModel.durationMs.collectAsStateWithLifecycle()
 
+    // ---- Lyrics state ----------------------------------------------------------
+    val lyrics by lyricsViewModel.currentLyrics.collectAsStateWithLifecycle()
+    val lyricsBatch by lyricsViewModel.batch.collectAsStateWithLifecycle()
+    val lyricsAutoFetch by lyricsViewModel.autoFetch.collectAsStateWithLifecycle()
+    val lyricsWifiOnly by lyricsViewModel.wifiOnly.collectAsStateWithLifecycle()
+    // Lyrics belong to the song they were found for; never show another song's.
+    val currentLyricsUi = currentTrack?.let { track -> lyrics?.takeIf { it.trackId == track.id } }
+
     LaunchedEffect(Unit) {
         libraryViewModel.refreshLibrary()
         playerViewModel.attachListener()
@@ -188,7 +204,7 @@ fun MusicApp(
 
     // ---- Snackbars (user feedback from both ViewModels) ----------------------
     val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(libraryViewModel, playerViewModel) {
+    LaunchedEffect(libraryViewModel, playerViewModel, lyricsViewModel) {
         // collectLatest: a newer message replaces the one on screen instead of queueing
         // behind it, so liking several songs in a row doesn't stack a backlog of snackbars.
         launch {
@@ -196,6 +212,9 @@ fun MusicApp(
         }
         launch {
             playerViewModel.messages.collectLatest { showSnack(snackbarHostState, it) }
+        }
+        launch {
+            lyricsViewModel.messages.collectLatest { showSnack(snackbarHostState, it) }
         }
     }
 
@@ -210,6 +229,7 @@ fun MusicApp(
     var selectedArtistName by rememberSaveable { mutableStateOf<String?>(null) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
+    var showLyrics by rememberSaveable { mutableStateOf(false) }
     var editorTarget by remember { mutableStateOf<PlaylistEditorTarget?>(null) }
     var addToPlaylistTrack by remember { mutableStateOf<Track?>(null) }
     var songInfoTrack by remember { mutableStateOf<Track?>(null) }
@@ -230,13 +250,16 @@ fun MusicApp(
     val displayedTrack = remember { mutableStateOf<Track?>(null) }
     SideEffect { if (currentTrack != null) displayedTrack.value = currentTrack }
 
-    // System back: dismiss overlays first instead of leaving the app.
-    BackHandler(enabled = showQueue) { showQueue = false }
-    BackHandler(enabled = showNowPlaying) { showNowPlaying = false }
+    // System back: dismiss overlays first instead of leaving the app. The dispatcher hands
+    // back to the most recently registered enabled handler, so these run from the bottom-most
+    // layer (pages) to the top-most (lyrics).
     BackHandler(enabled = selectedPlaylistId != 0L) { selectedPlaylistId = 0L }
     // Album and artist pages can be stacked (artist → album); back pops one level.
     BackHandler(enabled = selectedArtistName != null) { selectedArtistName = null }
     BackHandler(enabled = selectedAlbumId != 0L) { selectedAlbumId = 0L }
+    BackHandler(enabled = showNowPlaying) { showNowPlaying = false }
+    BackHandler(enabled = showQueue) { showQueue = false }
+    BackHandler(enabled = showLyrics) { showLyrics = false }
 
     val onTrackClick: (Track) -> Unit = { playerViewModel.playSingle(context, it, tracks) }
     val onToggleFavorite: (Track) -> Unit = { libraryViewModel.toggleFavorite(it) }
@@ -276,7 +299,9 @@ fun MusicApp(
                             durationMs = durationMs,
                             onClick = { showNowPlaying = true },
                             onPlayPause = { playerViewModel.togglePlayPause(context) },
-                            onNext = { playerViewModel.next() }
+                            onNext = { playerViewModel.next() },
+                            showLyricsChip = currentLyricsUi?.hasSyncedLyrics == true,
+                            onLyricsClick = { showLyrics = true }
                         )
                     }
                 }
@@ -416,7 +441,14 @@ fun MusicApp(
                         onTrackMenu = onTrackMenu,
                         onToggleFavorite = onToggleFavorite,
                         onPlaylistClick = { selectedPlaylistId = it.id },
-                        onCreatePlaylist = { editorTarget = PlaylistEditorTarget.Create() }
+                        onCreatePlaylist = { editorTarget = PlaylistEditorTarget.Create() },
+                        lyricsBatch = lyricsBatch,
+                        lyricsAutoFetch = lyricsAutoFetch,
+                        lyricsWifiOnly = lyricsWifiOnly,
+                        onStartLyricsBatch = { lyricsViewModel.startBatch(tracks) },
+                        onCancelLyricsBatch = { lyricsViewModel.cancelBatch() },
+                        onToggleLyricsAutoFetch = { lyricsViewModel.setAutoFetch(!lyricsAutoFetch) },
+                        onToggleLyricsWifiOnly = { lyricsViewModel.setWifiOnly(!lyricsWifiOnly) }
                     )
 
                     Screen.Library -> LibraryScreen(
@@ -488,8 +520,28 @@ fun MusicApp(
                 onToggleShuffle = { playerViewModel.toggleShuffle() },
                 onCycleRepeat = { playerViewModel.cycleRepeat() },
                 onQueueClick = { showQueue = true },
+                onLyricsClick = { showLyrics = true },
                 isFavorite = track.id in favoriteIds,
                 onToggleFavorite = { onToggleFavorite(track) }
+            )
+        }
+    }
+
+    // ---- Full-screen lyrics (fades in over Now Playing) ------------------------
+    AnimatedVisibility(
+        visible = showLyrics && currentTrack != null,
+        enter = fadeIn(),
+        exit = fadeOut()
+    ) {
+        val track = displayedTrack.value
+        if (track != null) {
+            LyricsScreen(
+                track = track,
+                lyrics = currentLyricsUi ?: LyricsUi(trackId = track.id),
+                positionMs = positionMs,
+                onClose = { showLyrics = false },
+                onSeek = { playerViewModel.seekTo(it) },
+                onFetch = { lyricsViewModel.fetch(track, userInitiated = true, force = true) }
             )
         }
     }

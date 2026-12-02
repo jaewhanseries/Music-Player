@@ -22,15 +22,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -51,8 +59,10 @@ import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
 import com.offlinemusic.player.ui.theme.YtmSurface
+import com.offlinemusic.player.ui.theme.YtmSurfaceElevated
 import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
 import com.offlinemusic.player.ui.theme.YtmTertiaryText
+import com.offlinemusic.player.ui.viewmodels.LyricsBatchState
 import java.util.Calendar
 
 @Composable
@@ -71,7 +81,15 @@ fun HomeScreen(
     onTrackMenu: (Track, SongMenuAction) -> Unit,
     onToggleFavorite: (Track) -> Unit,
     onPlaylistClick: (PlaylistEntity) -> Unit,
-    onCreatePlaylist: () -> Unit
+    onCreatePlaylist: () -> Unit,
+    // Lyrics: whole-library lookup and its two settings live in the header's ⋮ menu.
+    lyricsBatch: LyricsBatchState? = null,
+    lyricsAutoFetch: Boolean = true,
+    lyricsWifiOnly: Boolean = true,
+    onStartLyricsBatch: () -> Unit = {},
+    onCancelLyricsBatch: () -> Unit = {},
+    onToggleLyricsAutoFetch: () -> Unit = {},
+    onToggleLyricsWifiOnly: () -> Unit = {}
 ) {
     val greeting = remember {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -81,6 +99,7 @@ fun HomeScreen(
             else -> "Good evening"
         }
     }
+    var lyricsMenuExpanded by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -111,6 +130,78 @@ fun HomeScreen(
             } else {
                 IconButton(onClick = onRefresh) {
                     Icon(Icons.Filled.Refresh, contentDescription = "Rescan library", tint = YtmPrimaryText)
+                }
+            }
+            Box {
+                IconButton(onClick = { lyricsMenuExpanded = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Lyrics options", tint = YtmPrimaryText)
+                }
+                DropdownMenu(
+                    expanded = lyricsMenuExpanded,
+                    onDismissRequest = { lyricsMenuExpanded = false },
+                    containerColor = YtmSurfaceElevated
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Get lyrics for all songs") },
+                        enabled = lyricsBatch == null && tracks.isNotEmpty(),
+                        onClick = {
+                            lyricsMenuExpanded = false
+                            onStartLyricsBatch()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Find lyrics when a song plays") },
+                        trailingIcon = {
+                            if (lyricsAutoFetch) Icon(Icons.Filled.Check, contentDescription = null, tint = YtmAccent)
+                        },
+                        onClick = {
+                            lyricsMenuExpanded = false
+                            onToggleLyricsAutoFetch()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Lyrics over mobile data") },
+                        trailingIcon = {
+                            if (!lyricsWifiOnly) Icon(Icons.Filled.Check, contentDescription = null, tint = YtmAccent)
+                        },
+                        onClick = {
+                            lyricsMenuExpanded = false
+                            onToggleLyricsWifiOnly()
+                        }
+                    )
+                }
+            }
+        }
+
+        // Whole-library lookup progress, under the header like the scan indicator.
+        lyricsBatch?.let { batch ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 4.dp, top = 4.dp)
+            ) {
+                Text(
+                    text = "Finding lyrics… ${batch.done} of ${pluralSongs(batch.total)} · ${batch.currentTitle}",
+                    color = YtmSecondaryText,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LinearProgressIndicator(
+                        progress = { if (batch.total == 0) 0f else batch.done.toFloat() / batch.total },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(3.dp),
+                        color = YtmAccent,
+                        trackColor = YtmSurfaceVariant
+                    )
+                    TextButton(onClick = onCancelLyricsBatch) {
+                        Text("Cancel", color = YtmPrimaryText)
+                    }
                 }
             }
         }

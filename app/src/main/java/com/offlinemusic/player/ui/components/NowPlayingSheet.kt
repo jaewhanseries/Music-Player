@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -30,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -79,6 +81,7 @@ fun NowPlayingSheet(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onQueueClick: () -> Unit,
+    onLyricsClick: () -> Unit = {},
     isFavorite: Boolean = false,
     onToggleFavorite: () -> Unit = {}
 ) {
@@ -147,6 +150,12 @@ fun NowPlayingSheet(
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center
                     )
+                    TextButton(
+                        onClick = onLyricsClick,
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Text("Lyrics", color = YtmPrimaryText, style = MaterialTheme.typography.labelLarge)
+                    }
                     IconButton(onClick = onQueueClick) {
                         Icon(YtmIcons.QueueMusic, contentDescription = "Queue", tint = YtmPrimaryText)
                     }
