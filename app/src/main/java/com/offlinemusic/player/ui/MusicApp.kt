@@ -344,6 +344,7 @@ fun MusicApp(
                             onRemoveTrack = { track ->
                                 libraryViewModel.removeFromPlaylist(playlist.id, track.id, playlist.name, track.title)
                             },
+                            onReorder = { ids -> libraryViewModel.reorderPlaylist(playlist.id, ids) },
                             onAddSongsClick = {
                                 editorTarget = PlaylistEditorTarget.AddSongs(playlist.id, playlist.name)
                             }
@@ -590,6 +591,8 @@ fun MusicApp(
                 playerViewModel.playQueueIndex(context, index)
                 showQueue = false
             },
+            onRemoveIndex = { playerViewModel.removeFromQueue(it) },
+            onClearUpcoming = { playerViewModel.clearUpcoming() },
             onDismiss = { showQueue = false }
         )
     }

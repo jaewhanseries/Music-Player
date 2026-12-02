@@ -28,7 +28,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private val musicRepository = MusicRepository(application)
     private val database = AppDatabase.create(application)
-    val playlistRepository = PlaylistRepository(database.playlistDao())
+    val playlistRepository = PlaylistRepository(database)
 
     private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 16)
     /** Snackbar events ("Added 3 songs to Road trip", undo-able removals, errors). */
@@ -246,6 +246,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 _messages.tryEmit(UiMessage("Added \"${track.title}\" to Favorites"))
             }
         }
+    }
+
+    /** Persists the order chosen by dragging songs in a playlist. */
+    fun reorderPlaylist(playlistId: Long, orderedTrackIds: List<Long>) {
+        if (orderedTrackIds.size < 2) return
+        launchSafely { playlistRepository.reorderPlaylist(playlistId, orderedTrackIds) }
     }
 
     /** Removes a song and offers Undo (restores it at its original position). */

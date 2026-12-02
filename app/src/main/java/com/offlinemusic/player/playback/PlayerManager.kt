@@ -130,6 +130,24 @@ object PlayerManager {
         }
     }
 
+    /** Removes the queue item at [index]; if it was playing, ExoPlayer moves on to what takes its place. */
+    fun removeFromQueue(index: Int): Boolean {
+        val p = player ?: return false
+        if (index !in 0 until p.mediaItemCount) return false
+        p.removeMediaItem(index)
+        return true
+    }
+
+    /** Drops every item after the current one (the current song keeps playing). Returns how many. */
+    fun clearUpcoming(): Int {
+        val p = player ?: return 0
+        val current = p.currentMediaItemIndex
+        val first = if (current >= 0) current + 1 else 0
+        val removed = p.mediaItemCount - first
+        if (removed > 0) p.removeMediaItemRange(first, p.mediaItemCount)
+        return removed.coerceAtLeast(0)
+    }
+
     fun togglePlayPause(context: Context) {
         val p = player ?: getOrCreatePlayer(context)
         if (p.isPlaying) {
