@@ -16,3 +16,8 @@ captures/
 build/
 app/build/
 .kotlin/
+
+# Signing material must never be committed — pass it via OFFLINE_MUSIC_KEYSTORE_* env vars
+*.jks
+*.keystore
+keystore.properties
