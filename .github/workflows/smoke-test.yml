@@ -117,7 +117,7 @@ jobs:
           profile: pixel_6
           force-avd-create: true
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1
           script: bash .github/workflows/smoke-test.sh
 
       - name: Upload screenshots and logcat

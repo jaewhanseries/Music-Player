@@ -24,6 +24,8 @@ for i in $(seq 1 30); do
   sleep 2
 done
 echo "== device: Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r')), $(adb shell wm size | tr -d '\r') =="
+# Cold-boot grace: the launcher can ANR while the system is still settling on a slow runner.
+sleep 20
 
 # Annotations: '%' and '::' have meaning inside workflow commands, so keep them out of the text.
 note() { local msg; msg="$(printf '%s' "$*" | sed 's/%//g; s/::/;/g')"; echo "::notice title=smoke::$msg"; echo "== $* =="; }
@@ -123,6 +125,24 @@ PY
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 
+# Dismiss a system "[app] isn't responding" dialog if one is covering the screen.
+dismiss_anr() {
+  if dump_ui && grep -q "isn't responding" "$OUT/ui.xml"; then
+    echo "a system ANR dialog is up — choosing Wait"
+    local xy
+    xy=$(python3 - "$OUT/ui.xml" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for node in re.findall(r"<node [^>]*>", xml):
+    if 'text="Wait"' in node:
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", re.search(r' bounds="([^"]*)"', node).group(1)))
+        print((x1 + x2) // 2, (y1 + y2) // 2); break
+PY
+    ) && [ -n "$xy" ] && adb shell input tap $xy
+    sleep 3
+  fi
+}
+
 # ---------------------------------------------------------------- install ----
 UPGRADE=""
 if [ -n "$OLD_APK" ] && [ -f "$OLD_APK" ]; then
@@ -168,8 +188,11 @@ echo "== launch the new build =="
 adb logcat -c
 adb shell am start -W -n "$APP/.MainActivity" | grep -E "Status|Error" || true
 sleep 6
+dismiss_anr
 shot 01-home
 report || FAILED=1
+echo "guest network: $(adb shell dumpsys connectivity 2>/dev/null | tr -d '\r' | grep -iE 'Active default network|NetworkAgentInfo.*CONNECTED' | head -2 | cut -c1-220 | tr '\n' ' ')"
+echo "guest DNS/reachability: $(adb shell ping -c 1 -W 3 lrclib.net 2>&1 | tr -d '\r' | head -1)"
 HOME_TEXTS="$(ui_texts)"
 note "$UPGRADE""installed + launched; MediaStore row: $INDEXED; home shows: $HOME_TEXTS"
 
