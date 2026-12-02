@@ -94,6 +94,14 @@ jobs:
         run: |
           grep -nE '^e: |error: |What went wrong|^> Task .* FAILED|^Execution failed|Unresolved reference|FAILURE: Build' build.log | head -n 40 | sed 's/^/::error title=build::/' || true
 
+      # Can this runner reach the lyrics service at all? (The emulator shares the host network.)
+      - name: Lyrics service reachability from the runner
+        shell: bash
+        run: |
+          code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' -H 'User-Agent: Music smoke test (https://github.com/jaewhanseries/Offline-music)' \
+            'https://lrclib.net/api/get?artist_name=The%20Weeknd&track_name=Blinding%20Lights&duration=200' || echo "curl-failed")
+          echo "::notice title=smoke::lrclib.net from the runner: HTTP $code"
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

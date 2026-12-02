@@ -201,22 +201,35 @@ if printf '%s' "$LYRICS_TEXTS" | grep -q "Find lyrics"; then
   echo "== tap 'Find lyrics' =="
   tap_text "Find lyrics" || true
   FIND="$LAST_TAP"
-  sleep 14
+  sleep 2
+  # The snackbar (gone in a few seconds) says which branch ran: offline / unreachable / nothing.
+  SNACK="$(ui_texts | sed 's/.*Find lyrics//' | cut -c1-200)"
+  sleep 12
   shot 04b-lyrics-found
   report || FAILED=1
   LYRICS_TEXTS="$(ui_texts)"
 fi
+NET="$(adb shell dumpsys connectivity 2>/dev/null | tr -d '\r' | grep -iA1 'Active default network' | tail -1 | cut -c1-160)"
+note "network: $NET; snackbar after Find lyrics: ${SNACK:-<none>}"
 note "now playing: $NP_TAP; lyrics: $LAST_TAP; find lyrics: $FIND; lyrics screen shows: $LYRICS_TEXTS"
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
-echo "== whole-library lyrics lookup (Home ⋮ → Get lyrics for all songs) =="
+echo "== whole-library lyrics lookup (Home ⋮ → allow mobile data → Get lyrics for all songs) =="
 BATCH="skipped"
 if tap_text "Lyrics options" "" 1007 157; then
   sleep 2
-  if tap_text "Get lyrics for all songs"; then BATCH="started ($LAST_TAP)"; else BATCH="menu item not found"; fi
-  sleep 10
-  shot 05-batch
+  # The emulator's network reads as metered; allow it so the batch isn't held back by Wi‑Fi-only.
+  if tap_text "Lyrics over mobile data"; then BATCH="mobile data allowed ($LAST_TAP); "; else BATCH="could not toggle mobile data; "; fi
+  sleep 2
+  if tap_text "Lyrics options" "" 1007 157; then
+    sleep 2
+    if tap_text "Get lyrics for all songs"; then BATCH="${BATCH}started ($LAST_TAP)"; else BATCH="${BATCH}menu item not found"; fi
+    sleep 2
+    BATCH="${BATCH}; snackbar: $(ui_texts | sed 's/.*Get lyrics for all songs//' | cut -c1-160)"
+    sleep 10
+    shot 05-batch
+  fi
 fi
 report || FAILED=1
 
