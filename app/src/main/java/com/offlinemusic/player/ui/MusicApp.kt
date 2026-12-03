@@ -63,7 +63,9 @@ import com.offlinemusic.player.data.model.Folder
 import com.offlinemusic.player.data.model.findDuplicates
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.AddToPlaylistSheet
+import com.offlinemusic.player.R
 import com.offlinemusic.player.ui.components.ConfirmDialog
+import com.offlinemusic.player.ui.components.LegalDialog
 import com.offlinemusic.player.ui.components.EqualizerSheet
 import com.offlinemusic.player.ui.components.LastCrashDialog
 import com.offlinemusic.player.ui.components.LyricsScreen
@@ -326,6 +328,8 @@ fun MusicApp(
     var editorTarget by remember { mutableStateOf<PlaylistEditorTarget?>(null) }
     var addToPlaylistTrack by remember { mutableStateOf<Track?>(null) }
     var songInfoTrack by remember { mutableStateOf<Track?>(null) }
+    /** "privacy" / "terms" while one of the legal texts is open (Settings → Privacy & about). */
+    var legalDoc by remember { mutableStateOf<String?>(null) }
     var renameTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
 
@@ -595,6 +599,8 @@ fun MusicApp(
                         onOpenDuplicates = { showDuplicates = true },
                         onExportPlaylists = { libraryViewModel.exportPlaylists(it) },
                         onImportPlaylists = { libraryViewModel.importPlaylists(it) },
+                        onOpenPrivacy = { legalDoc = "privacy" },
+                        onOpenTerms = { legalDoc = "terms" },
                         onBack = { showSettings = false }
                     )
 
@@ -888,6 +894,15 @@ fun MusicApp(
 
     songInfoTrack?.let { track ->
         SongInfoDialog(track = track, onDismiss = { songInfoTrack = null })
+    }
+
+    legalDoc?.let { doc ->
+        val privacy = doc == "privacy"
+        LegalDialog(
+            title = if (privacy) "Privacy policy" else "Terms of use",
+            markdownRes = if (privacy) R.raw.privacy_policy else R.raw.terms_of_service,
+            onDismiss = { legalDoc = null }
+        )
     }
 
     if (showQueue) {

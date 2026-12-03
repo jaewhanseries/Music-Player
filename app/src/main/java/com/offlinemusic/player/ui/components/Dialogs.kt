@@ -10,10 +10,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.annotation.RawRes
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,18 +34,24 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.model.formatDuration
 import com.offlinemusic.player.data.model.hasEmbeddedPicture
 import com.offlinemusic.player.data.model.formatSize
-import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmError
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
 import com.offlinemusic.player.ui.theme.YtmSurfaceElevated
+import com.offlinemusic.player.ui.theme.YtmTertiaryText
 
 /** Text-input dialog used to name / rename a playlist. */
 @Composable
@@ -158,7 +170,7 @@ private fun InfoLine(label: String, value: String) {
     ) {
         Text(
             text = label,
-            color = YtmAccent,
+            color = YtmAccentText,
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.width(84.dp)
         )
@@ -170,4 +182,142 @@ private fun InfoLine(label: String, value: String) {
             modifier = Modifier.weight(1f)
         )
     }
+}
+
+// =====================================================================================
+//  Legal texts (privacy policy / terms), rendered from the Markdown bundled in res/raw
+// =====================================================================================
+
+/** A paragraph of a legal text after [legalBlocks]: a heading or a body line. */
+internal sealed interface LegalBlock {
+    data class Heading(val text: String, val level: Int) : LegalBlock
+    data class Body(val text: String) : LegalBlock
+}
+
+/**
+ * Splits the small Markdown subset the legal texts use into blocks: `#` / `##` headings,
+ * `- ` bullets (rendered with a "•"), numbered lines kept as written, `---` ignored
+ * (drawn as a divider instead). `**bold**` markers stay in the text for [boldSpans].
+ */
+internal fun legalBlocks(markdown: String): List<LegalBlock> =
+    markdown.lineSequence()
+        .map { it.trimEnd() }
+        .filter { it.isNotBlank() && it != "---" }
+        .map { line ->
+            when {
+                line.startsWith("## ") -> LegalBlock.Heading(line.removePrefix("## ").trim(), 2)
+                line.startsWith("# ") -> LegalBlock.Heading(line.removePrefix("# ").trim(), 1)
+                line.startsWith("- ") -> LegalBlock.Body("• " + line.removePrefix("- ").trim())
+                else -> LegalBlock.Body(line.trim())
+            }
+        }
+        .toList()
+
+/** `**bold**` segments of [text] become bold spans; the markers themselves are not shown. */
+internal fun boldSpans(text: String): androidx.compose.ui.text.AnnotatedString = buildAnnotatedString {
+    var rest = text
+    while (true) {
+        val start = rest.indexOf("**")
+        if (start < 0) {
+            append(rest)
+            break
+        }
+        val end = rest.indexOf("**", start + 2)
+        if (end < 0) {
+            append(rest)
+            break
+        }
+        append(rest.substring(0, start))
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(rest.substring(start + 2, end)) }
+        rest = rest.substring(end + 2)
+    }
+}
+
+/** Scrollable privacy policy / terms, read from a Markdown file in `res/raw` (works offline). */
+@Composable
+fun LegalDialog(title: String, @RawRes markdownRes: Int, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val blocks = remember(markdownRes) {
+        runCatching {
+            context.resources.openRawResource(markdownRes).bufferedReader().use { it.readText() }
+        }.getOrDefault("").let { legalBlocks(it) }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                blocks.forEachIndexed { index, block ->
+                    when (block) {
+                        is LegalBlock.Heading -> {
+                            if (index > 0) HorizontalDivider()
+                            Text(
+                                text = boldSpans(block.text),
+                                color = YtmPrimaryText,
+                                style = if (block.level == 1) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
+                            )
+                        }
+                        is LegalBlock.Body -> Text(text = boldSpans(block.text), color = YtmSecondaryText, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        containerColor = YtmSurfaceElevated
+    )
+}
+
+// =====================================================================================
+//  Pick-one dialog (theme-like radio rows): playback speed, crossfade length
+// =====================================================================================
+
+/** One entry of a [ChoiceDialog]. */
+data class ChoiceOption<T>(val value: T, val label: String, val subtitle: String? = null)
+
+/** A short list of radio rows in a dialog; a choice applies at once, Close just dismisses. */
+@Composable
+fun <T> ChoiceDialog(
+    title: String,
+    options: List<ChoiceOption<T>>,
+    selected: T?,
+    onSelect: (T) -> Unit,
+    onDismiss: () -> Unit,
+    footer: String? = null
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                options.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = option.value == selected, role = Role.RadioButton) { onSelect(option.value) }
+                            .heightIn(min = 48.dp)
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(option.label, color = YtmPrimaryText, style = MaterialTheme.typography.bodyLarge)
+                            option.subtitle?.let { Text(it, color = YtmSecondaryText, style = MaterialTheme.typography.labelMedium) }
+                        }
+                        RadioButton(selected = option.value == selected, onClick = null)
+                    }
+                }
+                footer?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = YtmTertiaryText, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        containerColor = YtmSurfaceElevated
+    )
 }

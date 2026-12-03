@@ -43,7 +43,7 @@ import com.offlinemusic.player.data.model.ThemeMode
 import com.offlinemusic.player.playback.BackgroundStatus
 import com.offlinemusic.player.ui.components.BackgroundPlaybackCard
 import com.offlinemusic.player.ui.pluralSongs
-import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
 import com.offlinemusic.player.ui.theme.YtmSuccess
@@ -91,6 +91,8 @@ fun SettingsScreen(
     onOpenDuplicates: () -> Unit,
     onExportPlaylists: (Uri) -> Unit,
     onImportPlaylists: (Uri) -> Unit,
+    onOpenPrivacy: () -> Unit,
+    onOpenTerms: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -266,6 +268,33 @@ fun SettingsScreen(
             )
         }
 
+        // ---- Privacy & about ---------------------------------------------------
+        item { SectionLabel("Privacy & about") }
+        item {
+            ActionRow(
+                title = "Privacy policy",
+                subtitle = "What Music reads on your phone and what leaves it (nothing but lyric lookups)",
+                enabled = true,
+                onClick = onOpenPrivacy
+            )
+        }
+        item {
+            ActionRow(
+                title = "Terms of use",
+                subtitle = "Plain-language terms: as-is, your own files, lyrics from LRCLIB",
+                enabled = true,
+                onClick = onOpenTerms
+            )
+        }
+        item {
+            InfoRow(
+                title = "What Music can access",
+                subtitle = "Music & audio permission: the songs on this phone. Notifications: playback controls. " +
+                    "Internet: only to look up lyrics on lrclib.net when you ask. No account, no ads, no analytics, " +
+                    "no tracking — and no SDKs beyond AndroidX, Media3, Room and Coil."
+            )
+        }
+
         item {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
                 HorizontalDivider()
@@ -394,7 +423,7 @@ private fun BatchProgress(batch: LyricsBatchState, onCancel: () -> Unit) {
         LinearProgressIndicator(
             progress = { if (batch.total == 0) 0f else batch.done.toFloat() / batch.total },
             modifier = Modifier.fillMaxWidth(),
-            color = YtmAccent,
+            color = YtmAccentText,
             trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
         TextButton(onClick = onCancel) { Text("Cancel", color = YtmPrimaryText) }

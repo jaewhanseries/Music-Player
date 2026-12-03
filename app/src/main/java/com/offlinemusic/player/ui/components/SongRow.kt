@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
@@ -337,7 +338,7 @@ fun PlaylistCountBadge(count: Int, modifier: Modifier = Modifier) {
         Spacer(Modifier.width(3.dp))
         Text(
             text = count.toString(),
-            color = YtmAccent,
+            color = YtmAccentText,
             style = MaterialTheme.typography.labelSmall
         )
     }

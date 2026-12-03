@@ -60,6 +60,7 @@ import com.offlinemusic.player.ui.components.TrackArtwork
 import com.offlinemusic.player.playback.BackgroundStatus
 import com.offlinemusic.player.ui.pluralSongs
 import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
@@ -248,7 +249,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(3.dp),
-                        color = YtmAccent,
+                        color = YtmAccentText,
                         trackColor = YtmSurfaceVariant
                     )
                     TextButton(onClick = onCancelLyricsBatch) {
