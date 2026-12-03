@@ -49,6 +49,24 @@ jobs:
           ./gradlew :app:testDebugUnitTest --no-daemon --console=plain 2>&1 | tee test.log
 
       # Test failures as inline annotations (the Gradle log buries them).
+
+      # Re-emit the relevant Gradle lines as annotations so the cause is visible without the log.
+      - name: Surface build errors
+        if: failure()
+        shell: bash
+        run: |
+          set -uo pipefail
+          LOG="test.log"
+          [ -f "$LOG" ] || { echo "::error::$LOG missing"; exit 0; }
+          grep -nE '^e: |error: |What went wrong|Unresolved|Could not|FAILURE|Caused by:|Exception|> Task .* FAILED|Missing class|\* Try:' "$LOG" | head -n 40 || true
+          grep -E '^e: |error: |What went wrong|Unresolved|Could not|FAILURE|Caused by:|Exception|Missing class' "$LOG" \
+            | head -n 10 \
+            | while IFS= read -r line; do
+                printf -v escaped '%s' "$line"
+                escaped="${escaped//%/%25}"
+                escaped="${escaped//$'\r'/%0D}"
+                echo "::error title=unit tests::${escaped:0:450}"
+              done
       - name: Summarise
         if: always()
         shell: bash
@@ -116,6 +134,24 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:lintDebug --no-daemon --console=plain 2>&1 | tee lint.log
 
+
+      # Re-emit the relevant Gradle lines as annotations so the cause is visible without the log.
+      - name: Surface build errors
+        if: failure()
+        shell: bash
+        run: |
+          set -uo pipefail
+          LOG="lint.log"
+          [ -f "$LOG" ] || { echo "::error::$LOG missing"; exit 0; }
+          grep -nE '^e: |error: |What went wrong|Unresolved|Could not|FAILURE|Caused by:|Exception|> Task .* FAILED|Missing class|\* Try:' "$LOG" | head -n 40 || true
+          grep -E '^e: |error: |What went wrong|Unresolved|Could not|FAILURE|Caused by:|Exception|Missing class' "$LOG" \
+            | head -n 10 \
+            | while IFS= read -r line; do
+                printf -v escaped '%s' "$line"
+                escaped="${escaped//%/%25}"
+                escaped="${escaped//$'\r'/%0D}"
+                echo "::error title=lint::${escaped:0:450}"
+              done
       - name: Summarise
         if: always()
         shell: bash

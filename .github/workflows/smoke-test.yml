@@ -73,6 +73,22 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace --no-daemon --console=plain 2>&1 | tee build.log
 
+      - name: Surface build errors
+        if: failure()
+        shell: bash
+        run: |
+          set -uo pipefail
+          [ -f build.log ] || exit 0
+          grep -E '^e: |error: |What went wrong|Unresolved|Could not|FAILURE|Caused by:|Exception|Missing class|^\* Try:' build.log \
+            | head -n 12 \
+            | while IFS= read -r line; do
+                printf -v escaped '%s' "$line"
+                escaped="${escaped//%/%25}"
+                escaped="${escaped//$'\r'/%0D}"
+                echo "::error title=build::${escaped:0:450}"
+              done
+          true
+
       # The build the user is upgrading *from*: the newest commit on main whose AppDatabase is
       # still at version 2. Installing it first (then the new APK over it) runs the real
       # migration on top of real data instead of a fresh install.
