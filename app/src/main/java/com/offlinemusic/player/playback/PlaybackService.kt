@@ -86,7 +86,7 @@ class PlaybackService : MediaSessionService() {
         // If the service goes away while paused/idle (e.g. task swiped away) drop the
         // player too; while something is playing it is kept and re-adopted by the next
         // service instance.
-        releaseIfIdle()
+        releaseIfIdle(this)
         super.onDestroy()
     }
 }

@@ -36,6 +36,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Offer last session's queue (paused) before the first frame: the mini-player shows it.
+        playerViewModel.restoreQueue(applicationContext)
         setContent {
             MusicAppRoot(libraryViewModel, playerViewModel, lyricsViewModel)
         }

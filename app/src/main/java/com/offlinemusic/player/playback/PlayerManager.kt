@@ -2,6 +2,8 @@ package com.offlinemusic.player.playback
 
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -35,12 +37,14 @@ import com.offlinemusic.player.data.model.Track
 object PlayerManager {
 
     private var player: ExoPlayer? = null
+    private var appContext: Context? = null
 
     fun getOrCreatePlayer(context: Context): ExoPlayer {
         return player ?: buildPlayer(context).also { player = it }
     }
 
     private fun buildPlayer(context: Context): ExoPlayer {
+        appContext = context.applicationContext
         val built = ExoPlayer.Builder(context.applicationContext)
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -62,14 +66,66 @@ object PlayerManager {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 SoundBoost.onAudioSessionChanged(audioSessionId)
             }
+
+            /** One callback per state batch: the moment to remember the queue for next launch. */
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (events.containsAny(
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_PLAYBACK_STATE_CHANGED,
+                        Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                        Player.EVENT_TIMELINE_CHANGED,
+                        Player.EVENT_POSITION_DISCONTINUITY,
+                        Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                        Player.EVENT_REPEAT_MODE_CHANGED
+                    )
+                ) {
+                    QueueStore.save(appContext, player)
+                }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // While playing nothing else fires, so take a position snapshot now and then.
+                mainHandler.removeCallbacks(periodicSave)
+                if (isPlaying) mainHandler.postDelayed(periodicSave, QUEUE_SAVE_EVERY_MS)
+            }
         })
         return built
     }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val periodicSave: Runnable = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            if (p.isPlaying) {
+                QueueStore.save(appContext, p)
+                mainHandler.postDelayed(this, QUEUE_SAVE_EVERY_MS)
+            }
+        }
+    }
+    private const val QUEUE_SAVE_EVERY_MS = 15_000L
 
     fun playerOrNull(): Player? = player
 
     /** ExoPlayer instance (needed when reading timeline details in sync helpers). */
     fun exoPlayerOrNull(): ExoPlayer? = player
+
+    /**
+     * Puts [saved] back into the player after a fresh start: same queue, same song, same
+     * position, shuffle and repeat — prepared but *paused*, so nothing plays (and no
+     * notification appears) until the user taps ▶. False when the player already has a queue
+     * (music kept playing in the background while the app was rebuilt) or [saved] is empty.
+     */
+    fun restoreQueue(context: Context, saved: QueueStore.Saved): Boolean {
+        if (saved.tracks.isEmpty()) return false
+        val existing = player ?: getOrCreatePlayer(context)
+        if (existing.mediaItemCount > 0) return false
+        appContext = context.applicationContext
+        existing.setMediaItems(saved.tracks.map { it.toMediaItem() }, saved.index, saved.positionMs)
+        existing.shuffleModeEnabled = saved.shuffle
+        existing.repeatMode = saved.repeatMode
+        existing.prepare()
+        return true
+    }
 
     /** Reads the MediaItem metadata title/artist back out of the player timeline. */
     fun mediaMetadataAt(index: Int): MediaMetadata? {
@@ -99,10 +155,13 @@ object PlayerManager {
      * [PlaybackService.onDestroy] (e.g. the user swiped the app away while paused) so a
      * stale player is not kept alive for the lifetime of the process.
      */
-    fun releaseIfIdle() {
+    fun releaseIfIdle(context: Context) {
         val p = player ?: return
         val busy = p.isPlaying || (p.playWhenReady && p.playbackState == Player.STATE_BUFFERING)
         if (busy) return
+        // Last chance to remember the queue: nothing will fire once the player is gone.
+        mainHandler.removeCallbacks(periodicSave)
+        QueueStore.save(context, p)
         player = null
         SoundBoost.onPlayerReleased()
         runCatching { p.release() }
@@ -164,6 +223,9 @@ object PlayerManager {
             return
         }
         if (p.mediaItemCount == 0) return // nothing queued — nothing to resume
+        // A queue restored at launch (see restoreQueue) has no service yet — it brings the
+        // notification / lock-screen controls, so make sure it is running before we play.
+        startService(context)
         if (p.playbackState == Player.STATE_IDLE) {
             // After an error or stop(): re-prepare before (re)starting the current item.
             p.prepare()
@@ -199,6 +261,10 @@ fun Track.toMediaItem(): MediaItem {
         .setAlbumTitle(album)
         .apply {
             if (artworkUri != android.net.Uri.EMPTY) setArtworkUri(artworkUri)
+            // Duration and album id travel with the item so QueueStore can rebuild a Track
+            // from the player alone (the album id drives the album-artwork fallback).
+            if (durationMs > 0) setDurationMs(durationMs)
+            setExtras(android.os.Bundle().apply { putLong(QueueStore.KEY_ALBUM_ID, albumId) })
         }
         .build()
     return MediaItem.Builder()
