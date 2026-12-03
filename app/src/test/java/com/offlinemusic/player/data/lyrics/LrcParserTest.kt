@@ -8,7 +8,7 @@ import org.junit.Test
 class LrcParserTest {
 
     @Test
-    fun `plain mm:ss lines are parsed in order`() {
+    fun `plain minute-second lines are parsed in order`() {
         val lines = parseLrc("[00:01]Hello\n[00:12]World\n")
         assertEquals(listOf(LyricLine(1_000, "Hello"), LyricLine(12_000, "World")), lines)
     }
@@ -38,7 +38,7 @@ class LrcParserTest {
     }
 
     @Test
-    fun `minutes may exceed two digits and a colon or dot may separate the fraction`() {
+    fun `minutes may exceed two digits and a dot may separate the fraction`() {
         val lines = parseLrc("[100:05]a\n[00:07:5]b\n")
         assertEquals(listOf(7_500L, 6_005_000L), lines.map { it.timeMs }) // sorted by time
     }

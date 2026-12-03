@@ -34,6 +34,8 @@ import com.offlinemusic.player.data.model.Track
  *    CPU does not sleep and stall playback when the screen is off.
  *  - Audio focus and "becoming noisy" (headphones unplugged) are handled by ExoPlayer.
  */
+// Player.Listener.onAudioSessionIdChanged is marked @UnstableApi by Media3 (lint's UnsafeOptInUsageError).
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object PlayerManager {
 
     private var player: ExoPlayer? = null

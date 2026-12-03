@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
  * exists once a track is prepared, which is why [PlayerManager] forwards the player's
  * `onAudioSessionIdChanged` here instead of attaching at construction time.
  */
+// C.AUDIO_SESSION_ID_UNSET is marked @UnstableApi by Media3 (lint's UnsafeOptInUsageError).
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object SoundBoost {
     private const val TAG = "SoundBoost"
     private const val PREFS = "sound_boost"
