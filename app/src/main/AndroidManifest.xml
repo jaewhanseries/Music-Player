@@ -51,8 +51,9 @@
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
-            <!-- Legacy android.media.browse.MediaBrowserService clients (older Android Auto /
-                 Wear / Bluetooth browsers) find the same service; Media3 handles the protocol. -->
+            <!-- Lets androidx MediaBrowserCompat clients (Wear, older car/headset companions)
+                 connect: MediaSessionService answers this action with the session's legacy
+                 browser binder (no browse tree — browsing would need a MediaLibraryService). -->
             <intent-filter>
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>

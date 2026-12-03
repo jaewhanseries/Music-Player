@@ -1,0 +1,155 @@
+name: CI checks
+
+# Fast, non-APK gates: JVM unit tests and Android Lint. The emulator smoke test
+# (smoke-test.yml) exercises the built APK; this catches logic regressions in ~2 minutes.
+on:
+  push:
+    branches: [main, master, 'arena/**']
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      # The ubuntu runner image ships a complete Android SDK (ANDROID_HOME set); see build-apk.yml.
+      - name: Check Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_HOME:-}" && test -d "$ANDROID_HOME/platforms" || {
+            echo "::error::ANDROID_HOME is not set or has no platforms — this job relies on the SDK bundled with the runner image."; exit 1; }
+          echo "ANDROID_HOME = $ANDROID_HOME"
+
+      - name: Run JVM unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --no-daemon --console=plain 2>&1 | tee test.log
+
+      # Test failures as inline annotations (the Gradle log buries them).
+      - name: Summarise
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          python3 - <<'PY' || true
+          import glob, xml.etree.ElementTree as ET, os
+          total = failures = errors = skipped = 0
+          lines = []
+          for path in glob.glob("app/build/test-results/testDebugUnitTest/*.xml"):
+              root = ET.parse(path).getroot()
+              total += int(root.get("tests", 0)); failures += int(root.get("failures", 0))
+              errors += int(root.get("errors", 0)); skipped += int(root.get("skipped", 0))
+              for case in root.iter("testcase"):
+                  for kind in ("failure", "error"):
+                      for node in case.findall(kind):
+                          msg = (node.get("message") or node.text or "").strip().splitlines()
+                          lines.append(f"::error title={case.get('classname')}.{case.get('name')}::{(msg[0] if msg else kind)[:300]}")
+          for line in lines[:10]:
+              print(line)
+          summary = f"Unit tests: {total} run, {failures + errors} failed, {skipped} skipped"
+          print(f"::notice title=unit tests::{summary}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write(f"### {summary}\n")
+          if failures or errors:
+              raise SystemExit(1)
+          PY
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+
+  lint:
+    name: Android Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Check Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_HOME:-}" && test -d "$ANDROID_HOME/platforms" || {
+            echo "::error::ANDROID_HOME is not set or has no platforms — this job relies on the SDK bundled with the runner image."; exit 1; }
+          echo "ANDROID_HOME = $ANDROID_HOME"
+
+      # lintDebug fails the job on any error-severity finding (warnings are reported only).
+      - name: Run lint
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:lintDebug --no-daemon --console=plain 2>&1 | tee lint.log
+
+      - name: Summarise
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          python3 - <<'PY' || true
+          import os, xml.etree.ElementTree as ET
+          path = "app/build/reports/lint-results-debug.xml"
+          if not os.path.exists(path):
+              print("::notice title=lint::no lint report produced"); raise SystemExit(0)
+          issues = list(ET.parse(path).getroot().iter("issue"))
+          errors = [i for i in issues if i.get("severity") == "Error"]
+          warnings = [i for i in issues if i.get("severity") == "Warning"]
+          for issue in errors[:10]:
+              loc = issue.find("location")
+              where = f"{loc.get('file', '?')}:{loc.get('line', '?')}" if loc is not None else "?"
+              print(f"::error title=lint {issue.get('id')}::{where} — {(issue.get('message') or '')[:300]}")
+          summary = f"Lint: {len(errors)} errors, {len(warnings)} warnings"
+          print(f"::notice title=lint::{summary}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write(f"### {summary}\n")
+              fh.write("| Id | Severity | Where | Message |\n|---|---|---|---|\n")
+              for issue in issues:
+                  loc = issue.find("location")
+                  where = f"{loc.get('file', '?')}:{loc.get('line', '?')}" if loc is not None else "?"
+                  fh.write(f"| {issue.get('id')} | {issue.get('severity')} | {where} | {(issue.get('message') or '').replace('|', '/')}[:160] |\n")
+          if errors:
+              raise SystemExit(1)
+          PY
+
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
