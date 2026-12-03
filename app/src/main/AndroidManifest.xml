@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <!-- "Use as ringtone" (song ⋮ menu): lets the app make a song the default sound after the
+         user allows "Modify system settings"; never requested at runtime, only checked. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <!-- Lyrics: a one-time lookup on lrclib.net, cached and shown offline afterwards.
          ACCESS_NETWORK_STATE only lets background lookups avoid mobile data. -->
     <uses-permission android:name="android.permission.INTERNET" />

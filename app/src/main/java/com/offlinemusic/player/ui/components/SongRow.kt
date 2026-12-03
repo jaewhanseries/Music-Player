@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notification
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.DropdownMenu
@@ -67,7 +68,8 @@ enum class SongMenuAction {
     GO_TO_ALBUM,
     GO_TO_ARTIST,
     SHARE,
-    SONG_INFO
+    SONG_INFO,
+    SET_AS_RINGTONE
 }
 
 /**
@@ -216,6 +218,14 @@ fun SongRow(
                     onClick = {
                         menuExpanded = false
                         onMenuAction(SongMenuAction.SHARE)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Use as ringtone…") },
+                    leadingIcon = { Icon(Icons.Filled.Notification, contentDescription = null, tint = YtmSecondaryText) },
+                    onClick = {
+                        menuExpanded = false
+                        onMenuAction(SongMenuAction.SET_AS_RINGTONE)
                     }
                 )
                 HorizontalDivider()

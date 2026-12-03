@@ -13,6 +13,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import com.offlinemusic.player.ringtone.RingtoneSetter
 import androidx.annotation.RawRes
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -394,3 +399,132 @@ fun <T> ChoiceDialog(
         containerColor = YtmSurfaceElevated
     )
 }
+
+// =====================================================================================
+//  Use as ringtone / alarm / notification (song ⋮ menu)
+// =====================================================================================
+
+/** Where the ringtone flow is; each step's work runs in a LaunchedEffect so the system dialogs' callbacks only move it on. */
+private sealed interface RingtoneStep {
+    data object Choice : RingtoneStep
+    data object AskWriteConsent : RingtoneStep
+    data object Flag : RingtoneStep
+    data object AskSettingsPermission : RingtoneStep
+    data object SetDefault : RingtoneStep
+    data object OpenPicker : RingtoneStep
+    data class Done(val message: String) : RingtoneStep
+}
+
+/**
+ * Pick the kind of sound, then "Set": Android's own dialogs do the asking (file write
+ * consent on Android 11+, "Modify system settings" once, or the system sound picker). The
+ * result is reported in the dialog itself.
+ */
+@Composable
+fun RingtoneDialog(track: Track, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var kind by remember { mutableStateOf(RingtoneSetter.Kind.RINGTONE) }
+    var step by remember { mutableStateOf<RingtoneStep>(RingtoneStep.Choice) }
+    var flagged by remember { mutableStateOf(false) }
+    val kindLabel = kind.label.lowercase()
+
+    val writeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        step = if (result.resultCode == Activity.RESULT_OK) RingtoneStep.Flag else RingtoneStep.Done("Cancelled — nothing was changed")
+    }
+    val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        step = if (RingtoneSetter.canSetDefault(context)) RingtoneStep.SetDefault else RingtoneStep.OpenPicker
+    }
+    val pickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        step = if (RingtoneSetter.pickerConfirmed(result.resultCode, result.data)) {
+            RingtoneStep.Done("“${track.title}” is your $kindLabel")
+        } else {
+            RingtoneStep.Done("Cancelled — nothing was changed")
+        }
+    }
+
+    LaunchedEffect(step) {
+        when (step) {
+            RingtoneStep.AskWriteConsent -> {
+                val sender = RingtoneSetter.writeRequest(context, track.uri)
+                if (sender != null) {
+                    runCatching { writeLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
+                        .onFailure { step = RingtoneStep.Flag }
+                } else {
+                    step = RingtoneStep.Flag
+                }
+            }
+            RingtoneStep.Flag -> {
+                flagged = RingtoneSetter.flag(context, track.uri, kind)
+                step = if (RingtoneSetter.canSetDefault(context)) RingtoneStep.SetDefault else RingtoneStep.AskSettingsPermission
+            }
+            RingtoneStep.AskSettingsPermission -> {
+                runCatching { settingsLauncher.launch(RingtoneSetter.writeSettingsIntent(context)) }
+                    .onFailure { step = RingtoneStep.OpenPicker }
+            }
+            RingtoneStep.SetDefault -> {
+                step = if (RingtoneSetter.setDefault(context, kind, track.uri)) {
+                    RingtoneStep.Done("“${track.title}” is your $kindLabel")
+                } else {
+                    RingtoneStep.OpenPicker
+                }
+            }
+            RingtoneStep.OpenPicker -> {
+                val picker = RingtoneSetter.pickerIntent(context, kind, track.uri)
+                if (picker != null && (flagged || !RingtoneSetter.needsWriteRequest())) {
+                    runCatching { pickerLauncher.launch(picker) }
+                        .onFailure { step = RingtoneStep.Done(pickerFallbackText(kindLabel)) }
+                } else {
+                    step = RingtoneStep.Done(pickerFallbackText(kindLabel))
+                }
+            }
+            is RingtoneStep.Done -> Unit
+            RingtoneStep.Choice -> Unit
+        }
+    }
+
+    val message = (step as? RingtoneStep.Done)?.message
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (message != null) "Use as…" else "Use “${track.title}” as…") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (message == null) {
+                    RingtoneSetter.Kind.entries.forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(selected = option == kind, role = Role.RadioButton) { kind = option }
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(option.label, color = YtmPrimaryText, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            RadioButton(selected = option == kind, onClick = null)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Android asks you to confirm. The song file itself is not changed — only its sound category.",
+                        color = YtmTertiaryText,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                } else {
+                    Text(message, color = YtmSecondaryText, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = {
+            if (message == null) {
+                TextButton(onClick = { step = RingtoneStep.AskWriteConsent }) { Text("Set") }
+            } else {
+                TextButton(onClick = onDismiss) { Text("Done") }
+            }
+        },
+        dismissButton = {
+            if (message == null) TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+        containerColor = YtmSurfaceElevated
+    )
+}
+
+private fun pickerFallbackText(kindLabel: String): String =
+    "Your phone would not let Music set the $kindLabel itself. Choose the song under My sounds in the phone's sound settings."

@@ -69,6 +69,7 @@ import com.offlinemusic.player.ui.components.ChoiceDialog
 import com.offlinemusic.player.ui.components.EditSongInfoDialog
 import com.offlinemusic.player.ui.components.ChoiceOption
 import com.offlinemusic.player.ui.components.LegalDialog
+import com.offlinemusic.player.ui.components.RingtoneDialog
 import com.offlinemusic.player.playback.PlaybackPrefs
 import com.offlinemusic.player.ui.components.EqualizerSheet
 import com.offlinemusic.player.ui.components.LastCrashDialog
@@ -336,6 +337,8 @@ fun MusicApp(
     var legalDoc by remember { mutableStateOf<String?>(null) }
     /** Song whose info is being edited (Song info → Edit); the raw file tags are the starting point. */
     var editInfoTrack by remember { mutableStateOf<Track?>(null) }
+    /** Song being turned into a ringtone / alarm / notification sound (⋮ menu). */
+    var ringtoneTrack by remember { mutableStateOf<Track?>(null) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showCrossfadeDialog by remember { mutableStateOf(false) }
     val playbackSpeed by PlaybackPrefs.speed.collectAsStateWithLifecycle()
@@ -397,6 +400,7 @@ fun MusicApp(
             }
             SongMenuAction.SHARE -> shareTrack(context, track)
             SongMenuAction.SONG_INFO -> songInfoTrack = track
+            SongMenuAction.SET_AS_RINGTONE -> ringtoneTrack = track
         }
     }
 
@@ -931,6 +935,10 @@ fun MusicApp(
             },
             onDismiss = { songInfoTrack = null }
         )
+    }
+
+    ringtoneTrack?.let { track ->
+        RingtoneDialog(track = track, onDismiss = { ringtoneTrack = null })
     }
 
     editInfoTrack?.let { track ->
