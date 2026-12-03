@@ -90,6 +90,15 @@ object PlayerManager {
                 mainHandler.removeCallbacks(periodicSave)
                 if (isPlaying) mainHandler.postDelayed(periodicSave, QUEUE_SAVE_EVERY_MS)
             }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                // Sleep timer, "end of song" mode: ExoPlayer paused at the item's end because we
+                // asked it to (see setPauseAtEndOfCurrentItem). One-shot: switch it off again.
+                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                    built.pauseAtEndOfMediaItems = false
+                    SleepTimer.onPausedAtEndOfTrack()
+                }
+            }
         })
         return built
     }
@@ -267,6 +276,14 @@ object PlayerManager {
 
     fun setRepeatMode(mode: Int) {
         playerOrNull()?.repeatMode = mode
+    }
+
+    /**
+     * Sleep timer: pause exactly when the current song ends instead of letting the next one
+     * start (ExoPlayer's own one-item pause; the listener above turns it back off).
+     */
+    fun setPauseAtEndOfCurrentItem(enabled: Boolean) {
+        playerOrNull()?.pauseAtEndOfMediaItems = enabled
     }
 }
 

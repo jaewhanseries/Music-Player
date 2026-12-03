@@ -72,6 +72,11 @@ fun SettingsScreen(
     songCount: Int,
     isScanning: Boolean,
     onRescan: () -> Unit,
+    sleepTimerLabel: String?,
+    onSleepTimerClick: () -> Unit,
+    hideShortClips: Boolean,
+    shortClipCount: Int,
+    onToggleHideShortClips: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -109,6 +114,14 @@ fun SettingsScreen(
                 checked = soundBoostEnabled && soundBoostSupported,
                 enabled = soundBoostSupported,
                 onCheckedChange = onToggleSoundBoost
+            )
+        }
+        item {
+            ActionRow(
+                title = "Sleep timer",
+                subtitle = sleepTimerLabel ?: "Off — pause after this song or in 5 to 90 minutes",
+                enabled = true,
+                onClick = onSleepTimerClick
             )
         }
         item {
@@ -163,6 +176,18 @@ fun SettingsScreen(
 
         // ---- Library ----------------------------------------------------------
         item { SectionLabel("Library") }
+        item {
+            SwitchRow(
+                title = "Hide short clips",
+                subtitle = when {
+                    hideShortClips && shortClipCount > 0 -> "$shortClipCount ${if (shortClipCount == 1) "song" else "songs"} under 60 s hidden"
+                    shortClipCount > 0 -> "$shortClipCount ${if (shortClipCount == 1) "song" else "songs"} under 60 s in your library (ringtones, notifications, voice clips)"
+                    else -> "Songs under 60 seconds (ringtones, notifications, voice clips)"
+                },
+                checked = hideShortClips,
+                onCheckedChange = onToggleHideShortClips
+            )
+        }
         item {
             ActionRow(
                 title = "Rescan library",

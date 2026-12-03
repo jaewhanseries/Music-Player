@@ -10,6 +10,9 @@ import com.offlinemusic.player.data.db.PlaylistSongCrossRef
 import com.offlinemusic.player.data.model.Album
 import com.offlinemusic.player.data.model.Artist
 import com.offlinemusic.player.data.model.PlaylistSort
+import com.offlinemusic.player.data.model.SHORT_CLIP_MS
+import com.offlinemusic.player.data.model.shortClipCount
+import com.offlinemusic.player.data.model.withoutShortClips
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.repository.MusicRepository
 import com.offlinemusic.player.data.repository.PlaylistRepository
@@ -56,6 +59,35 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning
+
+    /** The last scan, before the short-clip filter: what [publish] serves as [tracks]. */
+    private var scanned: List<Track> = emptyList()
+
+    /** Settings → Library → Hide short clips: songs under [SHORT_CLIP_MS] leave the library. */
+    private val _hideShortClips = MutableStateFlow(prefs.getBoolean(KEY_HIDE_SHORT_CLIPS, false))
+    val hideShortClips: StateFlow<Boolean> = _hideShortClips
+
+    /** Short clips in the current scan (shown in Settings whether or not they are hidden). */
+    private val _shortClipCount = MutableStateFlow(0)
+    val shortClipCount: StateFlow<Int> = _shortClipCount
+
+    /** Serves [scanned] minus the short clips when the setting is on. */
+    private fun publish() {
+        val minMs = if (_hideShortClips.value) SHORT_CLIP_MS else 0L
+        _shortClipCount.value = shortClipCount(scanned, SHORT_CLIP_MS) { it.durationMs }
+        _tracks.value = withoutShortClips(scanned, minMs) { it.durationMs }
+    }
+
+    fun setHideShortClips(enabled: Boolean) {
+        _hideShortClips.value = enabled
+        prefs.edit().putBoolean(KEY_HIDE_SHORT_CLIPS, enabled).apply()
+        publish()
+        val n = _shortClipCount.value
+        _messages.tryEmit(
+            if (enabled) UiMessage("Short clips hidden ($n ${if (n == 1) "song" else "songs"} under 60 s)")
+            else UiMessage("Short clips shown again")
+        )
+    }
 
     private var scanGeneration = 0
 
@@ -186,7 +218,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 if (generation == scanGeneration) {
                     // Tags may have been edited since: which files carry a picture is re-probed.
                     TrackArtworkCache.clear()
-                    _tracks.value = result
+                    scanned = result
+                    publish()
                 }
             } finally {
                 if (generation == scanGeneration) _isScanning.value = false
@@ -327,5 +360,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private companion object {
         const val KEY_SORT = "sort"
+        const val KEY_HIDE_SHORT_CLIPS = "hide_short_clips"
     }
 }

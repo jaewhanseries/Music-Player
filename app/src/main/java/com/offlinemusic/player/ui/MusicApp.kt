@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,6 +56,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.collectLatest
 import com.offlinemusic.player.data.db.PlaylistEntity
+import kotlinx.coroutines.delay
 import com.offlinemusic.player.data.model.Album
 import com.offlinemusic.player.data.model.Artist
 import com.offlinemusic.player.data.model.Folder
@@ -70,7 +72,10 @@ import com.offlinemusic.player.ui.components.PlaylistEditorTarget
 import com.offlinemusic.player.ui.components.PlaylistNameDialog
 import com.offlinemusic.player.ui.components.QueueSheet
 import com.offlinemusic.player.ui.components.SongInfoDialog
+import com.offlinemusic.player.ui.components.SleepTimerChoice
+import com.offlinemusic.player.ui.components.SleepTimerDialog
 import com.offlinemusic.player.ui.components.SongMenuAction
+import com.offlinemusic.player.ui.components.rememberSleepTimerLabel
 import com.offlinemusic.player.ui.screens.AlbumDetailScreen
 import com.offlinemusic.player.ui.screens.ArtistDetailScreen
 import com.offlinemusic.player.ui.screens.FolderDetailScreen
@@ -83,6 +88,7 @@ import com.offlinemusic.player.ui.screens.SettingsScreen
 import com.offlinemusic.player.ui.theme.OfflineMusicTheme
 import com.offlinemusic.player.ui.theme.ThemeSettings
 import com.offlinemusic.player.playback.BackgroundPlayback
+import com.offlinemusic.player.playback.SleepTimer
 import com.offlinemusic.player.playback.SoundBoost
 import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
@@ -232,8 +238,25 @@ fun MusicApp(
     val lyricsWifiOnly by lyricsViewModel.wifiOnly.collectAsStateWithLifecycle()
     val soundBoostEnabled by SoundBoost.enabled.collectAsStateWithLifecycle()
     val soundBoostSupported = remember { SoundBoost.isSupported() }
+    // Sleep timer (process-wide, see playback/SleepTimer): the Now Playing clock + pill and the dialog.
+    val sleepEndsAt by SleepTimer.endsAtMs.collectAsStateWithLifecycle()
+    val sleepAfterCurrent by SleepTimer.afterCurrentTrack.collectAsStateWithLifecycle()
+    val sleepChosenMinutes by SleepTimer.chosenMinutes.collectAsStateWithLifecycle()
+    // One tick per second, only while a timed sleep timer is running.
+    val sleepNow by produceState(initialValue = System.currentTimeMillis(), key1 = sleepEndsAt != null) {
+        while (sleepEndsAt != null) {
+            value = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+    val sleepRemaining: Long? = sleepEndsAt?.let { (it - sleepNow).coerceAtLeast(0L) }
+    var showSleepTimer by rememberSaveable { mutableStateOf(false) }
+    val openSleepTimer = { showSleepTimer = true }
     // Settings → Appearance (also what MusicAppRoot reads to pick the palette).
     val themeMode by ThemeSettings.mode.collectAsStateWithLifecycle()
+    // Settings → Library → Hide short clips.
+    val hideShortClips by libraryViewModel.hideShortClips.collectAsStateWithLifecycle()
+    val shortClipCount by libraryViewModel.shortClipCount.collectAsStateWithLifecycle()
     // Lyrics belong to the song they were found for; never show another song's.
     val currentLyricsUi = currentTrack?.let { track -> lyrics?.takeIf { it.trackId == track.id } }
 
@@ -517,6 +540,11 @@ fun MusicApp(
                         songCount = tracks.size,
                         isScanning = isScanning,
                         onRescan = { libraryViewModel.refreshLibrary() },
+                        sleepTimerLabel = rememberSleepTimerLabel(sleepRemaining, sleepAfterCurrent),
+                        onSleepTimerClick = openSleepTimer,
+                        hideShortClips = hideShortClips,
+                        shortClipCount = shortClipCount,
+                        onToggleHideShortClips = { libraryViewModel.setHideShortClips(!hideShortClips) },
                         onBack = { showSettings = false }
                     )
 
@@ -662,9 +690,32 @@ fun MusicApp(
                 onQueueClick = { showQueue = true },
                 onLyricsClick = { showLyrics = true },
                 isFavorite = track.id in favoriteIds,
-                onToggleFavorite = { onToggleFavorite(track) }
+                onToggleFavorite = { onToggleFavorite(track) },
+                sleepTimerActive = SleepTimer.isActive,
+                sleepTimerLabel = rememberSleepTimerLabel(sleepRemaining, sleepAfterCurrent),
+                onSleepTimerClick = openSleepTimer
             )
         }
+    }
+
+    if (showSleepTimer) {
+        SleepTimerDialog(
+            afterCurrentTrack = sleepAfterCurrent,
+            remainingMs = sleepRemaining,
+            chosenMinutes = sleepChosenMinutes,
+            onSelect = { choice ->
+                showSleepTimer = false
+                when (choice) {
+                    SleepTimerChoice.AfterCurrentTrack -> SleepTimer.startAfterCurrentTrack()
+                    is SleepTimerChoice.Minutes -> SleepTimer.start(choice.minutes)
+                }
+            },
+            onTurnOff = {
+                SleepTimer.cancel()
+                showSleepTimer = false
+            },
+            onDismiss = { showSleepTimer = false }
+        )
     }
 
     // ---- Full-screen lyrics (fades in over Now Playing) ------------------------
