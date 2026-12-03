@@ -121,8 +121,18 @@ fun ConfirmDialog(
 }
 
 /** Read-only details of a track (path, format, size, …). */
+/**
+ * Song details. [onEdit] (when given) turns the dialog into an editor for the names — the
+ * corrections live in the app, the audio file is never modified (see [EditSongInfoDialog]).
+ */
 @Composable
-fun SongInfoDialog(track: Track, onDismiss: () -> Unit) {
+fun SongInfoDialog(
+    track: Track,
+    overridden: Boolean = false,
+    onEdit: (() -> Unit)? = null,
+    onReset: (() -> Unit)? = null,
+    onDismiss: () -> Unit
+) {
     val context = LocalContext.current
     // What the song's picture is: its own (from the file's tags) or the album's shared one.
     var artworkNote by remember(track.id) { mutableStateOf("checking…") }
@@ -148,12 +158,75 @@ fun SongInfoDialog(track: Track, onDismiss: () -> Unit) {
                 InfoLine("Folder", track.folderPath.ifBlank { "—" })
                 InfoLine("Type", track.mimeType.ifBlank { "—" })
                 InfoLine("Size", formatSize(track.sizeBytes))
+                InfoLine("File", track.dataPath.substringAfterLast('/').ifBlank { "—" })
                 InfoLine("Track ID", track.id.toString())
+                if (overridden) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Names edited in Music — the file's own tags are unchanged.",
+                        color = YtmTertiaryText,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
             }
         },
         confirmButton = {
+            if (onEdit != null) {
+                Row {
+                    if (overridden && onReset != null) {
+                        TextButton(onClick = onReset) { Text("Use file's tags", color = YtmSecondaryText) }
+                    }
+                    TextButton(onClick = onEdit) { Text("Edit") }
+                }
+            }
+        },
+        dismissButton = {
             TextButton(onClick = onDismiss) { Text("Close") }
         },
+        containerColor = YtmSurfaceElevated
+    )
+}
+
+/** Correct title / artist / album as shown in Music (and used for lyrics lookups); blank = keep the file's tag. */
+@Composable
+fun EditSongInfoDialog(
+    track: Track,
+    initialTitle: String,
+    initialArtist: String,
+    initialAlbum: String,
+    onSave: (title: String, artist: String, album: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var title by remember(track.id) { mutableStateOf(initialTitle) }
+    var artist by remember(track.id) { mutableStateOf(initialArtist) }
+    var album by remember(track.id) { mutableStateOf(initialAlbum) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit song info") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Shown in Music and used to find lyrics. The audio file itself is not changed.",
+                    color = YtmSecondaryText,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = artist, onValueChange = { artist = it }, label = { Text("Artist") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = album, onValueChange = { album = it }, label = { Text("Album") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(
+                    text = "Leave a field empty to use the file's own tag for it.",
+                    color = YtmTertiaryText,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(title, artist, album) },
+                enabled = title.isNotBlank() || artist.isNotBlank() || album.isNotBlank()
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         containerColor = YtmSurfaceElevated
     )
 }

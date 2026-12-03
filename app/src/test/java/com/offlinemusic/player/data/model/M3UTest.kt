@@ -2,6 +2,7 @@ package com.offlinemusic.player.data.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** .m3u playlists in and out: the format other music apps read and write. */
@@ -47,18 +48,20 @@ class M3UTest {
 
     @Test
     fun `encode then decode round-trips every playlist and song`() {
-        val tracks = listOf(
-            Track(1, android.net.Uri.EMPTY, "Song A", "Artist A", "Album", 100_000L, 0, "/music", 0, "", 1, dataPath = "/music/a.mp3"),
-            Track(2, android.net.Uri.EMPTY, "Song B", "Unknown Artist", "Album", 0, 0, "/music", 0, "", 1, dataPath = "/music/b.mp3")
+        val songs = listOf(
+            M3USong("/music/a.mp3", "Song A", "Artist A", 100),
+            M3USong("/music/b.mp3", "Song B", "Unknown Artist", null)
         )
-        val text = M3U.encode(listOf("Road trip" to tracks, "Favorites" to tracks.take(1)))
+        val text = M3U.encode(listOf("Road trip" to songs, "Favorites" to songs.take(1)))
         val back = M3U.decode(text, "x")
         assertEquals(listOf("Road trip", "Favorites"), back.map { it.name })
         assertEquals(listOf("/music/a.mp3", "/music/b.mp3"), back[0].songs.map { it.path })
         assertEquals("Artist A - Song A", back[0].songs[0].artist + " - " + back[0].songs[0].title)
         assertEquals(100, back[0].songs[0].durationSec)
-        assertNull(back[1].songs[0].artist) // "Unknown Artist" is not written
+        assertEquals("Artist A", back[1].songs[0].artist)
+        assertNull(back[0].songs[1].artist) // "Unknown Artist" is not written
         assertEquals("Song B", back[0].songs[1].title)
+        assertTrue(text.startsWith("#EXTM3U\n#PLAYLIST:Road trip\n"))
         assertNull(back[0].songs[1].durationSec) // unknown length written as -1
     }
 

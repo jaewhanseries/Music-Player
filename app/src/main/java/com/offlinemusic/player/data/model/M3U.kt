@@ -86,17 +86,17 @@ object M3U {
     // ---- Writing -----------------------------------------------------------------------
 
     /** Every playlist in one file, each introduced by `#PLAYLIST:<name>`, songs as `#EXTINF` + path. */
-    fun encode(playlists: List<Pair<String, List<Track>>>): String {
+    fun encode(playlists: List<Pair<String, List<M3USong>>>): String {
         val out = StringBuilder("#EXTM3U\n")
         for ((name, songs) in playlists) {
             out.append("#PLAYLIST:").append(name.replace('\n', ' ')).append('\n')
-            for (track in songs) {
-                val artist = track.artist.takeIf { it.isNotBlank() && it != "Unknown Artist" }
-                val title = track.title.ifBlank { fileNameOf(track.dataPath) }
+            for (song in songs) {
+                val artist = song.artist?.takeIf { it.isNotBlank() && it != "Unknown Artist" }
+                val title = song.title?.takeIf { it.isNotBlank() } ?: fileNameOf(song.path)
                 val label = if (artist != null) "$artist - $title" else title
-                val seconds = if (track.durationMs > 0) (track.durationMs / 1000L).toString() else "-1"
+                val seconds = song.durationSec?.takeIf { it >= 0 }?.toString() ?: "-1"
                 out.append("#EXTINF:").append(seconds).append(',').append(label.replace('\n', ' ')).append('\n')
-                out.append(track.dataPath.ifBlank { track.folderPath.ifBlank { title } }).append('\n')
+                out.append(song.path.replace('\n', ' ')).append('\n')
             }
         }
         return out.toString()

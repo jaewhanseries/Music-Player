@@ -66,6 +66,7 @@ import com.offlinemusic.player.ui.components.AddToPlaylistSheet
 import com.offlinemusic.player.R
 import com.offlinemusic.player.ui.components.ConfirmDialog
 import com.offlinemusic.player.ui.components.ChoiceDialog
+import com.offlinemusic.player.ui.components.EditSongInfoDialog
 import com.offlinemusic.player.ui.components.ChoiceOption
 import com.offlinemusic.player.ui.components.LegalDialog
 import com.offlinemusic.player.playback.PlaybackPrefs
@@ -333,6 +334,8 @@ fun MusicApp(
     var songInfoTrack by remember { mutableStateOf<Track?>(null) }
     /** "privacy" / "terms" while one of the legal texts is open (Settings → Privacy & about). */
     var legalDoc by remember { mutableStateOf<String?>(null) }
+    /** Song whose info is being edited (Song info → Edit); the raw file tags are the starting point. */
+    var editInfoTrack by remember { mutableStateOf<Track?>(null) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showCrossfadeDialog by remember { mutableStateOf(false) }
     val playbackSpeed by PlaybackPrefs.speed.collectAsStateWithLifecycle()
@@ -906,7 +909,53 @@ fun MusicApp(
     }
 
     songInfoTrack?.let { track ->
-        SongInfoDialog(track = track, onDismiss = { songInfoTrack = null })
+        val overridden = libraryViewModel.isOverridden(track.id)
+        SongInfoDialog(
+            track = track,
+            overridden = overridden,
+            onEdit = {
+                songInfoTrack = null
+                editInfoTrack = track
+            },
+            onReset = if (overridden) {
+                {
+                    libraryViewModel.clearTrackOverride(track.id)
+                    libraryViewModel.rawTrack(track.id)?.let { raw ->
+                        playerViewModel.updateTrackInfo(track.id, raw.title, raw.artist, raw.album)
+                        playerViewModel.refreshTrackInfo(raw)
+                    }
+                    songInfoTrack = null
+                }
+            } else {
+                null
+            },
+            onDismiss = { songInfoTrack = null }
+        )
+    }
+
+    editInfoTrack?.let { track ->
+        // Start from the file's own tags (what the user would want to correct), not from an
+        // earlier correction of ours.
+        val raw = libraryViewModel.rawTrack(track.id) ?: track
+        EditSongInfoDialog(
+            track = track,
+            initialTitle = raw.title,
+            initialArtist = raw.artist,
+            initialAlbum = raw.album,
+            onSave = { title, artist, album ->
+                // Blank fields fall back to the file's tags, exactly as the library will show them.
+                val updated = raw.copy(
+                    title = title.trim().ifBlank { raw.title },
+                    artist = artist.trim().ifBlank { raw.artist },
+                    album = album.trim().ifBlank { raw.album }
+                )
+                libraryViewModel.setTrackOverride(track, title, artist, album)
+                playerViewModel.updateTrackInfo(track.id, updated.title, updated.artist, updated.album)
+                playerViewModel.refreshTrackInfo(updated)
+                editInfoTrack = null
+            },
+            onDismiss = { editInfoTrack = null }
+        )
     }
 
     if (showSpeedDialog) {

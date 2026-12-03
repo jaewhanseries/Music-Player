@@ -219,6 +219,21 @@ object PlayerManager {
         runCatching { p.release() }
     }
 
+    /**
+     * Song info edited in the library: refresh the queued copies that are not the one playing
+     * (so the notification shows the corrected name when their turn comes). The current item
+     * is left alone — replacing it would re-prepare the stream.
+     */
+    fun refreshTrackInfo(track: Track) {
+        val p = player ?: return
+        val current = p.currentMediaItemIndex
+        for (index in 0 until p.mediaItemCount) {
+            if (index != current && p.getMediaItemAt(index).mediaId == track.id.toString()) {
+                runCatching { p.replaceMediaItem(index, track.toMediaItem()) }
+            }
+        }
+    }
+
     /** Playback speed (pitch preserved); remembered through [PlaybackPrefs]. */
     fun setPlaybackSpeed(speed: Float) {
         player?.setPlaybackSpeed(speed.coerceIn(0.1f, 8f))

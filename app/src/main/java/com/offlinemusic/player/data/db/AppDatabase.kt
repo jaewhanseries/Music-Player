@@ -8,13 +8,14 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [PlaylistEntity::class, PlaylistSongCrossRef::class, LyricsEntity::class],
-    version = 4,
+    entities = [PlaylistEntity::class, PlaylistSongCrossRef::class, LyricsEntity::class, TrackOverrideEntity::class],
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
     abstract fun lyricsDao(): LyricsDao
+    abstract fun trackOverrideDao(): TrackOverrideDao
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
@@ -67,13 +68,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v5: song-info edits made in the app (see [TrackOverrideEntity]). */
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `track_overrides` (" +
+                        "`trackId` INTEGER NOT NULL, `title` TEXT, `artist` TEXT, `album` TEXT, " +
+                        "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`trackId`))"
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "offline_music.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
             }
         }
     }
