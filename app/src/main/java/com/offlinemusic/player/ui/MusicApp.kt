@@ -3,6 +3,7 @@ package com.offlinemusic.player.ui
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -297,14 +298,27 @@ fun MusicApp(
             SongMenuAction.ADD_TO_PLAYLIST -> addToPlaylistTrack = track
             SongMenuAction.TOGGLE_FAVORITE -> onToggleFavorite(track)
             SongMenuAction.PLAY_NEXT -> playerViewModel.playNext(context, track)
+            SongMenuAction.ADD_TO_QUEUE -> playerViewModel.addToQueue(context, track)
+            // Go to Album / Artist push the matching page on top of wherever the menu was
+            // opened from; the BackHandlers above pop one level at a time.
+            SongMenuAction.GO_TO_ALBUM -> if (albums.any { it.id == track.albumId }) {
+                selectedAlbumId = track.albumId
+            }
+            SongMenuAction.GO_TO_ARTIST -> if (artists.any { it.name == track.artist }) {
+                selectedArtistName = track.artist
+                selectedAlbumId = 0L // same hand-off as tapping the artist on the album page
+            }
+            SongMenuAction.SHARE -> shareTrack(context, track)
             SongMenuAction.SONG_INFO -> songInfoTrack = track
         }
     }
 
+    // Album and artist pages sit above playlists (the ⋮ "Go to Album / Artist" actions open
+    // them from anywhere); the BackHandlers above pop one level at a time, deepest first.
     val screen: Screen = when {
-        selectedPlaylistId != 0L && selectedPlaylist != null -> Screen.Playlist
         selectedAlbumId != 0L && selectedAlbum != null -> Screen.Album
         selectedArtistName != null && selectedArtist != null -> Screen.Artist
+        selectedPlaylistId != 0L && selectedPlaylist != null -> Screen.Playlist
         selectedTab == 0 -> Screen.Home
         selectedTab == 1 -> Screen.Library
         else -> Screen.Search
@@ -713,5 +727,20 @@ private suspend fun showSnack(
     )
     if (result == SnackbarResult.ActionPerformed) {
         message.onAction?.invoke()
+    }
+}
+
+/**
+ * Hands the audio file to another app (share sheet). MediaStore content URIs are readable by
+ * the receiver because of FLAG_GRANT_READ_URI_PERMISSION; no file copy needed.
+ */
+private fun shareTrack(context: Context, track: Track) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = track.mimeType.ifBlank { "audio/*" }
+        putExtra(Intent.EXTRA_STREAM, track.uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    runCatching {
+        context.startActivity(Intent.createChooser(send, "Share \"${track.title}\""))
     }
 }
