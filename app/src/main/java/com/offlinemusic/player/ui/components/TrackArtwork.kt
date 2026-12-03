@@ -3,6 +3,7 @@ package com.offlinemusic.player.ui.components
 import android.net.Uri
 import android.util.LruCache
 import com.offlinemusic.player.ui.theme.YtmIcons
+import com.offlinemusic.player.ui.theme.YtmPlaceholderIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -102,7 +102,7 @@ fun TrackArtwork(
         Icon(
             imageVector = YtmIcons.MusicNote,
             contentDescription = null,
-            tint = Color(0xFF666666),
+            tint = YtmPlaceholderIcon,
             modifier = Modifier.fillMaxSize(0.5f)
         )
         if (track.artworkUri != Uri.EMPTY) {
@@ -129,7 +129,7 @@ fun PlaylistCoverGrid(
                 Icon(
                     imageVector = YtmIcons.MusicNote,
                     contentDescription = null,
-                    tint = Color(0xFF666666),
+                    tint = YtmPlaceholderIcon,
                     modifier = Modifier.fillMaxSize(0.4f)
                 )
             }

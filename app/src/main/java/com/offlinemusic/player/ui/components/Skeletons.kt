@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,11 +25,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.offlinemusic.player.ui.theme.DarkPalette
+import com.offlinemusic.player.ui.theme.LocalYtmPalette
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-private val SkeletonBase = Color(0xFF161616)
-private val SkeletonHighlight = Color(0xFF262626)
+// Base/highlight follow the theme: a shade darker / lighter than the chips colour.
+private val SkeletonBase: Color
+    @Composable
+    @ReadOnlyComposable
+    get() = if (LocalYtmPalette.current === DarkPalette) Color(0xFF161616) else Color(0xFFE9E9E9)
+
+private val SkeletonHighlight: Color
+    @Composable
+    @ReadOnlyComposable
+    get() = if (LocalYtmPalette.current === DarkPalette) Color(0xFF262626) else Color(0xFFF3F3F3)
 
 /** A shimmering placeholder block — used while the library is being scanned. */
 @Composable

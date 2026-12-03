@@ -71,6 +71,7 @@ import com.offlinemusic.player.ui.components.SongRow
 import com.offlinemusic.player.ui.components.rememberReorderDragState
 import com.offlinemusic.player.ui.components.reorderDragHandle
 import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
@@ -169,13 +170,13 @@ fun PlaylistDetailScreen(
                         onClick = onPlayAll,
                         enabled = tracksInOrder.isNotEmpty(),
                         shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(containerColor = YtmPrimaryText, contentColor = Color.Black),
+                        colors = ButtonDefaults.buttonColors(containerColor = YtmPrimaryText, contentColor = YtmBackground),
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                         modifier = Modifier.heightIn(min = 44.dp)
                     ) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = YtmBackground, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Play", color = Color.Black)
+                        Text("Play", color = YtmBackground)
                     }
                     OutlinedButton(
                         onClick = onShuffle,

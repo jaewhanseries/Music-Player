@@ -26,12 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.R
+import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
@@ -89,12 +89,12 @@ fun PermissionScreen(onRequestPermission: () -> Unit) {
         Button(
             onClick = onRequestPermission,
             shape = MaterialTheme.shapes.large,
-            colors = ButtonDefaults.buttonColors(containerColor = YtmPrimaryText, contentColor = Color.Black),
+            colors = ButtonDefaults.buttonColors(containerColor = YtmPrimaryText, contentColor = YtmBackground),
             modifier = Modifier
                 .widthIn(min = 220.dp)
                 .height(52.dp)
         ) {
-            Text("Grant permission", color = Color.Black, style = MaterialTheme.typography.labelLarge)
+            Text("Grant permission", color = YtmBackground, style = MaterialTheme.typography.labelLarge)
         }
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = {

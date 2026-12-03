@@ -38,7 +38,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,6 +54,7 @@ import com.offlinemusic.player.ui.components.TrackArtwork
 import com.offlinemusic.player.ui.pluralAlbums
 import com.offlinemusic.player.ui.pluralArtists
 import com.offlinemusic.player.ui.pluralSongs
+import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
@@ -440,13 +440,13 @@ internal fun DetailActions(enabled: Boolean, onPlayAll: () -> Unit, onShuffle: (
             onClick = onPlayAll,
             enabled = enabled,
             shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(containerColor = YtmPrimaryText, contentColor = Color.Black),
+            colors = ButtonDefaults.buttonColors(containerColor = YtmPrimaryText, contentColor = YtmBackground),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
             modifier = Modifier.heightIn(min = 44.dp)
         ) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = YtmBackground, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Play", color = Color.Black)
+            Text("Play", color = YtmBackground)
         }
         OutlinedButton(
             onClick = onShuffle,

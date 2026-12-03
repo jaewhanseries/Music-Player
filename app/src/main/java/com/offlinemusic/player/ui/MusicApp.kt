@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,6 +58,7 @@ import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Album
 import com.offlinemusic.player.data.model.Artist
 import com.offlinemusic.player.data.model.Folder
+import com.offlinemusic.player.data.model.ThemeMode
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.AddToPlaylistSheet
 import com.offlinemusic.player.ui.components.ConfirmDialog
@@ -79,6 +81,7 @@ import com.offlinemusic.player.ui.screens.PermissionScreen
 import com.offlinemusic.player.ui.screens.PlaylistDetailScreen
 import com.offlinemusic.player.ui.screens.SearchScreen
 import com.offlinemusic.player.ui.theme.OfflineMusicTheme
+import com.offlinemusic.player.ui.theme.ThemeSettings
 import com.offlinemusic.player.playback.BackgroundPlayback
 import com.offlinemusic.player.playback.SoundBoost
 import com.offlinemusic.player.ui.theme.YtmBackground
@@ -100,7 +103,10 @@ fun MusicAppRoot(
     playerViewModel: PlayerViewModel,
     lyricsViewModel: LyricsViewModel
 ) {
-    OfflineMusicTheme {
+    // Dark unless the user picked Light (or Follow system on a light-mode phone) — see ThemeSettings.
+    val themeMode by ThemeSettings.mode.collectAsStateWithLifecycle()
+    val systemDark = isSystemInDarkTheme()
+    OfflineMusicTheme(darkTheme = themeMode.isDark(systemDark)) {
         MusicApp(libraryViewModel, playerViewModel, lyricsViewModel)
         // After a crash, the next launch shows what happened (read from disk, see CrashLog).
         LastCrashDialog()

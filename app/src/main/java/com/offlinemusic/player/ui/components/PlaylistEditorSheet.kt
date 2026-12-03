@@ -45,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.state.ToggleableState
@@ -336,7 +335,7 @@ fun PlaylistEditorSheet(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = YtmPrimaryText,
-                            contentColor = Color.Black,
+                            contentColor = YtmBackground,
                             disabledContainerColor = YtmSurfaceVariant,
                             disabledContentColor = YtmTertiaryText
                         )
