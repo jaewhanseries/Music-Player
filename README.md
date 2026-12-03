@@ -8,7 +8,7 @@ headset controls, and lets you organise songs into unlimited playlists.
   used for one thing only, and only if you want it: looking up lyrics (see [Lyrics](#lyrics)).
 - **Private** — nothing is uploaded; the library and playlists never leave your phone. The lyrics
   lookup sends just the song's title, artist and length.
-- **Android 8.0+** (API 26), built for Android 17 (API 37). About 15 MB.
+- **Android 8.0+** (API 26), built for Android 17 (API 37). About 6 MB (R8-shrunk).
 - **Resumes where you left off** — the queue and the position survive the app being closed or
   killed; open it and tap ▶.
 - Every build is numbered: Home ⋮ shows **Music 1.1.0 (build N)**, so you can always tell which
