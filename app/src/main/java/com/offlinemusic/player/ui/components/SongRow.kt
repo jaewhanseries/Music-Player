@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Notification
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.DropdownMenu
@@ -222,7 +221,7 @@ fun SongRow(
                 )
                 DropdownMenuItem(
                     text = { Text("Use as ringtone…") },
-                    leadingIcon = { Icon(Icons.Filled.Notification, contentDescription = null, tint = YtmSecondaryText) },
+                    leadingIcon = { Icon(YtmIcons.Headphones, contentDescription = null, tint = YtmSecondaryText) },
                     onClick = {
                         menuExpanded = false
                         onMenuAction(SongMenuAction.SET_AS_RINGTONE)

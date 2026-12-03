@@ -236,7 +236,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     TrackArtworkCache.clear()
                     scannedRaw = result
                     overrides = edits.associateBy { it.trackId }
-                    scanned = applyOverrides(result, edits, { it.id }, { it.title }, { it.artist }, { it.album }) { t, title, artist, album -> { t, title, artist, album -> t.copy(title = title, artist = artist, album = album) } }
+                    scanned = applyOverrides(result, edits, { it.id }, { it.title }, { it.artist }, { it.album }) { t, title, artist, album -> t.copy(title = title, artist = artist, album = album) }
                     publish()
                 }
             } finally {
@@ -535,7 +535,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             )
             database.trackOverrideDao().upsert(entity)
             overrides = overrides + (track.id to entity)
-            scanned = applyOverrides(scannedRaw, overrides.values, { it.id }, { it.title }, { it.artist }, { it.album }) { t, title, artist, album -> { t, title, artist, album -> t.copy(title = title, artist = artist, album = album) } }
+            scanned = applyOverrides(scannedRaw, overrides.values, { it.id }, { it.title }, { it.artist }, { it.album }) { t, title, artist, album -> t.copy(title = title, artist = artist, album = album) }
             publish()
             _messages.tryEmit(UiMessage("Song info updated in Music (the file itself is unchanged)"))
         }
@@ -546,7 +546,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         launchSafely {
             database.trackOverrideDao().delete(trackId)
             overrides = overrides - trackId
-            scanned = applyOverrides(scannedRaw, overrides.values, { it.id }, { it.title }, { it.artist }, { it.album }) { t, title, artist, album -> { t, title, artist, album -> t.copy(title = title, artist = artist, album = album) } }
+            scanned = applyOverrides(scannedRaw, overrides.values, { it.id }, { it.title }, { it.artist }, { it.album }) { t, title, artist, album -> t.copy(title = title, artist = artist, album = album) }
             publish()
             _messages.tryEmit(UiMessage("Using the file's own tags again"))
         }
