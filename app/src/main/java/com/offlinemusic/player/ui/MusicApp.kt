@@ -65,7 +65,10 @@ import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.AddToPlaylistSheet
 import com.offlinemusic.player.R
 import com.offlinemusic.player.ui.components.ConfirmDialog
+import com.offlinemusic.player.ui.components.ChoiceDialog
+import com.offlinemusic.player.ui.components.ChoiceOption
 import com.offlinemusic.player.ui.components.LegalDialog
+import com.offlinemusic.player.playback.PlaybackPrefs
 import com.offlinemusic.player.ui.components.EqualizerSheet
 import com.offlinemusic.player.ui.components.LastCrashDialog
 import com.offlinemusic.player.ui.components.LyricsScreen
@@ -330,6 +333,10 @@ fun MusicApp(
     var songInfoTrack by remember { mutableStateOf<Track?>(null) }
     /** "privacy" / "terms" while one of the legal texts is open (Settings → Privacy & about). */
     var legalDoc by remember { mutableStateOf<String?>(null) }
+    var showSpeedDialog by remember { mutableStateOf(false) }
+    var showCrossfadeDialog by remember { mutableStateOf(false) }
+    val playbackSpeed by PlaybackPrefs.speed.collectAsStateWithLifecycle()
+    val crossfadeMs by PlaybackPrefs.crossfadeMs.collectAsStateWithLifecycle()
     var renameTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
 
@@ -599,6 +606,10 @@ fun MusicApp(
                         onOpenDuplicates = { showDuplicates = true },
                         onExportPlaylists = { libraryViewModel.exportPlaylists(it) },
                         onImportPlaylists = { libraryViewModel.importPlaylists(it) },
+                        speedLabel = PlaybackPrefs.speedLabel(playbackSpeed),
+                        onSpeedClick = { showSpeedDialog = true },
+                        crossfadeLabel = PlaybackPrefs.crossfadeLabel(crossfadeMs),
+                        onCrossfadeClick = { showCrossfadeDialog = true },
                         onOpenPrivacy = { legalDoc = "privacy" },
                         onOpenTerms = { legalDoc = "terms" },
                         onBack = { showSettings = false }
@@ -894,6 +905,30 @@ fun MusicApp(
 
     songInfoTrack?.let { track ->
         SongInfoDialog(track = track, onDismiss = { songInfoTrack = null })
+    }
+
+    if (showSpeedDialog) {
+        ChoiceDialog(
+            title = "Playback speed",
+            options = PlaybackPrefs.SPEEDS.map { speed ->
+                ChoiceOption(speed, if (speed == 1f) "Normal" else "${PlaybackPrefs.formatSpeed(speed)}×")
+            },
+            selected = playbackSpeed,
+            onSelect = { PlaybackPrefs.setSpeed(context, it) },
+            onDismiss = { showSpeedDialog = false },
+            footer = "Pitch stays the same: a slowed song does not get deeper, a faster one does not get higher."
+        )
+    }
+
+    if (showCrossfadeDialog) {
+        ChoiceDialog(
+            title = "Crossfade",
+            options = PlaybackPrefs.CROSSFADE_CHOICES_MS.map { ms -> ChoiceOption(ms, PlaybackPrefs.crossfadeLabel(ms)) },
+            selected = crossfadeMs,
+            onSelect = { PlaybackPrefs.setCrossfade(context, it) },
+            onDismiss = { showCrossfadeDialog = false },
+            footer = "The last seconds of a song overlap the first seconds of the next one. Takes effect from the next song."
+        )
     }
 
     legalDoc?.let { doc ->

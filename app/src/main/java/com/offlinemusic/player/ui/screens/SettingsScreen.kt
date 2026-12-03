@@ -78,6 +78,10 @@ fun SettingsScreen(
     onRescan: () -> Unit,
     sleepTimerLabel: String?,
     onSleepTimerClick: () -> Unit,
+    speedLabel: String,
+    onSpeedClick: () -> Unit,
+    crossfadeLabel: String,
+    onCrossfadeClick: () -> Unit,
     hideShortClips: Boolean,
     shortClipCount: Int,
     onToggleHideShortClips: () -> Unit,
@@ -153,6 +157,22 @@ fun SettingsScreen(
                 subtitle = sleepTimerLabel ?: "Off — pause after this song or in 5 to 90 minutes",
                 enabled = true,
                 onClick = onSleepTimerClick
+            )
+        }
+        item {
+            ActionRow(
+                title = "Playback speed",
+                subtitle = if (speedLabel == "Normal") "Normal — pitch stays the same at any speed" else "$speedLabel — pitch stays the same",
+                enabled = true,
+                onClick = onSpeedClick
+            )
+        }
+        item {
+            ActionRow(
+                title = "Crossfade",
+                subtitle = if (crossfadeLabel == "Off") "Off — each song starts when the previous one ends" else "$crossfadeLabel — songs blend into each other",
+                enabled = true,
+                onClick = onCrossfadeClick
             )
         }
         item {
