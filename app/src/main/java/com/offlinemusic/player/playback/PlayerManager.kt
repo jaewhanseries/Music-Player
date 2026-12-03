@@ -10,8 +10,10 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.ExoPlayer
 import com.offlinemusic.player.data.model.Track
+import com.offlinemusic.player.widget.MusicWidget
 
 /**
  * Single shared ExoPlayer instance.
@@ -62,6 +64,11 @@ object PlayerManager {
             .setSeekBackIncrementMs(10_000L)
             .setSeekForwardIncrementMs(10_000L)
             .build()
+        // Speed and crossfade are player settings (Settings → Playback), restored here so they
+        // apply to a freshly built player exactly as to the one the user changed them on.
+        PlaybackPrefs.load(context)
+        built.setPlaybackSpeed(PlaybackPrefs.speed.value)
+        Crossfade.configure(context, PlaybackPrefs.crossfadeMs.value)
         // The sound boost attaches to the audio session, which only exists once a track is
         // prepared — so listen for it rather than attaching here.
         built.addListener(object : Player.Listener {
@@ -77,12 +84,29 @@ object PlayerManager {
                 // While playing nothing else fires, so take a position snapshot now and then.
                 mainHandler.removeCallbacks(periodicSave)
                 if (isPlaying) mainHandler.postDelayed(periodicSave, QUEUE_SAVE_EVERY_MS)
+                Crossfade.onPlayingChanged(isPlaying)
+                appContext?.let { MusicWidget.update(it) }
                 // A song counts as played the first moment it actually makes sound — not on
                 // pause/resume, and not for a queue that was merely restored (paused) at launch.
-                if (isPlaying && !countedCurrent) {
-                    countedCurrent = true
-                    built.currentMediaItem?.mediaId?.toLongOrNull()?.let { PlayHistoryStore.record(it) }
-                }
+                if (isPlaying) countPlayed(built)
+            }
+
+            /** Records the current item once per item: on its first "playing" moment. */
+            fun countPlayed(p: Player) {
+                if (countedCurrent || !p.isPlaying) return
+                countedCurrent = true
+                p.currentMediaItem?.mediaId?.toLongOrNull()?.let { PlayHistoryStore.record(it) }
+            }
+
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                // Queue edited (songs added / removed / reordered): an overlap may be fading
+                // in a song that is no longer next; drop it and let the watch restart.
+                Crossfade.onTimelineChanged()
+            }
+
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                // Our own hand-off seek during a crossfade has landed: swap the players over.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) Crossfade.onSeekFinished()
             }
 
             /** One callback per state batch: the moment to remember the queue for next launch. */
@@ -103,12 +127,17 @@ object PlayerManager {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 countedCurrent = false
-                // Sleep timer, "end of song" mode: if the end-of-track watch somehow missed the
-                // last second, stop here instead of letting the next song play.
+                Crossfade.onTransition(reason)
+                appContext?.let { MusicWidget.update(it) }
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
                     reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
                 ) {
+                    // Sleep timer, "end of song" mode: if the end-of-track watch somehow missed the
+                    // last second, stop here instead of letting the next song play.
                     SleepTimer.onTrackTransitioned()
+                    // Gapless auto-advance keeps `isPlaying` true, so onIsPlayingChanged does not
+                    // fire for the next song — count it here (no-op if it is not playing yet).
+                    countPlayed(built)
                 }
             }
         })
@@ -186,11 +215,43 @@ object PlayerManager {
         // Last chance to remember the queue: nothing will fire once the player is gone.
         mainHandler.removeCallbacks(periodicSave)
         QueueStore.save(context, p)
+        // Still shows the last song (paused) now that the player is about to go away.
+        MusicWidget.update(context)
         player = null
         SoundBoost.onPlayerReleased()
         SoundEqualizer.onPlayerReleased()
+        Crossfade.release()
         runCatching { p.release() }
     }
+
+    /**
+     * Song info edited in the library: refresh the queued copies that are not the one playing
+     * (so the notification shows the corrected name when their turn comes). The current item
+     * is left alone — replacing it would re-prepare the stream.
+     */
+    fun refreshTrackInfo(track: Track) {
+        val p = player ?: return
+        val current = p.currentMediaItemIndex
+        for (index in 0 until p.mediaItemCount) {
+            if (index != current && p.getMediaItemAt(index).mediaId == track.id.toString()) {
+                runCatching { p.replaceMediaItem(index, track.toMediaItem()) }
+            }
+        }
+    }
+
+    /** Playback speed (pitch preserved); remembered through [PlaybackPrefs]. */
+    fun setPlaybackSpeed(speed: Float) {
+        player?.setPlaybackSpeed(speed.coerceIn(0.1f, 8f))
+    }
+
+    /** The silent second player a crossfade fades the next song in on (see [Crossfade]). */
+    internal fun fadePlayer(): ExoPlayer? {
+        val main = player ?: return null
+        val context = appContext ?: return null
+        return Crossfade.obtainFadePlayer(context, main)
+    }
+
+    internal fun releaseFadePlayer() = Crossfade.release()
 
     fun playQueue(
         context: Context,

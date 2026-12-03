@@ -38,12 +38,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.offlinemusic.player.data.model.M3U
 import com.offlinemusic.player.data.model.PlaylistBackup
 import com.offlinemusic.player.data.model.ThemeMode
 import com.offlinemusic.player.playback.BackgroundStatus
 import com.offlinemusic.player.ui.components.BackgroundPlaybackCard
 import com.offlinemusic.player.ui.pluralSongs
-import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
 import com.offlinemusic.player.ui.theme.YtmSuccess
@@ -78,6 +79,10 @@ fun SettingsScreen(
     onRescan: () -> Unit,
     sleepTimerLabel: String?,
     onSleepTimerClick: () -> Unit,
+    speedLabel: String,
+    onSpeedClick: () -> Unit,
+    crossfadeLabel: String,
+    onCrossfadeClick: () -> Unit,
     hideShortClips: Boolean,
     shortClipCount: Int,
     onToggleHideShortClips: () -> Unit,
@@ -91,6 +96,10 @@ fun SettingsScreen(
     onOpenDuplicates: () -> Unit,
     onExportPlaylists: (Uri) -> Unit,
     onImportPlaylists: (Uri) -> Unit,
+    onExportM3u: (Uri) -> Unit,
+    onImportM3u: (Uri) -> Unit,
+    onOpenPrivacy: () -> Unit,
+    onOpenTerms: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -101,6 +110,13 @@ fun SettingsScreen(
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) onImportPlaylists(uri) }
+    // .m3u: the playlist format other music apps read and write.
+    val exportM3uLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("audio/x-mpegurl")
+    ) { uri -> if (uri != null) onExportM3u(uri) }
+    val importM3uLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) onImportM3u(uri) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp)
@@ -151,6 +167,22 @@ fun SettingsScreen(
                 subtitle = sleepTimerLabel ?: "Off — pause after this song or in 5 to 90 minutes",
                 enabled = true,
                 onClick = onSleepTimerClick
+            )
+        }
+        item {
+            ActionRow(
+                title = "Playback speed",
+                subtitle = if (speedLabel == "Normal") "Normal — pitch stays the same at any speed" else "$speedLabel — pitch stays the same",
+                enabled = true,
+                onClick = onSpeedClick
+            )
+        }
+        item {
+            ActionRow(
+                title = "Crossfade",
+                subtitle = if (crossfadeLabel == "Off") "Off — each song starts when the previous one ends" else "$crossfadeLabel — songs blend into each other",
+                enabled = true,
+                onClick = onCrossfadeClick
             )
         }
         item {
@@ -243,6 +275,22 @@ fun SettingsScreen(
         }
         item {
             ActionRow(
+                title = "Export as .m3u",
+                subtitle = if (playlistCount == 0) "No playlists yet" else "For other music apps — every playlist in one .m3u8 file",
+                enabled = playlistCount > 0,
+                onClick = { exportM3uLauncher.launch(M3U.fileName()) }
+            )
+        }
+        item {
+            ActionRow(
+                title = "Import .m3u",
+                subtitle = "Playlists from other music apps (.m3u / .m3u8) — songs matched by file name, path and tags",
+                enabled = true,
+                onClick = { importM3uLauncher.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/x-mpegurl", "application/vnd.apple.mpegurl", "text/plain", "application/octet-stream", "*/*")) }
+            )
+        }
+        item {
+            ActionRow(
                 title = "Clear play history",
                 subtitle = if (playedCount == 0) "Nothing played yet — Recently played and Most played on Home fill up as you listen"
                 else "$playedCount ${if (playedCount == 1) "song" else "songs"} played so far — clears Recently played and Most played on Home",
@@ -263,6 +311,33 @@ fun SettingsScreen(
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = YtmTertiaryText)
                     }
                 }
+            )
+        }
+
+        // ---- Privacy & about ---------------------------------------------------
+        item { SectionLabel("Privacy & about") }
+        item {
+            ActionRow(
+                title = "Privacy policy",
+                subtitle = "What Music reads on your phone and what leaves it (nothing but lyric lookups)",
+                enabled = true,
+                onClick = onOpenPrivacy
+            )
+        }
+        item {
+            ActionRow(
+                title = "Terms of use",
+                subtitle = "Plain-language terms: as-is, your own files, lyrics from LRCLIB",
+                enabled = true,
+                onClick = onOpenTerms
+            )
+        }
+        item {
+            InfoRow(
+                title = "What Music can access",
+                subtitle = "Music & audio permission: the songs on this phone. Notifications: playback controls. " +
+                    "Internet: only to look up lyrics on lrclib.net when you ask. No account, no ads, no analytics, " +
+                    "no tracking — and no SDKs beyond AndroidX, Media3, Room and Coil."
             )
         }
 
@@ -394,7 +469,7 @@ private fun BatchProgress(batch: LyricsBatchState, onCancel: () -> Unit) {
         LinearProgressIndicator(
             progress = { if (batch.total == 0) 0f else batch.done.toFloat() / batch.total },
             modifier = Modifier.fillMaxWidth(),
-            color = YtmAccent,
+            color = YtmAccentText,
             trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
         TextButton(onClick = onCancel) { Text("Cancel", color = YtmPrimaryText) }

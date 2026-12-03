@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -63,7 +64,16 @@ import com.offlinemusic.player.data.model.Folder
 import com.offlinemusic.player.data.model.findDuplicates
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.AddToPlaylistSheet
+import com.offlinemusic.player.R
 import com.offlinemusic.player.ui.components.ConfirmDialog
+import com.offlinemusic.player.ui.components.ChoiceDialog
+import com.offlinemusic.player.ui.components.EditSongInfoDialog
+import com.offlinemusic.player.ui.components.ChoiceOption
+import com.offlinemusic.player.data.tags.TagEditor
+import com.offlinemusic.player.data.tags.TagWriteController
+import com.offlinemusic.player.ui.components.LegalDialog
+import com.offlinemusic.player.ui.components.RingtoneDialog
+import com.offlinemusic.player.playback.PlaybackPrefs
 import com.offlinemusic.player.ui.components.EqualizerSheet
 import com.offlinemusic.player.ui.components.LastCrashDialog
 import com.offlinemusic.player.ui.components.LyricsScreen
@@ -326,6 +336,43 @@ fun MusicApp(
     var editorTarget by remember { mutableStateOf<PlaylistEditorTarget?>(null) }
     var addToPlaylistTrack by remember { mutableStateOf<Track?>(null) }
     var songInfoTrack by remember { mutableStateOf<Track?>(null) }
+    /** "privacy" / "terms" while one of the legal texts is open (Settings → Privacy & about). */
+    var legalDoc by remember { mutableStateOf<String?>(null) }
+    /** Song whose info is being edited (Song info → Edit); the raw file tags are the starting point. */
+    var editInfoTrack by remember { mutableStateOf<Track?>(null) }
+    // Song info → "Also update the file's tags": the system's consent question, then the write
+    // on a background thread (TagEditor). One write at a time; results arrive as snackbars.
+    val tagWriteController = remember(context) {
+        TagWriteController(context) { _, outcome ->
+            when (outcome) {
+                TagEditor.Outcome.WRITTEN -> {
+                    libraryViewModel.notify(UiMessage("Tags written to the file. Other apps see them once Android has re-read it."))
+                    libraryViewModel.refreshLibrary()
+                }
+                TagEditor.Outcome.CANCELLED ->
+                    libraryViewModel.notify(UiMessage("The file was not changed — the names are saved in Music only."))
+                TagEditor.Outcome.UNSUPPORTED_TAG ->
+                    libraryViewModel.notify(UiMessage("This file's tags are in a form Music can't safely edit — the names are saved in Music only.", isError = true))
+                TagEditor.Outcome.WRITE_FAILED ->
+                    libraryViewModel.notify(UiMessage("Music was not allowed to change the file — the names are saved in Music only.", isError = true))
+                TagEditor.Outcome.NOT_MP3 -> Unit
+            }
+        }
+    }
+    val tagWriteConsent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        tagWriteController.onConsentResult(result.resultCode == Activity.RESULT_OK)
+    }
+    // The controller asks for consent through the activity-result launcher, which only exists
+    // after the controller here; wiring it once per composition keeps the two in step.
+    SideEffect {
+        tagWriteController.requestConsent = { sender -> tagWriteConsent.launch(IntentSenderRequest.Builder(sender).build()) }
+    }
+    /** Song being turned into a ringtone / alarm / notification sound (⋮ menu). */
+    var ringtoneTrack by remember { mutableStateOf<Track?>(null) }
+    var showSpeedDialog by remember { mutableStateOf(false) }
+    var showCrossfadeDialog by remember { mutableStateOf(false) }
+    val playbackSpeed by PlaybackPrefs.speed.collectAsStateWithLifecycle()
+    val crossfadeMs by PlaybackPrefs.crossfadeMs.collectAsStateWithLifecycle()
     var renameTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
 
@@ -383,6 +430,7 @@ fun MusicApp(
             }
             SongMenuAction.SHARE -> shareTrack(context, track)
             SongMenuAction.SONG_INFO -> songInfoTrack = track
+            SongMenuAction.SET_AS_RINGTONE -> ringtoneTrack = track
         }
     }
 
@@ -595,6 +643,14 @@ fun MusicApp(
                         onOpenDuplicates = { showDuplicates = true },
                         onExportPlaylists = { libraryViewModel.exportPlaylists(it) },
                         onImportPlaylists = { libraryViewModel.importPlaylists(it) },
+                        onExportM3u = { libraryViewModel.exportM3u(it) },
+                        onImportM3u = { libraryViewModel.importM3u(it) },
+                        speedLabel = PlaybackPrefs.speedLabel(playbackSpeed),
+                        onSpeedClick = { showSpeedDialog = true },
+                        crossfadeLabel = PlaybackPrefs.crossfadeLabel(crossfadeMs),
+                        onCrossfadeClick = { showCrossfadeDialog = true },
+                        onOpenPrivacy = { legalDoc = "privacy" },
+                        onOpenTerms = { legalDoc = "terms" },
                         onBack = { showSettings = false }
                     )
 
@@ -887,7 +943,100 @@ fun MusicApp(
     }
 
     songInfoTrack?.let { track ->
-        SongInfoDialog(track = track, onDismiss = { songInfoTrack = null })
+        val overridden = libraryViewModel.isOverridden(track.id)
+        SongInfoDialog(
+            track = track,
+            overridden = overridden,
+            onEdit = {
+                songInfoTrack = null
+                editInfoTrack = track
+            },
+            onReset = if (overridden) {
+                {
+                    libraryViewModel.clearTrackOverride(track.id)
+                    libraryViewModel.rawTrack(track.id)?.let { raw ->
+                        playerViewModel.updateTrackInfo(track.id, raw.title, raw.artist, raw.album)
+                        playerViewModel.refreshTrackInfo(raw)
+                    }
+                    songInfoTrack = null
+                }
+            } else {
+                null
+            },
+            onDismiss = { songInfoTrack = null }
+        )
+    }
+
+    ringtoneTrack?.let { track ->
+        RingtoneDialog(track = track, onDismiss = { ringtoneTrack = null })
+    }
+
+    editInfoTrack?.let { track ->
+        // Start from the file's own tags (what the user would want to correct), not from an
+        // earlier correction of ours.
+        val raw = libraryViewModel.rawTrack(track.id) ?: track
+        EditSongInfoDialog(
+            track = track,
+            initialTitle = raw.title,
+            initialArtist = raw.artist,
+            initialAlbum = raw.album,
+            canWriteFile = TagEditor.supported() && TagEditor.isMp3(raw.mimeType, raw.dataPath),
+            onSave = { title, artist, album, writeFile ->
+                // Blank fields fall back to the file's tags, exactly as the library will show them.
+                val updated = raw.copy(
+                    title = title.trim().ifBlank { raw.title },
+                    artist = artist.trim().ifBlank { raw.artist },
+                    album = album.trim().ifBlank { raw.album }
+                )
+                libraryViewModel.setTrackOverride(track, title, artist, album)
+                playerViewModel.updateTrackInfo(track.id, updated.title, updated.artist, updated.album)
+                playerViewModel.refreshTrackInfo(updated)
+                editInfoTrack = null
+                // Blank = keep the file's own tag for that field, exactly as in Music's lists.
+                if (writeFile) {
+                    tagWriteController.start(
+                        track,
+                        title.trim().ifBlank { null },
+                        artist.trim().ifBlank { null },
+                        album.trim().ifBlank { null }
+                    )
+                }
+            },
+            onDismiss = { editInfoTrack = null }
+        )
+    }
+
+    if (showSpeedDialog) {
+        ChoiceDialog(
+            title = "Playback speed",
+            options = PlaybackPrefs.SPEEDS.map { speed ->
+                ChoiceOption(speed, if (speed == 1f) "Normal" else "${PlaybackPrefs.formatSpeed(speed)}×")
+            },
+            selected = playbackSpeed,
+            onSelect = { PlaybackPrefs.setSpeed(context, it) },
+            onDismiss = { showSpeedDialog = false },
+            footer = "Pitch stays the same: a slowed song does not get deeper, a faster one does not get higher."
+        )
+    }
+
+    if (showCrossfadeDialog) {
+        ChoiceDialog(
+            title = "Crossfade",
+            options = PlaybackPrefs.CROSSFADE_CHOICES_MS.map { ms -> ChoiceOption(ms, PlaybackPrefs.crossfadeLabel(ms)) },
+            selected = crossfadeMs,
+            onSelect = { PlaybackPrefs.setCrossfade(context, it) },
+            onDismiss = { showCrossfadeDialog = false },
+            footer = "The last seconds of a song overlap the first seconds of the next one. Takes effect from the next song."
+        )
+    }
+
+    legalDoc?.let { doc ->
+        val privacy = doc == "privacy"
+        LegalDialog(
+            title = if (privacy) "Privacy policy" else "Terms of use",
+            markdownRes = if (privacy) R.raw.privacy_policy else R.raw.terms_of_service,
+            onDismiss = { legalDoc = null }
+        )
     }
 
     if (showQueue) {

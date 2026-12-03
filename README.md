@@ -11,7 +11,7 @@ headset controls, and lets you organise songs into unlimited playlists.
 - **Android 8.0+** (API 26), built for Android 17 (API 37). About 6 MB (R8-shrunk).
 - **Resumes where you left off** — the queue and the position survive the app being closed or
   killed; open it and tap ▶.
-- Every build is numbered: Home ⋮ shows **Music 1.1.0 (build N)**, so you can always tell which
+- Every build is numbered: Home ⋮ shows **Music 1.2.0 (build N)**, so you can always tell which
   build is on the phone.
 - **Dark or light** — YouTube-Music-style dark by default; Settings → *Appearance* switches to a
   light look or follows the phone's system setting.
@@ -121,8 +121,23 @@ The app needs to read the audio files on the phone:
   Favorites**, **Play Next** (inserts the song right after the current one), **Add to Queue**
   (puts it at the end), **Go to Album**, **Go to Artist** (open that song's album or artist page
   from wherever you are — back returns you to the list), **Share** (sends the audio file to
-  another app through the system share sheet) and **Song Info** (title, artist, album,
-  duration, folder, file size).
+  another app through the system share sheet), **Song Info** (title, artist, album,
+  duration, folder, file size — **Edit** corrects the title / artist / album) and **Use as
+  ringtone…** (see below).
+- **Correcting a song's name:** **Song Info → Edit** changes the title / artist / album as
+  Music shows them and uses them to find lyrics; the change is kept on the phone and can be
+  undone with **Use the file's tags again**. For MP3s on Android 10+ the dialog also offers
+  **Also update the file's tags**, which writes the names into the MP3's own ID3 tag (other
+  players then show them too). Android asks you to allow the change to the file; a tag Music
+  can't read safely is left untouched and only Music's copy changes.
+- **Use as ringtone…** (song ⋮) — pick **Ringtone**, **Alarm** or **Notification sound**, then
+  **Set**. Android's own dialogs do the asking: once to let Music flag the file as that kind of
+  sound, and once (*Modify system settings*) to make it the default; if you decline, the
+  system's sound picker opens with the song pre-selected. The audio file is never modified.
+- **Home-screen widget** — long-press your home screen → **Widgets** → **Music**: artwork,
+  title and artist, ⏮ / ⏯ / ⏭ that control the same player as the app. Before Music has
+  started it shows the last played song and its buttons open the app. It follows the app's
+  theme (Settings → Appearance).
 - **Favorites (♥):** tap the heart on a song row, next to the title in Now Playing, or use
   ⋮ → *Add to Favorites*. Your liked songs live in the built-in **Favorites** playlist (top of
   *Playlists* and first tile under *Your playlists* on Home). Tap a filled heart to unlike — the
@@ -236,10 +251,11 @@ there is nothing to save.
 | Section | What you can change |
 |---|---|
 | **Appearance** | **Follow system** (default — dark when the phone is in dark mode), **Dark**, **Light**. The whole app, including the status bar, switches at once. |
-| **Playback** | **Sound boost (2×)** — see above. **Equalizer** — see above (shows *Off*, the preset name or *Not supported on this phone*). **Sleep timer** — see above (shows the remaining time while one runs). **Keep music playing in the background** — the same check as the Home card: a green tick when notifications and battery settings are fine, otherwise the **Allow / Unrestrict** buttons and your phone brand's steps. |
+| **Playback** | **Sound boost (2×)** — see above. **Equalizer** — see above (shows *Off*, the preset name or *Not supported on this phone*). **Playback speed** — *Normal*, 0.75×, 0.5×, 1.25×, 1.5× or 2× (pitch stays the same; remembered). **Crossfade** — *Off* (default), 3, 5 or 10 seconds: the next song starts while the current one fades out. **Sleep timer** — see above (shows the remaining time while one runs). **Keep music playing in the background** — the same check as the Home card: a green tick when notifications and battery settings are fine, otherwise the **Allow / Unrestrict** buttons and your phone brand's steps. |
 | **Lyrics** | **Find lyrics when a song plays**, **Lyrics over mobile data**, and **Get lyrics for all songs** with progress and **Cancel**. |
-| **Library** | **Hide short clips** — see above. **Find duplicates**, **Export playlists**, **Import playlists** — see above. **Clear play history** — empties *Recently played* / *Most played*. **Rescan library** — re-reads the songs on the phone (same as **⟳** on Home); shows how many songs the library has. |
-| footer | The build number (**Music 1.1.0 (build N)**) and a reminder that songs never leave the phone. |
+| **Library** | **Hide short clips** — see above. **Find duplicates**, **Export playlists**, **Import playlists**, **Export as .m3u**, **Import .m3u** — see above. **Clear play history** — empties *Recently played* / *Most played*. **Rescan library** — re-reads the songs on the phone (same as **⟳** on Home); shows how many songs the library has. |
+| **Privacy & about** | **What Music can access** (the honest list: music files, and title / artist / length sent to lrclib.net only when you ask for lyrics), **Privacy policy** and **Terms of service** — the full texts, readable in the app. |
+| footer | The build number (**Music 1.2.0 (build N)**) and a reminder that songs never leave the phone. |
 
 The Home **⋮** menu keeps its quick entries (*Get lyrics for all songs*, *Find lyrics when a
 song plays*, *Lyrics over mobile data*, *Sound boost (2×)* and the build number) — they are the
@@ -289,6 +305,13 @@ same switches, shown in both places.
 | Hide ringtones and short clips | Home → ⋮ → **Settings** → *Library* → **Hide short clips** |
 | Find the same song twice | Home → ⋮ → **Settings** → *Library* → **Find duplicates** → bin on the copy you don't want (Android asks you to confirm) |
 | Move my playlists to another phone | **Settings** → *Library* → **Export playlists** → save the file; on the other phone **Import playlists** |
+| Use my playlists in another music app | **Settings** → *Library* → **Export as .m3u** (one `.m3u8` file, every playlist as a section) — **Import .m3u** reads such files back |
+| Slow a song down / speed it up | Home → ⋮ → **Settings** → *Playback* → **Playback speed** |
+| Blend one song into the next | Home → ⋮ → **Settings** → *Playback* → **Crossfade** → 3, 5 or 10 seconds |
+| Make a song my ringtone or alarm | Song ⋮ → **Use as ringtone…** → pick the kind → **Set** |
+| Control Music from the home screen | Add the **Music** widget (long-press home screen → **Widgets**) |
+| Fix a misspelled title / artist / album | Song ⋮ → **Song Info** → **Edit** (MP3: switch on **Also update the file's tags** to change the file too) |
+| Read the privacy policy or terms | Home → ⋮ → **Settings** → *Privacy & about* |
 | See what I played recently / most | Home tab → *Recently played* / *Most played* (once there is history) |
 
 ---
@@ -374,8 +397,43 @@ same switches, shown in both places.
   tab on a scrollable tab row; the folder page offers Play / Shuffle and the full ⋮ menu.
 - **Song menu** — Add to Playlist, Favorites, Play Next, Add to Queue, Go to Album, Go to Artist,
   Share (MediaStore content URI + `FLAG_GRANT_READ_URI_PERMISSION` through the system share
-  sheet), Song Info. Go to Album / Artist open the existing pages on top of any list; the
+  sheet), Song Info (with Edit), Use as ringtone…. Go to Album / Artist open the existing pages on top of any list; the
   back gesture pops one level at a time.
+- **Playback speed and crossfade** (`playback/PlaybackPrefs`, `playback/Crossfade`) — speed
+  0.5×–2× through `ExoPlayer.setPlaybackSpeed` (pitch unchanged, remembered); optional 3 / 5 /
+  10 s crossfade: a second ExoPlayer (no audio focus, volume 0) starts the next item during
+  the last N seconds and equal-power gains move between the two; the main player then seeks
+  to the fade position and continues alone. `PlaybackPrefsTest` / `CrossfadeTest`.
+- **Sleep timer fade-out** — both timer modes fade the volume to zero over the last 4 seconds
+  before pausing, so the song doesn't cut off.
+- **Use as ringtone / alarm / notification** (`ringtone/RingtoneSetter`) — public APIs only:
+  `MediaStore.createWriteRequest` consent on Android 11+, the file's MediaStore row flagged
+  `IS_RINGTONE` / `IS_ALARM` / `IS_NOTIFICATION`, `RingtoneManager.setActualDefaultRingtoneUri`
+  when *Modify system settings* is allowed (`WRITE_SETTINGS` declared, checked — never
+  requested at runtime), otherwise the system ringtone picker with the song pre-selected.
+- **Home-screen widget** (`widget/MusicWidget`, `res/layout/music_widget.xml`) — plain
+  `RemoteViews` (no widget library): artwork, title / artist, previous / play-pause / next;
+  buttons arrive as broadcasts and drive the process-wide player; refreshed by `PlayerManager`
+  on every song and play-state change; two glyph sets and backgrounds for the dark / light theme.
+- **Song-info edits and tag editing** (`data/db/TrackOverride`, `data/tags/Id3`,
+  `data/tags/TagEditor`) — Song Info → Edit stores corrected names in Room (DB v5,
+  `track_overrides`) and applies them over every list; **Also update the file's tags** writes
+  them into the MP3's ID3v2.2/2.3/2.4 tag (only the title / artist / album frames are
+  replaced, everything else is kept byte-for-byte, ID3v1 updated when present, compressed or
+  damaged tags refused) after the system's `createWriteRequest` / `RecoverableSecurityException`
+  consent, then asks MediaStore to re-read the file. `TrackOverrideTest`, `Id3Test`.
+- **M3U playlists** (`data/model/M3U`) — Settings → Library **Export as .m3u** writes one
+  `.m3u8` with a `#PLAYLIST:` section per playlist and `#EXTINF` lines; **Import .m3u** reads
+  `.m3u` / `.m3u8` from other apps (BOM, back-slashes, Windows drive letters and
+  `content://media` paths accepted) and matches songs by content id, path, file name + length,
+  then title + artist. `M3UTest`.
+- **Privacy policy, terms of service and the data-access list** (`res/raw/*.md`, Settings →
+  *Privacy & about*) — plain-language texts rendered in the app by `LegalDialog`; "What Music
+  can access" states exactly what the app reads and the single network call it makes.
+- **Accessibility** — every icon-only control has a content description (favourite, ⋮,
+  play / pause, queue remove, clear search…), decorative icons are hidden from TalkBack, switch
+  rows expose on/off state, and section and sheet titles are headings so TalkBack can jump
+  between them; the palette meets WCAG AA contrast in both themes.
 - **Rescan** from the Home tab — re-queries MediaStore instantly; playlists (stored by MediaStore
   track ID) are never lost. A scan never blocks the UI: the previous library stays visible and a
   thin indicator shows progress.
@@ -423,14 +481,16 @@ same switches, shown in both places.
   skeleton loading, crossfade screen transitions, full-screen Now Playing with blurred artwork
   backdrop and scrubber.
 - **Settings screen** — `ui/screens/SettingsScreen`: theme, sound boost, equalizer, sleep
-  timer, background-playback status (reusing `BackgroundPlaybackCard`), lyrics switches and batch
-  progress, hide short clips, find duplicates, playlist export / import, clear play history,
-  rescan, build number. Reached from Home ⋮; pushed like the other pages with its own back
+  timer, playback speed, crossfade, background-playback status (reusing `BackgroundPlaybackCard`),
+  lyrics switches and batch progress, hide short clips, find duplicates, playlist export / import
+  (.json and .m3u), clear play history, rescan, privacy policy / terms / data-access list,
+  build number. Reached from Home ⋮; pushed like the other pages with its own back
   handling.
 - **Sleep timer** (`playback/SleepTimer`) — process-wide; 5–90 minute timers via a main-thread
   `Handler`, and an *End of song* mode that polls the player every 500 ms and pauses when the
-  current song has ≤ 0.7 s left (with a transition fallback); remaining time shown in Settings
-  and on Now Playing; `SleepTimerFormatTest` covers the label.
+  current song has ≤ 0.7 s left (with a transition fallback); both fade out over the last
+  4 seconds; remaining time shown in Settings and on Now Playing; `SleepTimerFormatTest`
+  covers the label.
 - **Equalizer** (`playback/SoundEqualizer`) — Android's built-in `android.media.audiofx.Equalizer`
   attached to the player's audio session id, like Sound boost; presets and band count come from
   the device, levels are persisted to SharedPreferences when the sheet closes, *not supported*
@@ -534,8 +594,10 @@ request and takes about two minutes:
 
 - **Unit tests** — `./gradlew :app:testDebugUnitTest`: JVM tests for the app's pure logic (LRC
   parsing, title clean-up for the lyrics lookup, the playlist sort key, the queue-store codec,
-  duration/size labels). Failing tests appear as inline annotations; the HTML report is uploaded
-  as the `unit-test-report` artifact.
+  duration/size labels, folders, duplicates, play history, playlist backup, .m3u import /
+  export, playback preferences, the crossfade curve, song-info overrides, the ID3 reader /
+  writer, the legal texts — 76 tests at the last count). Failing tests appear as inline
+  annotations; the HTML report is uploaded as the `unit-test-report` artifact.
 - **Android Lint** — `./gradlew :app:lintDebug`: fails on error-severity findings only; the
   report (HTML + XML) is uploaded as `lint-report`.
 
@@ -623,12 +685,18 @@ app/src/main/java/com/offlinemusic/player/
 ├── data/
 │   ├── model/Track.kt               # MediaStore track model + duration/size formatting
 │   ├── model/Album.kt               # Album / Artist, derived from tracks (no Room table)
-│   ├── db/                          # PlaylistEntity (+Favorites flag), PlaylistSongCrossRef, PlaylistDao, LyricsEntity/LyricsDao, AppDatabase (v3, migrations)
+│   ├── db/                          # PlaylistEntity (+Favorites flag), PlaylistSongCrossRef, PlaylistDao, LyricsEntity/LyricsDao, TrackOverride, AppDatabase (v5, migrations)
 │   ├── lyrics/                      # LyricsRepository: LRCLIB client, LRC parser, title clean-up
-│   └── repository/                  # MusicRepository (MediaStore scan), PlaylistRepository
+│   ├── model/M3U.kt, PlaylistBackup.kt, Duplicates.kt, PlayHistory.kt, ShortClips.kt, Folder.kt, PlaylistSort.kt
+│   ├── repository/                  # MusicRepository (MediaStore scan), PlaylistRepository
+│   └── tags/                        # Id3 (ID3v2 reader/writer, pure Kotlin), TagEditor (file write + consent)
 ├── playback/
 │   ├── PlaybackService.kt           # MediaSessionService (foreground mediaPlayback)
-│   └── PlayerManager.kt             # Shared ExoPlayer singleton + queue helpers
+│   ├── PlayerManager.kt             # Shared ExoPlayer singleton + queue helpers
+│   ├── PlaybackPrefs.kt, Crossfade.kt, SleepTimer.kt, SoundBoost.kt, SoundEqualizer.kt
+│   └── QueueStore.kt, PlayHistoryStore.kt, BrowseTree.kt, BackgroundPlayback.kt
+├── ringtone/RingtoneSetter.kt       # Use as ringtone / alarm / notification (system dialogs only)
+├── widget/MusicWidget.kt            # Home-screen widget (RemoteViews) + its provider
 └── ui/
     ├── MusicApp.kt                  # Navigation, snackbar host, sheets & dialogs wiring
     ├── theme/                       # Dark palette / typography / shapes / vector icons
@@ -639,7 +707,10 @@ app/src/main/res/
 ├── drawable/ic_launcher_background.xml   # Adaptive-icon background (deep navy)
 ├── mipmap-anydpi-v26/             # Adaptive launcher icon (background + foreground + monochrome layers)
 ├── mipmap-{mdpi…xxxhdpi}/         # Launcher artwork (foreground) + monochrome note silhouette, per density
-└── values/strings.xml             # App display name ("Music")
+├── layout/music_widget.xml        # Home-screen widget layout
+├── xml/music_widget_info.xml      # Widget provider info
+├── raw/privacy_policy.md, terms_of_service.md   # Shown in Settings → Privacy & about
+└── values/strings.xml             # App display name ("Music") + widget strings
 docs/PLAYBACK_STABILITY.md         # What caused the playback crashes and how each was fixed
 ```
 

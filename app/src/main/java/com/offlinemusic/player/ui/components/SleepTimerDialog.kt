@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.playback.SleepTimer
 import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
@@ -60,7 +61,7 @@ fun SleepTimerDialog(
                             afterCurrentTrack -> "Music pauses when this song ends."
                             else -> "Music pauses in ${SleepTimer.formatRemaining(remainingMs ?: 0L)}."
                         },
-                        color = YtmAccent,
+                        color = YtmAccentText,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )

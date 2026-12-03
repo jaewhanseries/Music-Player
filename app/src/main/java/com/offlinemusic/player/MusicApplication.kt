@@ -3,6 +3,7 @@ package com.offlinemusic.player
 import android.app.Application
 import com.offlinemusic.player.diagnostics.CrashLog
 import com.offlinemusic.player.playback.PlayHistoryStore
+import com.offlinemusic.player.playback.PlaybackPrefs
 import com.offlinemusic.player.playback.SoundBoost
 import com.offlinemusic.player.playback.SoundEqualizer
 
@@ -21,6 +22,7 @@ class MusicApplication : Application() {
         CrashLog.install(this)
         SoundBoost.init(this)
         PlayHistoryStore.init(this)
+        PlaybackPrefs.load(this)
         SoundEqualizer.init(this)
     }
 }

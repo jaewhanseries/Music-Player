@@ -209,6 +209,15 @@ class PlayerViewModel : ViewModel() {
         _messages.tryEmit(UiMessage("Cleared ${pluralSongs(upcoming)} from the queue"))
     }
 
+    /** Queued copies of an edited song get the corrected names too (the current one keeps playing untouched). */
+    fun refreshTrackInfo(track: Track) = PlayerManager.refreshTrackInfo(track)
+
+    /** Song info edited in the library: keep the queue and the now-playing titles in step. */
+    fun updateTrackInfo(trackId: Long, title: String, artist: String, album: String) {
+        _queue.value = _queue.value.map { if (it.id == trackId) it.copy(title = title, artist = artist, album = album) else it }
+        _currentTrack.value?.takeIf { it.id == trackId }?.let { _currentTrack.value = it.copy(title = title, artist = artist, album = album) }
+    }
+
     fun togglePlayPause(context: Context) {
         // The service may have released an idle player (task swiped away while paused)
         // while this ViewModel still knows the queue — re-queue instead of doing nothing.

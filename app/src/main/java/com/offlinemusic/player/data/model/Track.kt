@@ -24,7 +24,9 @@ data class Track(
     val mimeType: String,
     val sizeBytes: Long,
     /** Track number from the file's tags (0 when unknown) — used to order album tracks. */
-    val trackNumber: Int = 0
+    val trackNumber: Int = 0,
+    /** MediaStore DATA column: the file's absolute path ("" when not readable); used by .m3u matching. */
+    val dataPath: String = ""
 ) {
     /**
      * This file's OWN picture: MediaStore's per-file artwork thumbnail

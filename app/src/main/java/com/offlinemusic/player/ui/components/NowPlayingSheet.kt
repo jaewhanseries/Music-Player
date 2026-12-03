@@ -52,6 +52,7 @@ import androidx.media3.common.Player
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.model.formatDuration
 import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPlaceholderIcon
@@ -240,7 +241,7 @@ fun NowPlayingSheet(
                     ) {
                         Icon(YtmIcons.Timer, contentDescription = null, tint = YtmAccent, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(sleepTimerLabel, color = YtmAccent, style = MaterialTheme.typography.labelMedium)
+                        Text(sleepTimerLabel, color = YtmAccentText, style = MaterialTheme.typography.labelMedium)
                     }
                 }
 

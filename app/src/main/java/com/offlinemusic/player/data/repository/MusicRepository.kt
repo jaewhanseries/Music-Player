@@ -89,7 +89,8 @@ class MusicRepository(private val context: Context) {
                         mimeType = cursor.getString(mimeCol) ?: "",
                         sizeBytes = cursor.getLong(sizeCol),
                         // Tags store "disc * 1000 + track"; keep just the track number.
-                        trackNumber = (if (cursor.isNull(trackCol)) 0 else cursor.getInt(trackCol)) % 1000
+                        trackNumber = (if (cursor.isNull(trackCol)) 0 else cursor.getInt(trackCol)) % 1000,
+                        dataPath = dataPath
                     )
                 }
             }

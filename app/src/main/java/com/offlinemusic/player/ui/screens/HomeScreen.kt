@@ -46,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +62,7 @@ import com.offlinemusic.player.ui.components.TrackArtwork
 import com.offlinemusic.player.playback.BackgroundStatus
 import com.offlinemusic.player.ui.pluralSongs
 import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
@@ -213,7 +216,7 @@ fun HomeScreen(
                         }
                     )
                     HorizontalDivider()
-                    // Which build is on the phone: "Music 1.1.0 (build 42)" — see app/build.gradle.kts.
+                    // Which build is on the phone: "Music 1.2.0 (build 42)" — see app/build.gradle.kts.
                     val context = LocalContext.current
                     Text(
                         text = "Music ${appVersion(context)}",
@@ -248,7 +251,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(3.dp),
-                        color = YtmAccent,
+                        color = YtmAccentText,
                         trackColor = YtmSurfaceVariant
                     )
                     TextButton(onClick = onCancelLyricsBatch) {
@@ -479,7 +482,9 @@ private fun SectionHeader(title: String) {
         text = title,
         color = YtmPrimaryText,
         style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .semantics { heading() }
     )
 }
 
@@ -529,7 +534,7 @@ private fun PillButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
-/** versionName of the installed build (e.g. "1.1.0 (build 42)"); "?" if the system refuses to say. */
+/** versionName of the installed build (e.g. "1.2.0 (build 42)"); "?" if the system refuses to say. */
 @Suppress("DEPRECATION") // versionName has no PackageInfoCompat counterpart
 internal fun appVersion(context: Context): String =
     runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }

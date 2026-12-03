@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
@@ -66,7 +67,8 @@ enum class SongMenuAction {
     GO_TO_ALBUM,
     GO_TO_ARTIST,
     SHARE,
-    SONG_INFO
+    SONG_INFO,
+    SET_AS_RINGTONE
 }
 
 /**
@@ -217,6 +219,14 @@ fun SongRow(
                         onMenuAction(SongMenuAction.SHARE)
                     }
                 )
+                DropdownMenuItem(
+                    text = { Text("Use as ringtone…") },
+                    leadingIcon = { Icon(YtmIcons.Headphones, contentDescription = null, tint = YtmSecondaryText) },
+                    onClick = {
+                        menuExpanded = false
+                        onMenuAction(SongMenuAction.SET_AS_RINGTONE)
+                    }
+                )
                 HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text("Song Info") },
@@ -337,7 +347,7 @@ fun PlaylistCountBadge(count: Int, modifier: Modifier = Modifier) {
         Spacer(Modifier.width(3.dp))
         Text(
             text = count.toString(),
-            color = YtmAccent,
+            color = YtmAccentText,
             style = MaterialTheme.typography.labelSmall
         )
     }

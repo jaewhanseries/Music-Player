@@ -31,6 +31,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.db.PlaylistEntity
@@ -71,7 +73,8 @@ fun AddToPlaylistSheet(
                 Text(
                     text = "Add to playlist",
                     color = YtmPrimaryText,
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = track.title,
@@ -183,7 +186,9 @@ fun QueueSheet(
                         text = "Queue",
                         color = YtmPrimaryText,
                         style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { heading() }
                     )
                     Text(
                         text = pluralSongs(queue.size),

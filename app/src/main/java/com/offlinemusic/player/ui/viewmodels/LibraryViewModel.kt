@@ -3,11 +3,14 @@ package com.offlinemusic.player.ui.viewmodels
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.offlinemusic.player.data.db.AppDatabase
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.db.PlaylistSongCrossRef
+import com.offlinemusic.player.data.db.TrackOverrideEntity
+import com.offlinemusic.player.data.db.applyOverrides
 import com.offlinemusic.player.data.model.Album
 import com.offlinemusic.player.data.model.Artist
 import com.offlinemusic.player.data.model.BackupPlaylist
@@ -15,6 +18,8 @@ import com.offlinemusic.player.data.model.BackupSong
 import com.offlinemusic.player.data.model.DuplicateGroup
 import com.offlinemusic.player.data.model.PlaylistBackup
 import com.offlinemusic.player.data.model.findDuplicates
+import com.offlinemusic.player.data.model.M3U
+import com.offlinemusic.player.data.model.M3USong
 import com.offlinemusic.player.data.model.PlaylistSort
 import com.offlinemusic.player.data.model.SHORT_CLIP_MS
 import com.offlinemusic.player.data.model.shortClipCount
@@ -67,7 +72,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val isScanning: StateFlow<Boolean> = _isScanning
 
     /** The last scan, before the short-clip filter: what [publish] serves as [tracks]. */
+    /** The MediaStore scan as read (file tags). */
+    private var scannedRaw: List<Track> = emptyList()
+    /** The same with the user's song-info edits applied — what every list shows. */
     private var scanned: List<Track> = emptyList()
+    private var overrides: Map<Long, TrackOverrideEntity> = emptyMap()
 
     /** Settings → Library → Hide short clips: songs under [SHORT_CLIP_MS] leave the library. */
     private val _hideShortClips = MutableStateFlow(prefs.getBoolean(KEY_HIDE_SHORT_CLIPS, false))
@@ -221,10 +230,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             _isScanning.value = true
             try {
                 val result = musicRepository.loadTracks()
+                val edits = runCatching { database.trackOverrideDao().getAllOnce() }.getOrDefault(emptyList())
                 if (generation == scanGeneration) {
                     // Tags may have been edited since: which files carry a picture is re-probed.
                     TrackArtworkCache.clear()
-                    scanned = result
+                    scannedRaw = result
+                    overrides = edits.associateBy { it.trackId }
+                    scanned = applyOverrides(result, edits, { it.id }, { it.title }, { it.artist }, { it.album }) { t, title, artist, album -> t.copy(title = title, artist = artist, album = album) }
                     publish()
                 }
             } finally {
@@ -428,6 +440,131 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 UiMessage("Imported ${decoded.size} ${if (decoded.size == 1) "playlist" else "playlists"} · $songsAdded ${if (songsAdded == 1) "song" else "songs"} added$missingNote")
             )
         }
+    }
+
+    // ---- Backup: export / import playlists as .m3u (Settings → Library) -----------------
+
+    /** Every playlist in one .m3u8 file — the format other music apps read (see [M3U.encode]). */
+    fun exportM3u(uri: Uri) {
+        launchSafely {
+            val byId = tracks.value.associateBy { it.id }
+            val refs = crossRefs.value
+            val playlistsOut = playlists.value
+                .sortedByDescending { it.isFavorites }
+                .map { playlist ->
+                    playlist.name to refs.filter { it.playlistId == playlist.id }
+                        .sortedBy { it.position }
+                        .mapNotNull { byId[it.trackId] }
+                        .map { M3USong(it.dataPath, it.title, it.artist, if (it.durationMs > 0) (it.durationMs / 1000L).toInt() else null) }
+                }
+                .filter { it.second.isNotEmpty() }
+            val text = M3U.encode(playlistsOut)
+            val written = runCatching {
+                getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
+            }.getOrDefault(false)
+            _messages.tryEmit(
+                if (written) UiMessage("Exported ${playlistsOut.size} ${if (playlistsOut.size == 1) "playlist" else "playlists"} as .m3u")
+                else UiMessage("Could not write the file", isError = true)
+            )
+        }
+    }
+
+    /**
+     * Reads .m3u / .m3u8 files from other players: each `#PLAYLIST:` section (or the whole
+     * file when there is none) becomes a playlist, merged into a same-named one; songs are
+     * matched against the files on this phone by path, file name and tags (see [M3U.match]).
+     */
+    fun importM3u(uri: Uri) {
+        launchSafely {
+            val text = runCatching {
+                getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+            }.getOrNull()
+            if (text.isNullOrBlank()) {
+                _messages.tryEmit(UiMessage("That file is empty or could not be read", isError = true))
+                return@launchSafely
+            }
+            val fileName = displayNameOf(uri).substringBeforeLast('.', displayNameOf(uri))
+            val decoded = M3U.decode(text, fileName.ifBlank { "Imported playlist" })
+            if (decoded.isEmpty()) {
+                _messages.tryEmit(UiMessage("No songs listed in that .m3u file", isError = true))
+                return@launchSafely
+            }
+            val library = tracks.value
+            val byId = library.associateBy { it.id }
+            var playlistsAdded = 0
+            var songsAdded = 0
+            var songsMissing = 0
+            for (entry in decoded) {
+                val name = entry.name?.takeIf { it.isNotBlank() } ?: fileName.ifBlank { "Imported playlist" }
+                val targetId = playlists.value.firstOrNull { !it.isFavorites && it.name.equals(name, ignoreCase = true) }?.id
+                    ?: playlistRepository.createPlaylist(name).also { playlistsAdded++ }
+                val matched = entry.songs.mapNotNull { song ->
+                    M3U.match(song, library, { it.id }, { it.dataPath }, { it.title }, { it.artist }, { it.durationMs })
+                }
+                songsMissing += entry.songs.size - matched.size
+                val ids = matched.map { it.id }.distinct()
+                if (ids.isNotEmpty()) {
+                    val before = playlistRepository.getTrackIdsOnce(targetId).size
+                    playlistRepository.addSongsToPlaylist(targetId, ids) { id -> byId[id] }
+                    songsAdded += (playlistRepository.getTrackIdsOnce(targetId).size - before).coerceAtLeast(0)
+                }
+            }
+            val missingNote = if (songsMissing > 0) ", $songsMissing ${if (songsMissing == 1) "song" else "songs"} not on this phone" else ""
+            _messages.tryEmit(
+                UiMessage("Imported ${decoded.size} ${if (decoded.size == 1) "playlist" else "playlists"} · $songsAdded ${if (songsAdded == 1) "song" else "songs"} added$missingNote")
+            )
+        }
+    }
+
+    // ---- Song info edits (Song info → Edit); app-level, the audio file is never changed ----
+
+    /** Whether the user has corrected this song's names in the app. */
+    fun isOverridden(trackId: Long): Boolean = overrides.containsKey(trackId)
+
+    /** The song as the file's own tags say (before any correction in the app); null when not in the library. */
+    fun rawTrack(trackId: Long): Track? = scannedRaw.firstOrNull { it.id == trackId }
+
+    /** Shows a message that did not originate in this ViewModel (e.g. the file-tag write flow). */
+    fun notify(message: UiMessage) {
+        _messages.tryEmit(message)
+    }
+
+    /** Saves the corrected names (blank fields keep the file's tag) and refreshes every list at once. */
+    fun setTrackOverride(track: Track, title: String, artist: String, album: String) {
+        launchSafely {
+            val entity = TrackOverrideEntity(
+                trackId = track.id,
+                title = title.trim().ifBlank { null },
+                artist = artist.trim().ifBlank { null },
+                album = album.trim().ifBlank { null }
+            )
+            database.trackOverrideDao().upsert(entity)
+            overrides = overrides + (track.id to entity)
+            scanned = applyOverrides(scannedRaw, overrides.values, { it.id }, { it.title }, { it.artist }, { it.album }) { t, title, artist, album -> t.copy(title = title, artist = artist, album = album) }
+            publish()
+            _messages.tryEmit(UiMessage("Song info updated in Music (the file itself is unchanged)"))
+        }
+    }
+
+    /** Back to the file's own tags. */
+    fun clearTrackOverride(trackId: Long) {
+        launchSafely {
+            database.trackOverrideDao().delete(trackId)
+            overrides = overrides - trackId
+            scanned = applyOverrides(scannedRaw, overrides.values, { it.id }, { it.title }, { it.artist }, { it.album }) { t, title, artist, album -> t.copy(title = title, artist = artist, album = album) }
+            publish()
+            _messages.tryEmit(UiMessage("Using the file's own tags again"))
+        }
+    }
+
+    private fun displayNameOf(uri: Uri): String {
+        val resolver = getApplication<Application>().contentResolver
+        val name = runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+        return name ?: uri.lastPathSegment ?: ""
     }
 
     // ---- Duplicate finder (Settings → Library) ------------------------------------------
