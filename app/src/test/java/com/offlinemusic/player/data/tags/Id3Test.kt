@@ -29,8 +29,10 @@ class Id3Test {
         return id.toByteArray() + size + byteArrayOf((flags shr 8).toByte(), flags.toByte()) + data
     }
 
+    /** A complete tag: 10-byte header (size = body length, synchsafe) followed by the body. */
     private fun header(major: Int, body: ByteArray, flags: Int = 0): ByteArray =
-        byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), major.toByte(), 0, flags.toByte()) + Id3.synchsafeBytes(body.size)
+        byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), major.toByte(), 0, flags.toByte()) +
+            Id3.synchsafeBytes(body.size) + body
 
     private fun tag23(vararg frames: ByteArray, flags: Int = 0, padding: Int = 0): ByteArray =
         header(3, frames.concat(padding), flags)
@@ -50,9 +52,11 @@ class Id3Test {
 
     @Test
     fun synchsafe_sizes_round_trip() {
-        val bytes = Id3.synchsafeBytes(0x0F_FF_FF) // 28 bits, the most a tag size can hold
+        val bytes = Id3.synchsafeBytes(0x0FFF_FFFF) // 28 bits, the most a tag size can hold
         assertArrayEquals(byteArrayOf(0x7F, 0x7F, 0x7F, 0x7F), bytes)
-        assertEquals(0x0F_FF_FF, Id3.synchsafe(bytes, 0))
+        assertEquals(0x0FFF_FFFF, Id3.synchsafe(bytes, 0))
+        assertArrayEquals(byteArrayOf(0x00, 0x3F, 0x7F, 0x7F), Id3.synchsafeBytes(0x0F_FF_FF)) // 20 bits set
+        assertEquals(0x0F_FF_FF, Id3.synchsafe(Id3.synchsafeBytes(0x0F_FF_FF), 0))
         assertEquals(257, Id3.synchsafe(Id3.synchsafeBytes(257), 0))
         // "ID3" + size only counts 7 bits per byte: 0x80 set anywhere is not a valid size.
         assertEquals(10, Id3.tagLength(header(4, ByteArray(0))))
@@ -247,14 +251,18 @@ class Id3Test {
     fun id3v1_block_is_updated_in_place() {
         val v1 = ByteArray(128)
         v1[0] = 'T'.code.toByte(); v1[1] = 'A'.code.toByte(); v1[2] = 'G'.code.toByte()
-        "Old".toByteArray().copyInto(v1, 3)
+        "Old".toByteArray().copyInto(v1, 3) // title at 3, artist at 33, album at 63
+        "Who".toByteArray().copyInto(v1, 33)
         v1[125] = 0x0C; v1[126] = 0x63 // genre byte stays
         assertTrue(Id3.isV1(v1))
+        assertEquals("Old", Id3.v1Text(v1, 3))
+        assertEquals("Who", Id3.v1Text(v1, 33))
+        assertEquals("", Id3.v1Text(v1, 63))
 
         val updated = Id3.encodeV1(v1, "A much longer title than thirty", null, "Al")
         assertEquals(128, updated.size)
         assertEquals("A much longer title than thirt", Id3.v1Text(updated, 3))
-        assertEquals("Old", Id3.v1Text(updated, 33)) // artist untouched
+        assertEquals("Who", Id3.v1Text(updated, 33)) // artist untouched (null = leave alone)
         assertEquals("Al", Id3.v1Text(updated, 63))
         assertEquals(0x63, updated[126].toInt())
         // Unmappable characters become '?', never an exception.
