@@ -434,6 +434,27 @@ adb logcat -c
 sleep 2
 report || FAILED=1
 
+echo "== queue restore: after the crash + relaunch the mini-player still offers the song; ▶ resumes at the saved position =="
+RESTORE=""
+sleep 2
+if tap_text "Play"; then     # the mini-player's ▶ (content-desc) — only "Play" node on Home
+  sleep 5
+  R_STATE="$(sess_state)"; R_POS="$(sess_pos)"
+  if [ "${R_STATE:-0}" = "3" ] && [ "${R_POS:-0}" -gt 60000 ]; then
+    RESTORE="after the forced crash + relaunch, ▶ resumed at $((R_POS / 1000)) s of the saved position (state $R_STATE)"
+  else
+    RESTORE="state=${R_STATE:-?} position=${R_POS:-?}"
+    echo "::error title=smoke::Queue not restored: after ▶ the media session reports state=${R_STATE:-?} position=${R_POS:-?} (expected PLAYING at > 60000 ms)"
+    FAILED=1
+  fi
+else
+  RESTORE="no ▶ in the mini-player"
+  echo "::error title=smoke::Queue not restored after the crash + relaunch: no Play button in the mini-player; screen shows: $(ui_texts | sed 's/%//g; s/::/;/g' | cut -c1-300)"
+  FAILED=1
+fi
+note "queue restore: $RESTORE"
+report || FAILED=1
+
 echo "== per-file artwork: an MP3 with its own embedded ID3 picture must answer audio/media/<id>/albumart with a JPEG =="
 # ID3v2.3 tag with one APIC frame (a 1x1 JPEG) followed by MPEG-1 Layer III frames of zeroes:
 # enough for MediaStore to file it as audio and for the thumbnailer to find the picture.

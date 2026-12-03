@@ -132,3 +132,20 @@ and keeps it there for the 10-minute grace period after a pause.
 `onTaskRemoved` keeps the service while playing and stops it cleanly when
 paused; `onDestroy` releases the session (and the idle player through
 `releaseIfIdle()`).
+
+## 9. The queue vanished with the process
+
+*Symptom:* the app was killed while paused (swiped away, crash, low memory) or the phone
+rebooted — reopening it showed an empty mini-player; the queue and the position were gone.
+
+*Cause:* queue, index and position lived only in the ExoPlayer instance and in
+`PlayerViewModel`, both of which die with the process. Nothing was persisted.
+
+*Fix:* `playback/QueueStore` snapshots the queue on every player state change and every 15 s
+while playing — MediaStore ids plus the tags the `MediaItem` already carries (title, artist,
+album, duration, album id), current index/position, shuffle and repeat — into one JSON string in
+SharedPreferences. At launch `PlayerViewModel.restoreQueue` (from `MainActivity.onCreate`) loads
+it, drops songs whose file no longer exists, and puts it back **prepared but paused**, so nothing
+plays and no notification appears until the user taps ▶. `togglePlayPause` starts the
+`PlaybackService` in that case (a restored queue never went through `playQueue`, which normally
+starts it). No audio is copied; the files are the library.

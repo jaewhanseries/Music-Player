@@ -10,6 +10,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.playback.PlayerManager
+import com.offlinemusic.player.playback.QueueStore
 import com.offlinemusic.player.ui.UiMessage
 import com.offlinemusic.player.ui.pluralSongs
 import kotlinx.coroutines.Job
@@ -116,6 +117,26 @@ class PlayerViewModel : ViewModel() {
             stopTicker()
             _isPlaying.value = false
             _isBuffering.value = false
+        }
+    }
+
+    /**
+     * Launch-time: put last session's queue back (paused) so the mini-player offers the same
+     * song and ▶ continues where it stopped. Does nothing while the player already has a queue
+     * (music kept playing in the background while the activity was rebuilt) or nothing was saved.
+     */
+    fun restoreQueue(context: Context) {
+        if ((PlayerManager.playerOrNull()?.mediaItemCount ?: 0) > 0) return
+        viewModelScope.launch {
+            // A MediaStore failure here (no audio permission yet) is "nothing to restore for now".
+            val saved = runCatching { QueueStore.load(context) }.getOrNull() ?: return@launch
+            if (!PlayerManager.restoreQueue(context, saved)) return@launch
+            _queue.value = saved.tracks
+            _queueIndex.value = saved.index
+            _currentTrack.value = saved.tracks[saved.index]
+            _shuffleEnabled.value = saved.shuffle
+            _repeatMode.value = saved.repeatMode
+            attachListener() // also syncs position / duration from the player
         }
     }
 
@@ -279,10 +300,11 @@ class PlayerViewModel : ViewModel() {
             title = metadata.title?.toString()?.takeIf { it.isNotBlank() } ?: "Unknown Title",
             artist = metadata.artist?.toString()?.takeIf { it.isNotBlank() } ?: "Unknown Artist",
             album = metadata.albumTitle?.toString()?.takeIf { it.isNotBlank() } ?: "Unknown Album",
-            durationMs = PlayerManager.playerOrNull()?.duration?.coerceAtLeast(0) ?: 0L,
-            // The album id isn't carried in the MediaItem; artwork comes from the file itself
-            // (Track.artworkUri is derived from the track id).
-            albumId = 0L,
+            // Both travel in the MediaItem (see Track.toMediaItem); the player's own duration
+            // is only right for the item that is currently prepared.
+            durationMs = metadata.durationMs?.takeIf { it > 0 }
+                ?: (PlayerManager.playerOrNull()?.duration?.coerceAtLeast(0L) ?: 0L),
+            albumId = metadata.extras?.getLong(QueueStore.KEY_ALBUM_ID) ?: 0L,
             folderPath = "",
             dateAddedSec = 0L,
             mimeType = "",
