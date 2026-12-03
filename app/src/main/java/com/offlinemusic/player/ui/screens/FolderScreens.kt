@@ -33,6 +33,8 @@ import com.offlinemusic.player.ui.components.PlaylistCoverGrid
 import com.offlinemusic.player.ui.components.SongListSkeleton
 import com.offlinemusic.player.ui.components.SongMenuAction
 import com.offlinemusic.player.ui.components.SongRow
+import com.offlinemusic.player.ui.pluralFolders
+import com.offlinemusic.player.ui.pluralSongs
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText

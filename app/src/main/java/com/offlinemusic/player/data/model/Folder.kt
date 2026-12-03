@@ -66,3 +66,23 @@ fun displayPath(path: String): String {
     }
     return if ('/' in belowRoot) belowRoot.substringAfter('/') else ""
 }
+
+/**
+ * Groups [items] by folder path, preserving each item's input order inside its folder.
+ * Folders sort A→Z by [folderName] (case-insensitive); the path-less "" group goes last so
+ * "Unknown folder" never sits on top of the list. Pure — unit-tested on plain strings.
+ */
+fun <T> groupByFolder(items: List<T>, pathOf: (T) -> String): List<Pair<String, List<T>>> {
+    val byPath = LinkedHashMap<String, MutableList<T>>()
+    for (item in items) {
+        byPath.getOrPut(pathOf(item)) { mutableListOf() }.add(item)
+    }
+    return byPath.entries
+        .sortedWith(
+            compareBy(
+                { it.key.isEmpty() },
+                { PlaylistSort.titleKey(folderName(it.key)) }
+            )
+        )
+        .map { it.key to it.value.toList() }
+}
