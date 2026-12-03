@@ -13,6 +13,8 @@ headset controls, and lets you organise songs into unlimited playlists.
   killed; open it and tap ▶.
 - Every build is numbered: Home ⋮ shows **Music 1.1.0 (build N)**, so you can always tell which
   build is on the phone.
+- **Dark or light** — YouTube-Music-style dark by default; Settings → *Appearance* switches to a
+  light look or follows the phone's system setting.
 
 Built with Kotlin + Jetpack Compose (Material 3), styled after YouTube Music's dark UI; playback
 runs on AndroidX Media3 (ExoPlayer + `MediaSessionService`). The guide below covers installing
@@ -80,14 +82,19 @@ The app needs to read the audio files on the phone:
   Tap the **⟳** button at the top of the **Home** tab. Rescanning never touches your playlists.
 - **Home** tab — a short overview: *Shuffle* (plays everything in random order),
   *Recently added* (newest 10 songs), *Quick picks*, and *Your playlists*.
-- **Library** tab has four sub-tabs:
+- **Library** tab has five sub-tabs:
   - **Songs** — every song. Use the **sort** button (top right) for *Title / Artist / Recently added*.
   - **Albums** — a cover grid of every album. Tap one for its track list (in the album's real
     track order), total running time and **Play / Shuffle**. The artist name opens the artist page.
   - **Artists** — every artist with album and song counts. The artist page shows **Play / Shuffle**,
     the artist's albums (tap to open one) and all their songs.
   - **Playlists** — all playlists, plus **New Playlist**.
+  - **Folders** — one row per folder on the phone (A→Z), with a cover collage, song count,
+    running time and the folders above it — so `Music/Rock` and `Music/Jazz` are easy to tell
+    apart. Tap one for its songs (title order) with **Play / Shuffle**. Songs whose file has no
+    path sit under *Unknown folder* at the end.
 - **Search** tab — type to filter songs, albums, artists and playlists as you type.
+- **Settings** — Home → **⋮** → **Settings** (see [Settings](#settings)).
 
 ### Playing music
 
@@ -109,8 +116,12 @@ The app needs to read the audio files on the phone:
   | Lyrics (top right) | Opens the lyrics screen — the line being sung is highlighted and kept centred; tap any line to jump there |
   | ▼ or back | Closes the screen; music keeps playing |
 
-- **Song menu (⋮)** on any row: **Add to Playlist**, **Play Next** (inserts the song right after
-  the current one), **Song Info** (title, artist, album, duration, folder, file size).
+- **Song menu (⋮)** on any row: **Add to Playlist**, **Add to Favorites / Remove from
+  Favorites**, **Play Next** (inserts the song right after the current one), **Add to Queue**
+  (puts it at the end), **Go to Album**, **Go to Artist** (open that song's album or artist page
+  from wherever you are — back returns you to the list), **Share** (sends the audio file to
+  another app through the system share sheet) and **Song Info** (title, artist, album,
+  duration, folder, file size).
 - **Favorites (♥):** tap the heart on a song row, next to the title in Now Playing, or use
   ⋮ → *Add to Favorites*. Your liked songs live in the built-in **Favorites** playlist (top of
   *Playlists* and first tile under *Your playlists* on Home). Tap a filled heart to unlike — the
@@ -188,6 +199,23 @@ phone** — once found, they display with no connection at all. Internet is used
 - Good tags help: the lookup uses title, artist and length. "Artist - Song" titles with an empty
   artist tag are understood, as is junk like "(Official Video)" or "[Lyrics]".
 
+### Settings
+
+Home → **⋮** → **Settings** opens one page with every switch. Each takes effect immediately —
+there is nothing to save.
+
+| Section | What you can change |
+|---|---|
+| **Appearance** | **Follow system** (default — dark when the phone is in dark mode), **Dark**, **Light**. The whole app, including the status bar, switches at once. |
+| **Playback** | **Sound boost (2×)** — see above. **Keep music playing in the background** — the same check as the Home card: a green tick when notifications and battery settings are fine, otherwise the **Allow / Unrestrict** buttons and your phone brand's steps. |
+| **Lyrics** | **Find lyrics when a song plays**, **Lyrics over mobile data**, and **Get lyrics for all songs** with progress and **Cancel**. |
+| **Library** | **Rescan library** — re-reads the songs on the phone (same as **⟳** on Home); shows how many songs the library has. |
+| footer | The build number (**Music 1.1.0 (build N)**) and a reminder that songs never leave the phone. |
+
+The Home **⋮** menu keeps its quick entries (*Get lyrics for all songs*, *Find lyrics when a
+song plays*, *Lyrics over mobile data*, *Sound boost (2×)* and the build number) — they are the
+same switches, shown in both places.
+
 ### Quick reference
 
 | I want to… | Do this |
@@ -195,6 +223,12 @@ phone** — once found, they display with no connection at all. Internet is used
 | Play everything at random | Home → **Shuffle** |
 | Jump to a song that plays later | Now Playing → **Queue** → tap it |
 | Queue a song right after this one | Song ⋮ → **Play Next** |
+| Queue a song to play last | Song ⋮ → **Add to Queue** |
+| Jump to a song's album or artist | Song ⋮ → **Go to Album** / **Go to Artist** |
+| Send a song to another app | Song ⋮ → **Share** |
+| Browse by folder | Library → **Folders** → tap a folder |
+| Switch to the light theme | Home → **⋮** → **Settings** → **Appearance** → *Light* (or *Follow system*) |
+| Change any setting | Home → **⋮** → **Settings** |
 | Like a song | Tap the **♥** on its row (or next to the title in Now Playing) |
 | See my liked songs | Library → **Playlists** → **Favorites** (also the first tile on Home) |
 | Keep a playlist sorted A→Z / use my own order | Open the playlist → **Sort: Title ▾** → *Title* / *Custom order* |
@@ -298,6 +332,14 @@ phone** — once found, they display with no connection at all. Internet is used
 - **Albums & Artists browsing** — derived from the scanned tracks (no extra database): album grid
   with covers, album pages in track order (MediaStore track numbers), artist pages with albums +
   songs, compilations grouped as *Various Artists*. Also searchable.
+- **Folders view** — the same tracks grouped by their MediaStore parent path (`data/model/Folder`,
+  pure and unit-tested): folders A→Z, songs by title, storage prefix stripped for display
+  (`Music/The Weeknd/After Hours`), path-less songs last under *Unknown folder*. A fifth Library
+  tab on a scrollable tab row; the folder page offers Play / Shuffle and the full ⋮ menu.
+- **Song menu** — Add to Playlist, Favorites, Play Next, Add to Queue, Go to Album, Go to Artist,
+  Share (MediaStore content URI + `FLAG_GRANT_READ_URI_PERMISSION` through the system share
+  sheet), Song Info. Go to Album / Artist open the existing pages on top of any list; the
+  back gesture pops one level at a time.
 - **Rescan** from the Home tab — re-queries MediaStore instantly; playlists (stored by MediaStore
   track ID) are never lost. A scan never blocks the UI: the previous library stays visible and a
   thin indicator shows progress.
@@ -331,10 +373,18 @@ phone** — once found, they display with no connection at all. Internet is used
   **"Hide songs already in other playlists"** filter and per-song playlist-count badge, add a single
   song from its ⋮ menu, swipe-to-remove with **Undo**, 2×2 artwork covers. Every action reports back
   through a snackbar.
-- **YouTube Music-style dark UI** — `#030303` canvas, `#121212` surfaces, `#1E1E1E` inputs/chips,
-  `#262626` menus, `#FFFFFF / #B3B3B3 / #8A8A8A` text tiers, `#FF0033` accent; Material 3
-  typography and shapes, 48 dp touch targets, skeleton loading, crossfade screen transitions,
-  full-screen Now Playing with blurred artwork backdrop and scrubber.
+- **YouTube Music-style dark UI, plus a light theme** — `#030303` canvas, `#121212` surfaces,
+  `#1E1E1E` inputs/chips, `#262626` menus, `#FFFFFF / #B3B3B3 / #8A8A8A` text tiers, `#FF0033`
+  accent; the light palette (`#F7F7F7` canvas, white surfaces, `#111111 / #5C5C5C / #767676`
+  text, same accent) is the same roles mapped through `YtmPalette` → `MaterialTheme.colorScheme`.
+  Every colour in the app is read through the `Ytm*` composable accessors, so one setting
+  (`app_settings/theme`, `ui/theme/ThemeSettings`) re-themes everything, the window background
+  and the status-bar icons included. Material 3 typography and shapes, 48 dp touch targets,
+  skeleton loading, crossfade screen transitions, full-screen Now Playing with blurred artwork
+  backdrop and scrubber.
+- **Settings screen** — `ui/screens/SettingsScreen`: theme, sound boost, background-playback
+  status (reusing `BackgroundPlaybackCard`), lyrics switches and batch progress, rescan, build
+  number. Reached from Home ⋮; pushed like the other pages with its own back handling.
 - **Navigation** — bottom bar with **Home / Library / Search**; back gesture closes overlays
   (queue, Now Playing, playlist) before leaving the app.
 - **Android 17 (API 37) compliance** — `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `READ_MEDIA_AUDIO`,
