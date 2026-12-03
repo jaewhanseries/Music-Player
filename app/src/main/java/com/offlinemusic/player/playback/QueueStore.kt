@@ -3,7 +3,6 @@ package com.offlinemusic.player.playback
 import android.content.ContentUris
 import android.content.Context
 import android.provider.MediaStore
-import androidx.media3.common.C
 import androidx.media3.common.Player
 import com.offlinemusic.player.data.model.Track
 import kotlinx.coroutines.Dispatchers
@@ -60,7 +59,7 @@ object QueueStore {
                     .put("t", md.title?.toString().orEmpty())
                     .put("a", md.artist?.toString().orEmpty())
                     .put("al", md.albumTitle?.toString().orEmpty())
-                    .put("d", if (md.durationMs == C.TIME_UNSET) 0L else md.durationMs)
+                    .put("d", md.durationMs?.takeIf { it > 0 } ?: 0L)
                     .put("aid", md.extras?.getLong(KEY_ALBUM_ID) ?: 0L)
             )
             if (i == index) index = kept

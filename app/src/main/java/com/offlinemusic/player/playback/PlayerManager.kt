@@ -264,6 +264,7 @@ fun Track.toMediaItem(): MediaItem {
             if (artworkUri != android.net.Uri.EMPTY) setArtworkUri(artworkUri)
             // Duration and album id travel with the item so QueueStore can rebuild a Track
             // from the player alone (the album id drives the album-artwork fallback).
+            // (MediaMetadata.durationMs is @Nullable in media3 1.11 — unset means "unknown".)
             if (durationMs > 0) setDurationMs(durationMs)
             setExtras(android.os.Bundle().apply { putLong(QueueStore.KEY_ALBUM_ID, albumId) })
         }

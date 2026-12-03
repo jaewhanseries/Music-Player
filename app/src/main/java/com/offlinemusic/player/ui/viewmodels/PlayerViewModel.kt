@@ -302,7 +302,7 @@ class PlayerViewModel : ViewModel() {
             album = metadata.albumTitle?.toString()?.takeIf { it.isNotBlank() } ?: "Unknown Album",
             // Both travel in the MediaItem (see Track.toMediaItem); the player's own duration
             // is only right for the item that is currently prepared.
-            durationMs = metadata.durationMs.takeIf { it > 0 }
+            durationMs = metadata.durationMs?.takeIf { it > 0 }
                 ?: (PlayerManager.playerOrNull()?.duration?.coerceAtLeast(0L) ?: 0L),
             albumId = metadata.extras?.getLong(QueueStore.KEY_ALBUM_ID) ?: 0L,
             folderPath = "",
