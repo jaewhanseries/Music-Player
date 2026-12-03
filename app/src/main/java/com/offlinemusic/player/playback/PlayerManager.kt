@@ -13,6 +13,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.ExoPlayer
 import com.offlinemusic.player.data.model.Track
+import com.offlinemusic.player.widget.MusicWidget
 
 /**
  * Single shared ExoPlayer instance.
@@ -84,6 +85,7 @@ object PlayerManager {
                 mainHandler.removeCallbacks(periodicSave)
                 if (isPlaying) mainHandler.postDelayed(periodicSave, QUEUE_SAVE_EVERY_MS)
                 Crossfade.onPlayingChanged(isPlaying)
+                appContext?.let { MusicWidget.update(it) }
                 // A song counts as played the first moment it actually makes sound — not on
                 // pause/resume, and not for a queue that was merely restored (paused) at launch.
                 if (isPlaying) countPlayed(built)
@@ -126,6 +128,7 @@ object PlayerManager {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 countedCurrent = false
                 Crossfade.onTransition(reason)
+                appContext?.let { MusicWidget.update(it) }
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
                     reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
                 ) {
@@ -212,6 +215,8 @@ object PlayerManager {
         // Last chance to remember the queue: nothing will fire once the player is gone.
         mainHandler.removeCallbacks(periodicSave)
         QueueStore.save(context, p)
+        // Still shows the last song (paused) now that the player is about to go away.
+        MusicWidget.update(context)
         player = null
         SoundBoost.onPlayerReleased()
         SoundEqualizer.onPlayerReleased()
