@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +44,7 @@ import java.util.Locale
  * (dB). Changes reach the effect immediately and are stored when a drag ends. The band
  * layout comes from the device (`SoundEqualizer.state`), so nothing is assumed about it.
  */
+@androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
 fun EqualizerSheet(
     state: EqualizerState,

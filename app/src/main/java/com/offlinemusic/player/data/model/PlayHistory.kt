@@ -33,14 +33,14 @@ data class PlayHistory(val entries: Map<Long, PlayCount> = emptyMap()) {
     /** The [limit] most recently played of [items], newest first. */
     fun <T> recentlyPlayed(items: List<T>, idOf: (T) -> Long, limit: Int = 10): List<T> =
         items.mapNotNull { item -> entries[idOf(item)]?.let { item to it } }
-            .sortedByDescending { it.value.lastPlayedMs }
+            .sortedByDescending { it.second.lastPlayedMs }
             .take(limit)
             .map { it.first }
 
     /** The [limit] most played of [items]; ties go to the more recent one. */
     fun <T> mostPlayed(items: List<T>, idOf: (T) -> Long, limit: Int = 10): List<T> =
         items.mapNotNull { item -> entries[idOf(item)]?.let { item to it } }
-            .filter { it.value.count > 0 }
+            .filter { it.second.count > 0 }
             .sortedWith(compareByDescending<Pair<T, PlayCount>> { it.second.count }.thenByDescending { it.second.lastPlayedMs })
             .take(limit)
             .map { it.first }

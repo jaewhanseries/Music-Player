@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * Lives next to the player (process-wide), not in the Activity, so it keeps running while the
  * app is in the background — the situation it is meant for. Timed mode is a main-thread
- * Handler post; "end of song" mode uses ExoPlayer's `pauseAtEndOfMediaItems`, so the music
- * stops exactly at the end of the track instead of a second into the next one.
- * [PlayerManager] reports back through [onPausedAtEndOfTrack] when that happens. Nothing is
- * persisted: a timer belongs to this session (the process dying stops the music anyway).
+ * Handler post. "End of song" mode watches the last second of the track (every 500 ms) and
+ * pauses before the next one starts; if a transition still slips through, [PlayerManager]
+ * reports it through [onTrackTransitioned]. Nothing is persisted: a timer belongs to this
+ * session (the process dying stops the music anyway).
  */
 object SleepTimer {
     /** Choices offered by the dialog, in minutes. */
@@ -32,15 +32,30 @@ object SleepTimer {
 
     val isActive: Boolean get() = _endsAtMs.value != null || _afterCurrentTrack.value
 
+    private const val TICK_MS = 500L
+    /** Pause once this little is left of the song: the usual fade-out / silence, not the music. */
+    private const val END_CUTOFF_MS = 700L
+
     private val handler = Handler(Looper.getMainLooper())
     private val fire: Runnable = Runnable {
         PlayerManager.playerOrNull()?.pause()
         clear()
     }
+    private val watchEnd: Runnable = Runnable {
+        val p = PlayerManager.playerOrNull()
+        val duration = p?.duration ?: -1L
+        val nearEnd = p != null && p.isPlaying && duration > 0 && duration - p.currentPosition <= END_CUTOFF_MS
+        if (nearEnd) {
+            p?.pause()
+            clear()
+        } else {
+            handler.postDelayed(watchEnd, TICK_MS)
+        }
+    }
 
     fun start(minutes: Int) {
         handler.removeCallbacks(fire)
-        PlayerManager.setPauseAtEndOfCurrentItem(false)
+        handler.removeCallbacks(watchEnd)
         _afterCurrentTrack.value = false
         val durationMs = minutes * 60_000L
         _chosenMinutes.value = minutes
@@ -50,24 +65,31 @@ object SleepTimer {
 
     fun startAfterCurrentTrack() {
         handler.removeCallbacks(fire)
+        handler.removeCallbacks(watchEnd)
         _endsAtMs.value = null
+        _chosenMinutes.value = null
         _afterCurrentTrack.value = true
-        PlayerManager.setPauseAtEndOfCurrentItem(true)
+        handler.postDelayed(watchEnd, TICK_MS)
     }
 
     fun cancel() = clear()
 
-    /** PlayerManager: ExoPlayer paused because the current item ended and we had asked it to. */
-    fun onPausedAtEndOfTrack() {
-        if (_afterCurrentTrack.value) clear()
+    /**
+     * PlayerManager: the player moved on to another song by itself (auto-advance / repeat) —
+     * the end-of-song watch missed it, so pause now rather than let the next one play.
+     */
+    fun onTrackTransitioned() {
+        if (!_afterCurrentTrack.value) return
+        PlayerManager.playerOrNull()?.pause()
+        clear()
     }
 
     private fun clear() {
         handler.removeCallbacks(fire)
+        handler.removeCallbacks(watchEnd)
         _endsAtMs.value = null
         _afterCurrentTrack.value = false
         _chosenMinutes.value = null
-        PlayerManager.setPauseAtEndOfCurrentItem(false)
     }
 
     /** "12:34" / "1:05:00" for the time left; empty when nothing is left. */

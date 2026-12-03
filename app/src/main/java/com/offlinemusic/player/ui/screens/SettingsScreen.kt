@@ -1,5 +1,8 @@
 package com.offlinemusic.player.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.offlinemusic.player.data.model.PlaylistBackup
 import com.offlinemusic.player.data.model.ThemeMode
 import com.offlinemusic.player.playback.BackgroundStatus
 import com.offlinemusic.player.ui.components.BackgroundPlaybackCard
@@ -82,9 +86,21 @@ fun SettingsScreen(
     equalizerLabel: String,
     equalizerEnabled: Boolean,
     onOpenEqualizer: () -> Unit,
+    playlistCount: Int,
+    duplicateSummary: String,
+    onOpenDuplicates: () -> Unit,
+    onExportPlaylists: (Uri) -> Unit,
+    onImportPlaylists: (Uri) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    // System pickers: where to save the export / which file to import.
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) onExportPlaylists(uri) }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) onImportPlaylists(uri) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp)
@@ -199,6 +215,30 @@ fun SettingsScreen(
                 },
                 checked = hideShortClips,
                 onCheckedChange = onToggleHideShortClips
+            )
+        }
+        item {
+            ActionRow(
+                title = "Find duplicates",
+                subtitle = duplicateSummary,
+                enabled = true,
+                onClick = onOpenDuplicates
+            )
+        }
+        item {
+            ActionRow(
+                title = "Export playlists",
+                subtitle = if (playlistCount == 0) "No playlists yet" else "$playlistCount ${if (playlistCount == 1) "playlist" else "playlists"} → a .json file (keep it somewhere safe)",
+                enabled = playlistCount > 0,
+                onClick = { exportLauncher.launch(PlaylistBackup.fileName()) }
+            )
+        }
+        item {
+            ActionRow(
+                title = "Import playlists",
+                subtitle = "From a Music export (.json) — songs are matched to the files on this phone",
+                enabled = true,
+                onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) }
             )
         }
         item {

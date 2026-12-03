@@ -70,7 +70,7 @@ object SoundEqualizer {
         detach()
         if (audioSessionId == 0) return // C.AUDIO_SESSION_ID_UNSET: no session yet
         val built = try {
-            android.media.audiofx.Equalizer(audioSessionId)
+            android.media.audiofx.Equalizer(/* priority = */ 0, audioSessionId)
         } catch (e: Throwable) {
             Log.w(TAG, "Equalizer is not available on this device", e)
             return

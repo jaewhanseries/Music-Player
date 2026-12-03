@@ -60,6 +60,7 @@ import kotlinx.coroutines.delay
 import com.offlinemusic.player.data.model.Album
 import com.offlinemusic.player.data.model.Artist
 import com.offlinemusic.player.data.model.Folder
+import com.offlinemusic.player.data.model.findDuplicates
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.AddToPlaylistSheet
 import com.offlinemusic.player.ui.components.ConfirmDialog
@@ -79,6 +80,7 @@ import com.offlinemusic.player.ui.components.SongMenuAction
 import com.offlinemusic.player.ui.components.rememberSleepTimerLabel
 import com.offlinemusic.player.ui.screens.AlbumDetailScreen
 import com.offlinemusic.player.ui.screens.ArtistDetailScreen
+import com.offlinemusic.player.ui.screens.DuplicatesScreen
 import com.offlinemusic.player.ui.screens.FolderDetailScreen
 import com.offlinemusic.player.ui.screens.HomeScreen
 import com.offlinemusic.player.ui.screens.LibraryScreen
@@ -104,7 +106,7 @@ import com.offlinemusic.player.ui.viewmodels.LyricsViewModel
 import com.offlinemusic.player.ui.viewmodels.PlayerViewModel
 import kotlinx.coroutines.launch
 
-private enum class Screen { Home, Library, Search, Settings, Playlist, Album, Artist, Folder }
+private enum class Screen { Home, Library, Search, Settings, Duplicates, Playlist, Album, Artist, Folder }
 
 @Composable
 fun MusicAppRoot(
@@ -132,6 +134,7 @@ private fun hasAudioPermission(context: Context): Boolean {
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun MusicApp(
     libraryViewModel: LibraryViewModel,
@@ -255,6 +258,15 @@ fun MusicApp(
     val sleepRemaining: Long? = sleepEndsAt?.let { (it - sleepNow).coerceAtLeast(0L) }
     var showSleepTimer by rememberSaveable { mutableStateOf(false) }
     val openSleepTimer = { showSleepTimer = true }
+    // Settings → Library → Find duplicates: recomputed whenever the library changes.
+    val duplicateGroups = remember(tracks) {
+        findDuplicates(tracks, { it.title }, { it.artist }, { it.durationMs }, { it.sizeBytes })
+    }
+    val duplicateSummary = when {
+        duplicateGroups.isEmpty() -> "Every song exists once"
+        else -> "${duplicateGroups.sumOf { it.copies.size }} songs in ${duplicateGroups.size} ${if (duplicateGroups.size == 1) "group" else "groups"}"
+    }
+    var showDuplicates by rememberSaveable { mutableStateOf(false) }
     // Equalizer sheet (playback/SoundEqualizer): the band layout comes from the device.
     val equalizer by SoundEqualizer.state.collectAsStateWithLifecycle()
     var showEqualizer by rememberSaveable { mutableStateOf(false) }
@@ -347,6 +359,7 @@ fun MusicApp(
     BackHandler(enabled = selectedArtistName != null) { selectedArtistName = null }
     BackHandler(enabled = selectedAlbumId != 0L) { selectedAlbumId = 0L }
     BackHandler(enabled = showSettings) { showSettings = false }
+    BackHandler(enabled = showDuplicates) { showDuplicates = false }
     BackHandler(enabled = showNowPlaying) { showNowPlaying = false }
     BackHandler(enabled = showQueue) { showQueue = false }
     BackHandler(enabled = showLyrics) { showLyrics = false }
@@ -376,6 +389,7 @@ fun MusicApp(
     // Album and artist pages sit above playlists (the ⋮ "Go to Album / Artist" actions open
     // them from anywhere); the BackHandlers above pop one level at a time, deepest first.
     val screen: Screen = when {
+        showDuplicates -> Screen.Duplicates
         showSettings -> Screen.Settings
         selectedAlbumId != 0L && selectedAlbum != null -> Screen.Album
         selectedArtistName != null && selectedArtist != null -> Screen.Artist
@@ -529,6 +543,16 @@ fun MusicApp(
                         )
                     }
 
+                    Screen.Duplicates -> DuplicatesScreen(
+                        groups = duplicateGroups,
+                        isScanning = isScanning,
+                        currentTrackId = currentTrack?.id,
+                        isPlaying = isPlaying,
+                        onTrackClick = onTrackClick,
+                        onRescan = { libraryViewModel.refreshLibrary() },
+                        onBack = { showDuplicates = false }
+                    )
+
                     Screen.Settings -> SettingsScreen(
                         themeMode = themeMode,
                         onThemeMode = { ThemeSettings.setMode(context, it) },
@@ -566,6 +590,11 @@ fun MusicApp(
                         equalizerLabel = equalizerLabel,
                         equalizerEnabled = equalizer.enabled,
                         onOpenEqualizer = { showEqualizer = true },
+                        playlistCount = playlists.size,
+                        duplicateSummary = duplicateSummary,
+                        onOpenDuplicates = { showDuplicates = true },
+                        onExportPlaylists = { libraryViewModel.exportPlaylists(it) },
+                        onImportPlaylists = { libraryViewModel.importPlaylists(it) },
                         onBack = { showSettings = false }
                     )
 
