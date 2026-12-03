@@ -231,6 +231,10 @@ object QueueStore {
         return snapshot.copy(items = kept, index = index)
     }
 
+    /** Only the two repeat modes the UI can set survive; anything else is OFF. */
+    private fun normaliseRepeat(mode: Int): Int =
+        if (mode == Player.REPEAT_MODE_ONE || mode == Player.REPEAT_MODE_ALL) mode else Player.REPEAT_MODE_OFF
+
     /** Key of the album id in [androidx.media3.common.MediaMetadata] extras (see Track.toMediaItem). */
     const val KEY_ALBUM_ID = "albumId"
 }
