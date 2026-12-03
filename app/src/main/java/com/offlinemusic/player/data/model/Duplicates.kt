@@ -28,7 +28,7 @@ fun <T> findDuplicates(
     sizeOf: (T) -> Long,
     toleranceMs: Long = DUPLICATE_TOLERANCE_MS
 ): List<DuplicateGroup<T>> {
-    val byKey = items.groupBy { PlaylistSort.titleKey(titleOf(it)) to PlaylistSort.titleKey(artistOf(it)) }
+    val byKey = items.groupBy { PlaylistSort.matchKey(titleOf(it)) to PlaylistSort.matchKey(artistOf(it)) }
     return byKey.values
         .filter { it.size > 1 }
         .flatMap { bucket ->

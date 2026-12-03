@@ -26,5 +26,14 @@ enum class PlaylistSort(val stored: String, val label: String) {
         /** Lower-cased title with leading quotes/brackets/punctuation ignored ("'Till" sorts with "Till"). */
         fun titleKey(title: String): String =
             title.lowercase(Locale.ROOT).trimStart { !it.isLetterOrDigit() }
+
+        /**
+         * Key for deciding whether two titles (or artists) name the same thing — duplicates and
+         * playlist import: like [titleKey], but punctuation and spaces are ignored on both sides
+         * and runs of whitespace collapse, so `"Levitating "` and `Levitating` match. Only for
+         * matching, never for ordering (the Library tab keeps [titleKey]).
+         */
+        fun matchKey(text: String): String =
+            text.lowercase(Locale.ROOT).trim { !it.isLetterOrDigit() }.replace(Regex("\\s+"), " ")
     }
 }

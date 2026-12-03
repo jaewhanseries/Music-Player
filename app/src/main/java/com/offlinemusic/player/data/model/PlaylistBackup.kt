@@ -109,11 +109,11 @@ object PlaylistBackup {
         durationOf: (T) -> Long,
         sizeOf: (T) -> Long
     ): T? {
-        val titleKey = PlaylistSort.titleKey(song.title)
-        val sameTitle = candidates.filter { PlaylistSort.titleKey(titleOf(it)) == titleKey }
+        val titleKey = PlaylistSort.matchKey(song.title)
+        val sameTitle = candidates.filter { PlaylistSort.matchKey(titleOf(it)) == titleKey }
         fun sameLength(ms: Long) = kotlin.math.abs(ms - song.durationMs) <= TOLERANCE_MS
         return sameTitle.firstOrNull { sizeOf(it) == song.sizeBytes && song.sizeBytes > 0 && sameLength(durationOf(it)) }
-            ?: sameTitle.firstOrNull { PlaylistSort.titleKey(artistOf(it)) == PlaylistSort.titleKey(song.artist) && sameLength(durationOf(it)) }
+            ?: sameTitle.firstOrNull { PlaylistSort.matchKey(artistOf(it)) == PlaylistSort.matchKey(song.artist) && sameLength(durationOf(it)) }
             ?: sameTitle.firstOrNull { sameLength(durationOf(it)) }
     }
 }
