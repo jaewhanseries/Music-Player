@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.offlinemusic.player.data.model.M3U
 import com.offlinemusic.player.data.model.PlaylistBackup
 import com.offlinemusic.player.data.model.ThemeMode
 import com.offlinemusic.player.playback.BackgroundStatus
@@ -95,6 +96,8 @@ fun SettingsScreen(
     onOpenDuplicates: () -> Unit,
     onExportPlaylists: (Uri) -> Unit,
     onImportPlaylists: (Uri) -> Unit,
+    onExportM3u: (Uri) -> Unit,
+    onImportM3u: (Uri) -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenTerms: () -> Unit,
     onBack: () -> Unit
@@ -107,6 +110,13 @@ fun SettingsScreen(
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) onImportPlaylists(uri) }
+    // .m3u: the playlist format other music apps read and write.
+    val exportM3uLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("audio/x-mpegurl")
+    ) { uri -> if (uri != null) onExportM3u(uri) }
+    val importM3uLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) onImportM3u(uri) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp)
@@ -261,6 +271,22 @@ fun SettingsScreen(
                 subtitle = "From a Music export (.json) — songs are matched to the files on this phone",
                 enabled = true,
                 onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) }
+            )
+        }
+        item {
+            ActionRow(
+                title = "Export as .m3u",
+                subtitle = if (playlistCount == 0) "No playlists yet" else "For other music apps — every playlist in one .m3u8 file",
+                enabled = playlistCount > 0,
+                onClick = { exportM3uLauncher.launch(M3U.fileName()) }
+            )
+        }
+        item {
+            ActionRow(
+                title = "Import .m3u",
+                subtitle = "Playlists from other music apps (.m3u / .m3u8) — songs matched by file name, path and tags",
+                enabled = true,
+                onClick = { importM3uLauncher.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/x-mpegurl", "application/vnd.apple.mpegurl", "text/plain", "application/octet-stream", "*/*")) }
             )
         }
         item {

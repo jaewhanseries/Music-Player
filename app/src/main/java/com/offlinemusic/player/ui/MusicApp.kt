@@ -606,6 +606,8 @@ fun MusicApp(
                         onOpenDuplicates = { showDuplicates = true },
                         onExportPlaylists = { libraryViewModel.exportPlaylists(it) },
                         onImportPlaylists = { libraryViewModel.importPlaylists(it) },
+                        onExportM3u = { libraryViewModel.exportM3u(it) },
+                        onImportM3u = { libraryViewModel.importM3u(it) },
                         speedLabel = PlaybackPrefs.speedLabel(playbackSpeed),
                         onSpeedClick = { showSpeedDialog = true },
                         crossfadeLabel = PlaybackPrefs.crossfadeLabel(crossfadeMs),

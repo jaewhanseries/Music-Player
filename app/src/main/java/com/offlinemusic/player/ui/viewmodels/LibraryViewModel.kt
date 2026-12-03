@@ -3,6 +3,7 @@ package com.offlinemusic.player.ui.viewmodels
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.offlinemusic.player.data.db.AppDatabase
@@ -15,6 +16,7 @@ import com.offlinemusic.player.data.model.BackupSong
 import com.offlinemusic.player.data.model.DuplicateGroup
 import com.offlinemusic.player.data.model.PlaylistBackup
 import com.offlinemusic.player.data.model.findDuplicates
+import com.offlinemusic.player.data.model.M3U
 import com.offlinemusic.player.data.model.PlaylistSort
 import com.offlinemusic.player.data.model.SHORT_CLIP_MS
 import com.offlinemusic.player.data.model.shortClipCount
@@ -428,6 +430,89 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 UiMessage("Imported ${decoded.size} ${if (decoded.size == 1) "playlist" else "playlists"} · $songsAdded ${if (songsAdded == 1) "song" else "songs"} added$missingNote")
             )
         }
+    }
+
+    // ---- Backup: export / import playlists as .m3u (Settings → Library) -----------------
+
+    /** Every playlist in one .m3u8 file — the format other music apps read (see [M3U.encode]). */
+    fun exportM3u(uri: Uri) {
+        launchSafely {
+            val byId = tracks.value.associateBy { it.id }
+            val refs = crossRefs.value
+            val playlistsOut = playlists.value
+                .sortedByDescending { it.isFavorites }
+                .map { playlist ->
+                    playlist.name to refs.filter { it.playlistId == playlist.id }
+                        .sortedBy { it.position }
+                        .mapNotNull { byId[it.trackId] }
+                }
+                .filter { it.second.isNotEmpty() }
+            val text = M3U.encode(playlistsOut)
+            val written = runCatching {
+                getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
+            }.getOrDefault(false)
+            _messages.tryEmit(
+                if (written) UiMessage("Exported ${playlistsOut.size} ${if (playlistsOut.size == 1) "playlist" else "playlists"} as .m3u")
+                else UiMessage("Could not write the file", isError = true)
+            )
+        }
+    }
+
+    /**
+     * Reads .m3u / .m3u8 files from other players: each `#PLAYLIST:` section (or the whole
+     * file when there is none) becomes a playlist, merged into a same-named one; songs are
+     * matched against the files on this phone by path, file name and tags (see [M3U.match]).
+     */
+    fun importM3u(uri: Uri) {
+        launchSafely {
+            val text = runCatching {
+                getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+            }.getOrNull()
+            if (text.isNullOrBlank()) {
+                _messages.tryEmit(UiMessage("That file is empty or could not be read", isError = true))
+                return@launchSafely
+            }
+            val fileName = displayNameOf(uri).substringBeforeLast('.', displayNameOf(uri))
+            val decoded = M3U.decode(text, fileName.ifBlank { "Imported playlist" })
+            if (decoded.isEmpty()) {
+                _messages.tryEmit(UiMessage("No songs listed in that .m3u file", isError = true))
+                return@launchSafely
+            }
+            val library = tracks.value
+            val byId = library.associateBy { it.id }
+            var playlistsAdded = 0
+            var songsAdded = 0
+            var songsMissing = 0
+            for (entry in decoded) {
+                val name = entry.name?.takeIf { it.isNotBlank() } ?: fileName.ifBlank { "Imported playlist" }
+                val targetId = playlists.value.firstOrNull { !it.isFavorites && it.name.equals(name, ignoreCase = true) }?.id
+                    ?: playlistRepository.createPlaylist(name).also { playlistsAdded++ }
+                val matched = entry.songs.mapNotNull { song ->
+                    M3U.match(song, library, { it.id }, { it.dataPath }, { it.title }, { it.artist }, { it.durationMs })
+                }
+                songsMissing += entry.songs.size - matched.size
+                val ids = matched.map { it.id }.distinct()
+                if (ids.isNotEmpty()) {
+                    val before = playlistRepository.getTrackIdsOnce(targetId).size
+                    playlistRepository.addSongsToPlaylist(targetId, ids) { id -> byId[id] }
+                    songsAdded += (playlistRepository.getTrackIdsOnce(targetId).size - before).coerceAtLeast(0)
+                }
+            }
+            val missingNote = if (songsMissing > 0) ", $songsMissing ${if (songsMissing == 1) "song" else "songs"} not on this phone" else ""
+            _messages.tryEmit(
+                UiMessage("Imported ${decoded.size} ${if (decoded.size == 1) "playlist" else "playlists"} · $songsAdded ${if (songsAdded == 1) "song" else "songs"} added$missingNote")
+            )
+        }
+    }
+
+    private fun displayNameOf(uri: Uri): String {
+        val resolver = getApplication<Application>().contentResolver
+        val name = runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+        return name ?: uri.lastPathSegment ?: ""
     }
 
     // ---- Duplicate finder (Settings → Library) ------------------------------------------
