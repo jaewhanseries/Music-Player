@@ -63,6 +63,7 @@ import com.offlinemusic.player.data.model.Folder
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.AddToPlaylistSheet
 import com.offlinemusic.player.ui.components.ConfirmDialog
+import com.offlinemusic.player.ui.components.EqualizerSheet
 import com.offlinemusic.player.ui.components.LastCrashDialog
 import com.offlinemusic.player.ui.components.LyricsScreen
 import com.offlinemusic.player.ui.components.MiniPlayer
@@ -88,7 +89,9 @@ import com.offlinemusic.player.ui.screens.SettingsScreen
 import com.offlinemusic.player.ui.theme.OfflineMusicTheme
 import com.offlinemusic.player.ui.theme.ThemeSettings
 import com.offlinemusic.player.playback.BackgroundPlayback
+import com.offlinemusic.player.playback.PlayHistoryStore
 import com.offlinemusic.player.playback.SleepTimer
+import com.offlinemusic.player.playback.SoundEqualizer
 import com.offlinemusic.player.playback.SoundBoost
 import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
@@ -252,8 +255,21 @@ fun MusicApp(
     val sleepRemaining: Long? = sleepEndsAt?.let { (it - sleepNow).coerceAtLeast(0L) }
     var showSleepTimer by rememberSaveable { mutableStateOf(false) }
     val openSleepTimer = { showSleepTimer = true }
+    // Equalizer sheet (playback/SoundEqualizer): the band layout comes from the device.
+    val equalizer by SoundEqualizer.state.collectAsStateWithLifecycle()
+    var showEqualizer by rememberSaveable { mutableStateOf(false) }
+    val equalizerLabel = when {
+        !equalizer.supported -> "Not supported on this phone"
+        !equalizer.enabled -> "Off"
+        equalizer.presetName != null -> equalizer.presetName ?: ""
+        else -> "Custom"
+    }
     // Settings → Appearance (also what MusicAppRoot reads to pick the palette).
     val themeMode by ThemeSettings.mode.collectAsStateWithLifecycle()
+    // Home's play-history sections (playback/PlayHistoryStore), resolved against the library.
+    val playHistory by PlayHistoryStore.history.collectAsStateWithLifecycle()
+    val recentlyPlayed = remember(tracks, playHistory) { playHistory.recentlyPlayed(tracks, { it.id }, 10) }
+    val mostPlayed = remember(tracks, playHistory) { playHistory.mostPlayed(tracks, { it.id }, 10) }
     // Settings → Library → Hide short clips.
     val hideShortClips by libraryViewModel.hideShortClips.collectAsStateWithLifecycle()
     val shortClipCount by libraryViewModel.shortClipCount.collectAsStateWithLifecycle()
@@ -545,6 +561,11 @@ fun MusicApp(
                         hideShortClips = hideShortClips,
                         shortClipCount = shortClipCount,
                         onToggleHideShortClips = { libraryViewModel.setHideShortClips(!hideShortClips) },
+                        playedCount = playHistory.entries.size,
+                        onClearPlayHistory = { PlayHistoryStore.clear() },
+                        equalizerLabel = equalizerLabel,
+                        equalizerEnabled = equalizer.enabled,
+                        onOpenEqualizer = { showEqualizer = true },
                         onBack = { showSettings = false }
                     )
 
@@ -612,7 +633,9 @@ fun MusicApp(
                             BackgroundPlayback.dismiss(context)
                             backgroundStatus = BackgroundPlayback.status(context)
                         },
-                        onOpenSettings = { showSettings = true }
+                        onOpenSettings = { showSettings = true },
+                        recentlyPlayed = recentlyPlayed,
+                        mostPlayed = mostPlayed
                     )
 
                     Screen.Library -> LibraryScreen(
@@ -696,6 +719,19 @@ fun MusicApp(
                 onSleepTimerClick = openSleepTimer
             )
         }
+    }
+
+    if (showEqualizer) {
+        EqualizerSheet(
+            state = equalizer,
+            onEnabled = { SoundEqualizer.setEnabled(it) },
+            onBandLevel = { band, level -> SoundEqualizer.setBandLevel(band, level) },
+            onPreset = { SoundEqualizer.applyPreset(it) },
+            onDismiss = {
+                SoundEqualizer.persist()
+                showEqualizer = false
+            }
+        )
     }
 
     if (showSleepTimer) {

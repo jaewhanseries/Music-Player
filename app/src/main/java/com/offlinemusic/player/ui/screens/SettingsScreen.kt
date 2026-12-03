@@ -77,6 +77,11 @@ fun SettingsScreen(
     hideShortClips: Boolean,
     shortClipCount: Int,
     onToggleHideShortClips: () -> Unit,
+    playedCount: Int,
+    onClearPlayHistory: () -> Unit,
+    equalizerLabel: String,
+    equalizerEnabled: Boolean,
+    onOpenEqualizer: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -114,6 +119,14 @@ fun SettingsScreen(
                 checked = soundBoostEnabled && soundBoostSupported,
                 enabled = soundBoostSupported,
                 onCheckedChange = onToggleSoundBoost
+            )
+        }
+        item {
+            ActionRow(
+                title = "Equalizer",
+                subtitle = if (equalizerEnabled) "$equalizerLabel · on" else equalizerLabel,
+                enabled = true,
+                onClick = onOpenEqualizer
             )
         }
         item {
@@ -186,6 +199,15 @@ fun SettingsScreen(
                 },
                 checked = hideShortClips,
                 onCheckedChange = onToggleHideShortClips
+            )
+        }
+        item {
+            ActionRow(
+                title = "Clear play history",
+                subtitle = if (playedCount == 0) "Nothing played yet — Recently played and Most played on Home fill up as you listen"
+                else "$playedCount ${if (playedCount == 1) "song" else "songs"} played so far — clears Recently played and Most played on Home",
+                enabled = playedCount > 0,
+                onClick = onClearPlayHistory
             )
         }
         item {
