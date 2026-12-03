@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,6 +53,9 @@ import com.offlinemusic.player.data.model.formatDuration
 import com.offlinemusic.player.ui.theme.YtmAccent
 import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
+import com.offlinemusic.player.ui.theme.YtmPlaceholderIcon
+import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
+import com.offlinemusic.player.ui.theme.YtmTertiaryText
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
 
@@ -109,7 +111,8 @@ fun NowPlayingSheet(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0x99030303), Color(0xF2030303))
+                        // Canvas colour at 60% → 95%: the blurred art shows through at the top only.
+                        listOf(YtmBackground.copy(alpha = 0.60f), YtmBackground.copy(alpha = 0.95f))
                     )
                 )
         )
@@ -163,13 +166,13 @@ fun NowPlayingSheet(
                     modifier = Modifier
                         .size(artworkSize)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFF1E1E1E)),
+                        .background(YtmSurfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         YtmIcons.MusicNote,
                         contentDescription = null,
-                        tint = Color(0xFF666666),
+                        tint = YtmPlaceholderIcon,
                         modifier = Modifier.size(artworkSize * 0.4f)
                     )
                     if (track.artworkUri != Uri.EMPTY) {
@@ -228,7 +231,7 @@ fun NowPlayingSheet(
                     colors = SliderDefaults.colors(
                         thumbColor = YtmPrimaryText,
                         activeTrackColor = YtmPrimaryText,
-                        inactiveTrackColor = Color(0xFF444444)
+                        inactiveTrackColor = YtmTertiaryText.copy(alpha = 0.4f)
                     )
                 )
                 Row(

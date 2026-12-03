@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -44,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +60,7 @@ import com.offlinemusic.player.ui.components.TrackArtwork
 import com.offlinemusic.player.playback.BackgroundStatus
 import com.offlinemusic.player.ui.pluralSongs
 import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
@@ -103,7 +104,9 @@ fun HomeScreen(
     backgroundHint: String? = null,
     onFixNotifications: () -> Unit = {},
     onFixBattery: () -> Unit = {},
-    onDismissBackgroundCard: () -> Unit = {}
+    onDismissBackgroundCard: () -> Unit = {},
+    // Home ⋮ → Settings: the full page with every switch (this menu keeps the quick ones).
+    onOpenSettings: () -> Unit = {}
 ) {
     val greeting = remember {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -155,6 +158,15 @@ fun HomeScreen(
                     onDismissRequest = { lyricsMenuExpanded = false },
                     containerColor = YtmSurfaceElevated
                 ) {
+                    DropdownMenuItem(
+                        text = { Text("Settings") },
+                        leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null, tint = YtmSecondaryText) },
+                        onClick = {
+                            lyricsMenuExpanded = false
+                            onOpenSettings()
+                        }
+                    )
+                    HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text("Get lyrics for all songs") },
                         enabled = lyricsBatch == null && tracks.isNotEmpty(),
@@ -474,14 +486,14 @@ private fun PillButton(icon: ImageVector, label: String, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = YtmBackground, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, color = Color.Black, style = MaterialTheme.typography.labelLarge)
+        Text(label, color = YtmBackground, style = MaterialTheme.typography.labelLarge)
     }
 }
 
 /** versionName of the installed build (e.g. "1.1.0 (build 42)"); "?" if the system refuses to say. */
 @Suppress("DEPRECATION") // versionName has no PackageInfoCompat counterpart
-private fun appVersion(context: Context): String =
+internal fun appVersion(context: Context): String =
     runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
         .getOrNull() ?: "?"

@@ -201,6 +201,19 @@ object PlayerManager {
         }
     }
 
+    /** Appends [track] to the end of the queue (starts it if nothing is playing yet). */
+    fun addToQueue(context: Context, track: Track) {
+        startService(context)
+        val p = getOrCreatePlayer(context)
+        if (p.mediaItemCount == 0) {
+            p.setMediaItem(track.toMediaItem())
+            p.prepare()
+            p.play()
+        } else {
+            p.addMediaItem(track.toMediaItem())
+        }
+    }
+
     /** Removes the queue item at [index]; if it was playing, ExoPlayer moves on to what takes its place. */
     fun removeFromQueue(index: Int): Boolean {
         val p = player ?: return false

@@ -165,6 +165,16 @@ class PlayerViewModel : ViewModel() {
         _messages.tryEmit(UiMessage("\"${track.title}\" plays next"))
     }
 
+    /** "Add to Queue": append at the end, leaving what plays next alone. */
+    fun addToQueue(context: Context, track: Track) {
+        val currentQueue = _queue.value.toMutableList()
+        currentQueue.add(track)
+        _queue.value = currentQueue
+        PlayerManager.addToQueue(context, track)
+        attachListener()
+        _messages.tryEmit(UiMessage("\"${track.title}\" added to queue"))
+    }
+
     /**
      * Removes one item from the queue. Removing the song that is playing skips to whatever
      * takes its place (the player fires a transition and [syncFromPlayer] re-syncs).

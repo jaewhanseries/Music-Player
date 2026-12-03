@@ -24,8 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +58,16 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /** Actions offered by a song's ⋮ menu. */
-enum class SongMenuAction { ADD_TO_PLAYLIST, TOGGLE_FAVORITE, PLAY_NEXT, SONG_INFO }
+enum class SongMenuAction {
+    ADD_TO_PLAYLIST,
+    TOGGLE_FAVORITE,
+    PLAY_NEXT,
+    ADD_TO_QUEUE,
+    GO_TO_ALBUM,
+    GO_TO_ARTIST,
+    SHARE,
+    SONG_INFO
+}
 
 /**
  * One song in a list. 64 dp minimum height (comfortable touch target), artwork + two
@@ -172,6 +184,40 @@ fun SongRow(
                         onMenuAction(SongMenuAction.PLAY_NEXT)
                     }
                 )
+                DropdownMenuItem(
+                    text = { Text("Add to Queue") },
+                    leadingIcon = { Icon(YtmIcons.QueueMusic, contentDescription = null, tint = YtmSecondaryText) },
+                    onClick = {
+                        menuExpanded = false
+                        onMenuAction(SongMenuAction.ADD_TO_QUEUE)
+                    }
+                )
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("Go to Album") },
+                    leadingIcon = { Icon(YtmIcons.LibraryMusic, contentDescription = null, tint = YtmSecondaryText) },
+                    onClick = {
+                        menuExpanded = false
+                        onMenuAction(SongMenuAction.GO_TO_ALBUM)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Go to Artist") },
+                    leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null, tint = YtmSecondaryText) },
+                    onClick = {
+                        menuExpanded = false
+                        onMenuAction(SongMenuAction.GO_TO_ARTIST)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Share") },
+                    leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null, tint = YtmSecondaryText) },
+                    onClick = {
+                        menuExpanded = false
+                        onMenuAction(SongMenuAction.SHARE)
+                    }
+                )
+                HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text("Song Info") },
                     leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null, tint = YtmSecondaryText) },

@@ -3,6 +3,7 @@ package com.offlinemusic.player.ui
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -15,6 +16,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,6 +57,7 @@ import kotlinx.coroutines.flow.collectLatest
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Album
 import com.offlinemusic.player.data.model.Artist
+import com.offlinemusic.player.data.model.Folder
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.AddToPlaylistSheet
 import com.offlinemusic.player.ui.components.ConfirmDialog
@@ -70,12 +73,15 @@ import com.offlinemusic.player.ui.components.SongInfoDialog
 import com.offlinemusic.player.ui.components.SongMenuAction
 import com.offlinemusic.player.ui.screens.AlbumDetailScreen
 import com.offlinemusic.player.ui.screens.ArtistDetailScreen
+import com.offlinemusic.player.ui.screens.FolderDetailScreen
 import com.offlinemusic.player.ui.screens.HomeScreen
 import com.offlinemusic.player.ui.screens.LibraryScreen
 import com.offlinemusic.player.ui.screens.PermissionScreen
 import com.offlinemusic.player.ui.screens.PlaylistDetailScreen
 import com.offlinemusic.player.ui.screens.SearchScreen
+import com.offlinemusic.player.ui.screens.SettingsScreen
 import com.offlinemusic.player.ui.theme.OfflineMusicTheme
+import com.offlinemusic.player.ui.theme.ThemeSettings
 import com.offlinemusic.player.playback.BackgroundPlayback
 import com.offlinemusic.player.playback.SoundBoost
 import com.offlinemusic.player.ui.theme.YtmBackground
@@ -89,7 +95,7 @@ import com.offlinemusic.player.ui.viewmodels.LyricsViewModel
 import com.offlinemusic.player.ui.viewmodels.PlayerViewModel
 import kotlinx.coroutines.launch
 
-private enum class Screen { Home, Library, Search, Playlist, Album, Artist }
+private enum class Screen { Home, Library, Search, Settings, Playlist, Album, Artist, Folder }
 
 @Composable
 fun MusicAppRoot(
@@ -97,7 +103,10 @@ fun MusicAppRoot(
     playerViewModel: PlayerViewModel,
     lyricsViewModel: LyricsViewModel
 ) {
-    OfflineMusicTheme {
+    // Dark unless the user picked Light (or Follow system on a light-mode phone) — see ThemeSettings.
+    val themeMode by ThemeSettings.mode.collectAsStateWithLifecycle()
+    val systemDark = isSystemInDarkTheme()
+    OfflineMusicTheme(darkTheme = themeMode.isDark(systemDark)) {
         MusicApp(libraryViewModel, playerViewModel, lyricsViewModel)
         // After a crash, the next launch shows what happened (read from disk, see CrashLog).
         LastCrashDialog()
@@ -223,6 +232,8 @@ fun MusicApp(
     val lyricsWifiOnly by lyricsViewModel.wifiOnly.collectAsStateWithLifecycle()
     val soundBoostEnabled by SoundBoost.enabled.collectAsStateWithLifecycle()
     val soundBoostSupported = remember { SoundBoost.isSupported() }
+    // Settings → Appearance (also what MusicAppRoot reads to pick the palette).
+    val themeMode by ThemeSettings.mode.collectAsStateWithLifecycle()
     // Lyrics belong to the song they were found for; never show another song's.
     val currentLyricsUi = currentTrack?.let { track -> lyrics?.takeIf { it.trackId == track.id } }
 
@@ -256,6 +267,8 @@ fun MusicApp(
     var selectedPlaylistId by rememberSaveable { mutableLongStateOf(0L) }
     var selectedAlbumId by rememberSaveable { mutableLongStateOf(0L) }
     var selectedArtistName by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedFolderPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showLyrics by rememberSaveable { mutableStateOf(false) }
@@ -274,6 +287,11 @@ fun MusicApp(
     val selectedArtist: Artist? = remember(artists, selectedArtistName) {
         artists.find { it.name == selectedArtistName }
     }
+    // Folders come straight from the tracks' MediaStore paths — grouped once per library change.
+    val folders: List<Folder> = remember(tracks) { Folder.from(tracks) }
+    val selectedFolder: Folder? = remember(folders, selectedFolderPath) {
+        folders.find { it.path == selectedFolderPath }
+    }
 
     // Last non-null track so the mini-player / now-playing can animate *out*.
     val displayedTrack = remember { mutableStateOf<Track?>(null) }
@@ -283,9 +301,13 @@ fun MusicApp(
     // back to the most recently registered enabled handler, so these run from the bottom-most
     // layer (pages) to the top-most (lyrics).
     BackHandler(enabled = selectedPlaylistId != 0L) { selectedPlaylistId = 0L }
-    // Album and artist pages can be stacked (artist → album); back pops one level.
+    // Folder, album and artist pages can be stacked (folder → album → artist); back pops one level.
+    // Registration order = stacking order: the last registered handler wins, so the top-most page
+    // (album) is registered after the ones beneath it (folder, playlist).
+    BackHandler(enabled = selectedFolderPath != null) { selectedFolderPath = null }
     BackHandler(enabled = selectedArtistName != null) { selectedArtistName = null }
     BackHandler(enabled = selectedAlbumId != 0L) { selectedAlbumId = 0L }
+    BackHandler(enabled = showSettings) { showSettings = false }
     BackHandler(enabled = showNowPlaying) { showNowPlaying = false }
     BackHandler(enabled = showQueue) { showQueue = false }
     BackHandler(enabled = showLyrics) { showLyrics = false }
@@ -297,14 +319,29 @@ fun MusicApp(
             SongMenuAction.ADD_TO_PLAYLIST -> addToPlaylistTrack = track
             SongMenuAction.TOGGLE_FAVORITE -> onToggleFavorite(track)
             SongMenuAction.PLAY_NEXT -> playerViewModel.playNext(context, track)
+            SongMenuAction.ADD_TO_QUEUE -> playerViewModel.addToQueue(context, track)
+            // Go to Album / Artist push the matching page on top of wherever the menu was
+            // opened from; the BackHandlers above pop one level at a time.
+            SongMenuAction.GO_TO_ALBUM -> if (albums.any { it.id == track.albumId }) {
+                selectedAlbumId = track.albumId
+            }
+            SongMenuAction.GO_TO_ARTIST -> if (artists.any { it.name == track.artist }) {
+                selectedArtistName = track.artist
+                selectedAlbumId = 0L // same hand-off as tapping the artist on the album page
+            }
+            SongMenuAction.SHARE -> shareTrack(context, track)
             SongMenuAction.SONG_INFO -> songInfoTrack = track
         }
     }
 
+    // Album and artist pages sit above playlists (the ⋮ "Go to Album / Artist" actions open
+    // them from anywhere); the BackHandlers above pop one level at a time, deepest first.
     val screen: Screen = when {
-        selectedPlaylistId != 0L && selectedPlaylist != null -> Screen.Playlist
+        showSettings -> Screen.Settings
         selectedAlbumId != 0L && selectedAlbum != null -> Screen.Album
         selectedArtistName != null && selectedArtist != null -> Screen.Artist
+        selectedFolderPath != null && selectedFolder != null -> Screen.Folder
+        selectedPlaylistId != 0L && selectedPlaylist != null -> Screen.Playlist
         selectedTab == 0 -> Screen.Home
         selectedTab == 1 -> Screen.Library
         else -> Screen.Search
@@ -343,12 +380,13 @@ fun MusicApp(
                     items.forEach { (index, label, icon) ->
                         NavigationBarItem(
                             selected = selectedTab == index && selectedPlaylistId == 0L &&
-                                selectedAlbumId == 0L && selectedArtistName == null,
+                                selectedAlbumId == 0L && selectedArtistName == null && selectedFolderPath == null,
                             onClick = {
                                 selectedTab = index
                                 selectedPlaylistId = 0L
                                 selectedAlbumId = 0L
                                 selectedArtistName = null
+                                selectedFolderPath = null
                             },
                             icon = { Icon(icon, contentDescription = label) },
                             label = { Text(label) },
@@ -452,6 +490,54 @@ fun MusicApp(
                         )
                     }
 
+                    Screen.Settings -> SettingsScreen(
+                        themeMode = themeMode,
+                        onThemeMode = { ThemeSettings.setMode(context, it) },
+                        soundBoostEnabled = soundBoostEnabled,
+                        soundBoostSupported = soundBoostSupported,
+                        onToggleSoundBoost = { SoundBoost.setEnabled(context, !soundBoostEnabled) },
+                        backgroundStatus = backgroundStatus,
+                        backgroundHint = backgroundHint,
+                        onFixNotifications = {
+                            val activity = context as? Activity
+                            if (activity != null && BackgroundPlayback.canAskNotificationPermissionAgain(activity)) {
+                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                BackgroundPlayback.openNotificationSettings(context)
+                            }
+                        },
+                        onFixBattery = { BackgroundPlayback.requestIgnoreBatteryOptimizations(context) },
+                        lyricsAutoFetch = lyricsAutoFetch,
+                        lyricsWifiOnly = lyricsWifiOnly,
+                        lyricsBatch = lyricsBatch,
+                        onToggleLyricsAutoFetch = { lyricsViewModel.setAutoFetch(!lyricsAutoFetch) },
+                        onToggleLyricsWifiOnly = { lyricsViewModel.setWifiOnly(!lyricsWifiOnly) },
+                        onStartLyricsBatch = { lyricsViewModel.startBatch(tracks) },
+                        onCancelLyricsBatch = { lyricsViewModel.cancelBatch() },
+                        songCount = tracks.size,
+                        isScanning = isScanning,
+                        onRescan = { libraryViewModel.refreshLibrary() },
+                        onBack = { showSettings = false }
+                    )
+
+                    Screen.Folder -> selectedFolder?.let { folder ->
+                        FolderDetailScreen(
+                            folder = folder,
+                            currentTrackId = currentTrack?.id,
+                            isPlaying = isPlaying,
+                            favoriteIds = favoriteIds,
+                            onToggleFavorite = onToggleFavorite,
+                            onBack = { selectedFolderPath = null },
+                            onPlayAll = { playerViewModel.playQueue(context, folder.tracks, 0) },
+                            onShuffle = { playerViewModel.playQueue(context, folder.tracks, 0, shuffle = true) },
+                            onTrackClick = { track ->
+                                val index = folder.tracks.indexOfFirst { it.id == track.id }
+                                playerViewModel.playQueue(context, folder.tracks, index.coerceAtLeast(0))
+                            },
+                            onTrackMenu = onTrackMenu
+                        )
+                    }
+
                     Screen.Home -> HomeScreen(
                         tracks = tracks,
                         playlists = playlists,
@@ -497,13 +583,15 @@ fun MusicApp(
                         onDismissBackgroundCard = {
                             BackgroundPlayback.dismiss(context)
                             backgroundStatus = BackgroundPlayback.status(context)
-                        }
+                        },
+                        onOpenSettings = { showSettings = true }
                     )
 
                     Screen.Library -> LibraryScreen(
                         tracks = tracks,
                         albums = albums,
                         artists = artists,
+                        folders = folders,
                         playlists = playlists,
                         playlistCovers = playlistCovers,
                         playlistCounts = playlistCounts,
@@ -516,6 +604,7 @@ fun MusicApp(
                         onToggleFavorite = onToggleFavorite,
                         onAlbumClick = { selectedAlbumId = it.id },
                         onArtistClick = { selectedArtistName = it.name },
+                        onFolderClick = { selectedFolderPath = it.path },
                         onPlaylistClick = { selectedPlaylistId = it.id },
                         onCreatePlaylist = { editorTarget = PlaylistEditorTarget.Create() },
                         onAddSongsToPlaylist = { editorTarget = PlaylistEditorTarget.AddSongs(it.id, it.name) },
@@ -713,5 +802,20 @@ private suspend fun showSnack(
     )
     if (result == SnackbarResult.ActionPerformed) {
         message.onAction?.invoke()
+    }
+}
+
+/**
+ * Hands the audio file to another app (share sheet). MediaStore content URIs are readable by
+ * the receiver because of FLAG_GRANT_READ_URI_PERMISSION; no file copy needed.
+ */
+private fun shareTrack(context: Context, track: Track) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = track.mimeType.ifBlank { "audio/*" }
+        putExtra(Intent.EXTRA_STREAM, track.uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    runCatching {
+        context.startActivity(Intent.createChooser(send, "Share \"${track.title}\""))
     }
 }

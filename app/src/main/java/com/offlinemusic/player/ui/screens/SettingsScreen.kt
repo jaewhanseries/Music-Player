@@ -1,0 +1,338 @@
+package com.offlinemusic.player.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.offlinemusic.player.data.model.ThemeMode
+import com.offlinemusic.player.playback.BackgroundStatus
+import com.offlinemusic.player.ui.components.BackgroundPlaybackCard
+import com.offlinemusic.player.ui.pluralSongs
+import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmPrimaryText
+import com.offlinemusic.player.ui.theme.YtmSecondaryText
+import com.offlinemusic.player.ui.theme.YtmSuccess
+import com.offlinemusic.player.ui.theme.YtmTertiaryText
+import com.offlinemusic.player.ui.viewmodels.LyricsBatchState
+
+/**
+ * Settings page (Home ⋮ → Settings): appearance, playback, lyrics and library switches, all
+ * of which act immediately — there is no "save". The same switches stay in the Home ⋮ menu
+ * for one-tap access.
+ */
+@Composable
+fun SettingsScreen(
+    themeMode: ThemeMode,
+    onThemeMode: (ThemeMode) -> Unit,
+    soundBoostEnabled: Boolean,
+    soundBoostSupported: Boolean,
+    onToggleSoundBoost: () -> Unit,
+    backgroundStatus: BackgroundStatus?,
+    backgroundHint: String?,
+    onFixNotifications: () -> Unit,
+    onFixBattery: () -> Unit,
+    lyricsAutoFetch: Boolean,
+    lyricsWifiOnly: Boolean,
+    lyricsBatch: LyricsBatchState?,
+    onToggleLyricsAutoFetch: () -> Unit,
+    onToggleLyricsWifiOnly: () -> Unit,
+    onStartLyricsBatch: () -> Unit,
+    onCancelLyricsBatch: () -> Unit,
+    songCount: Int,
+    isScanning: Boolean,
+    onRescan: () -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp)
+    ) {
+        item { DetailTopBar(label = "Settings", onBack = onBack) }
+
+        // ---- Appearance -------------------------------------------------------
+        item { SectionLabel("Appearance") }
+        item {
+            Column {
+                ThemeMode.entries.forEach { mode ->
+                    RadioRow(
+                        title = mode.label,
+                        subtitle = when (mode) {
+                            ThemeMode.SYSTEM -> "Dark or light, like the phone"
+                            ThemeMode.DARK -> "Always dark"
+                            ThemeMode.LIGHT -> "Always light"
+                        },
+                        selected = themeMode == mode,
+                        onClick = { onThemeMode(mode) }
+                    )
+                }
+            }
+        }
+
+        // ---- Playback ---------------------------------------------------------
+        item { SectionLabel("Playback") }
+        item {
+            SwitchRow(
+                title = "Sound boost (2×)",
+                subtitle = if (soundBoostSupported) "Louder through a +6 dB software volume boost" else "Not supported on this phone",
+                checked = soundBoostEnabled && soundBoostSupported,
+                enabled = soundBoostSupported,
+                onCheckedChange = onToggleSoundBoost
+            )
+        }
+        item {
+            val status = backgroundStatus
+            if (status == null || status.allGood) {
+                InfoRow(
+                    title = "Keep music playing in the background",
+                    subtitle = "Notifications and battery settings are fine — music keeps playing when you leave the app."
+                )
+            } else {
+                // Same card as on Home, minus "Not now": Settings is where it gets fixed.
+                BackgroundPlaybackCard(
+                    status = status,
+                    hint = backgroundHint,
+                    onFixNotifications = onFixNotifications,
+                    onFixBattery = onFixBattery
+                )
+            }
+        }
+
+        // ---- Lyrics -----------------------------------------------------------
+        item { SectionLabel("Lyrics") }
+        item {
+            SwitchRow(
+                title = "Find lyrics when a song plays",
+                subtitle = "Looked up online once per song, then kept on this phone",
+                checked = lyricsAutoFetch,
+                onCheckedChange = onToggleLyricsAutoFetch
+            )
+        }
+        item {
+            SwitchRow(
+                title = "Lyrics over mobile data",
+                subtitle = if (lyricsWifiOnly) "Off — only on Wi‑Fi" else "On — may use mobile data",
+                checked = !lyricsWifiOnly,
+                onCheckedChange = onToggleLyricsWifiOnly
+            )
+        }
+        item {
+            val batch = lyricsBatch
+            if (batch == null) {
+                ActionRow(
+                    title = "Get lyrics for all songs",
+                    subtitle = "Looks up every song once (needs internet); found lyrics stay in the app",
+                    enabled = songCount > 0,
+                    onClick = onStartLyricsBatch
+                )
+            } else {
+                BatchProgress(batch = batch, onCancel = onCancelLyricsBatch)
+            }
+        }
+
+        // ---- Library ----------------------------------------------------------
+        item { SectionLabel("Library") }
+        item {
+            ActionRow(
+                title = "Rescan library",
+                subtitle = if (isScanning) "Scanning…" else "${pluralSongs(songCount)} on this phone",
+                enabled = !isScanning,
+                onClick = onRescan,
+                trailing = {
+                    if (isScanning) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = YtmTertiaryText)
+                    }
+                }
+            )
+        }
+
+        item {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
+                HorizontalDivider()
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "Music ${appVersion(context)}",
+                    color = YtmTertiaryText,
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Your songs never leave the phone. Lyrics are looked up online once and kept in the app.",
+                    color = YtmTertiaryText,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+// =====================================================================================
+//  Rows
+// =====================================================================================
+
+/** Title + optional subtitle on the left, a switch on the right; the whole row toggles. */
+@Composable
+private fun SwitchRow(
+    title: String,
+    subtitle: String?,
+    checked: Boolean,
+    onCheckedChange: () -> Unit,
+    enabled: Boolean = true
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = { onCheckedChange() })
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TitleColumn(title = title, subtitle = subtitle, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+/** One option of a group (the theme); a radio button on the right mirrors the selection. */
+@Composable
+private fun RadioRow(title: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TitleColumn(title = title, subtitle = subtitle, enabled = true)
+        RadioButton(selected = selected, onClick = null)
+    }
+}
+
+/** A tappable setting (opens something or runs an action) with a chevron or a custom trailing slot. */
+@Composable
+private fun ActionRow(
+    title: String,
+    subtitle: String?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TitleColumn(title = title, subtitle = subtitle, enabled = enabled)
+        Spacer(Modifier.width(12.dp))
+        if (trailing != null) {
+            trailing()
+        } else {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = YtmTertiaryText
+            )
+        }
+    }
+}
+
+/** Read-only status line with a green check. */
+@Composable
+private fun InfoRow(title: String, subtitle: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TitleColumn(title = title, subtitle = subtitle, enabled = true)
+        Spacer(Modifier.width(12.dp))
+        Icon(Icons.Filled.Check, contentDescription = null, tint = YtmSuccess)
+    }
+}
+
+/** Whole-library lyrics lookup progress, with a cancel button. */
+@Composable
+private fun BatchProgress(batch: LyricsBatchState, onCancel: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Text(
+            text = "Finding lyrics… ${batch.done} of ${pluralSongs(batch.total)} · ${batch.found} found",
+            color = YtmPrimaryText,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(8.dp))
+        LinearProgressIndicator(
+            progress = { if (batch.total == 0) 0f else batch.done.toFloat() / batch.total },
+            modifier = Modifier.fillMaxWidth(),
+            color = YtmAccent,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+        TextButton(onClick = onCancel) { Text("Cancel", color = YtmPrimaryText) }
+    }
+}
+
+/** The text half of a row; a [RowScope] extension so it can take the remaining width. */
+@Composable
+private fun RowScope.TitleColumn(title: String, subtitle: String?, enabled: Boolean) {
+    Column(modifier = Modifier.weight(1f)) {
+        Text(
+            text = title,
+            color = if (enabled) YtmPrimaryText else YtmTertiaryText,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                color = YtmSecondaryText,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
