@@ -169,10 +169,12 @@ fun SettingsScreen(
                 subtitle = if (isScanning) "Scanning…" else "${pluralSongs(songCount)} on this phone",
                 enabled = !isScanning,
                 onClick = onRescan,
-                trailing = if (isScanning) {
-                    { CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp) }
-                } else {
-                    null
+                trailing = {
+                    if (isScanning) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = YtmTertiaryText)
+                    }
                 }
             )
         }

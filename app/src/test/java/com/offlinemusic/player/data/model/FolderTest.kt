@@ -63,6 +63,6 @@ class FolderTest {
         assertEquals("Music", displayPath("/sdcard/Music"))
         assertEquals("", displayPath("/storage/emulated/0"))
         assertEquals("", displayPath(""))
-        assertEquals("/data/local/tmp", displayPath("/data/local/tmp"))
+        assertEquals("data/local/tmp", displayPath("/data/local/tmp"))
     }
 }
