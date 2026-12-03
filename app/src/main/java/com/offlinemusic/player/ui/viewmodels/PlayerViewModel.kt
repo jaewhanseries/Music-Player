@@ -303,7 +303,7 @@ class PlayerViewModel : ViewModel() {
             // Both travel in the MediaItem (see Track.toMediaItem); the player's own duration
             // is only right for the item that is currently prepared.
             durationMs = metadata.durationMs.takeIf { it > 0 }
-                ?: (PlayerManager.playerOrNull()?.duration?.coerceAtLeast(0) ?: 0L),
+                ?: (PlayerManager.playerOrNull()?.duration?.coerceAtLeast(0L) ?: 0L),
             albumId = metadata.extras?.getLong(QueueStore.KEY_ALBUM_ID) ?: 0L,
             folderPath = "",
             dateAddedSec = 0L,

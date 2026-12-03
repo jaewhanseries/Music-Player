@@ -79,7 +79,7 @@ object PlayerManager {
                         Player.EVENT_REPEAT_MODE_CHANGED
                     )
                 ) {
-                    QueueStore.save(appContext, player)
+                    appContext?.let { QueueStore.save(it, player) }
                 }
             }
 
@@ -96,8 +96,9 @@ object PlayerManager {
     private val periodicSave: Runnable = object : Runnable {
         override fun run() {
             val p = player ?: return
+            val ctx = appContext ?: return
             if (p.isPlaying) {
-                QueueStore.save(appContext, p)
+                QueueStore.save(ctx, p)
                 mainHandler.postDelayed(this, QUEUE_SAVE_EVERY_MS)
             }
         }
