@@ -18,7 +18,7 @@ class PlaylistSortTest {
         assertEquals("till i collapse", PlaylistSort.titleKey("\"Till I Collapse")) // only LEADING quotes are ignored
         assertEquals("song)", PlaylistSort.titleKey("(Song)")) // only LEADING punctuation is ignored
         assertEquals("9 to 5", PlaylistSort.titleKey("9 to 5"))
-        assertEquals("éte", PlaylistSort.titleKey("ÉTÉ"))
+        assertEquals("été", PlaylistSort.titleKey("ÉTÉ"))
     }
 
     @Test
