@@ -166,6 +166,13 @@ jobs:
             # Fails the step if the APK is not properly signed (= not installable).
             "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$apk"
             echo "::endgroup::"
+            # versionCode / versionName baked into the APK (build-apk passes MUSIC_BUILD_NUMBER
+            # = run number, so versionName reads "1.1.0 (build N)" — the same line Home ⋮ shows).
+            APK_VERSION="$("$BUILD_TOOLS_DIR/aapt" dump badging "$apk" 2>/dev/null | grep -oE "versionCode='[0-9]+' versionName='[^']+'" | head -1)"
+            echo "::notice title=APK version::$apk → ${APK_VERSION:-<unknown>}"
+            {
+              echo "- \`${apk}\`: ${APK_VERSION:-version unknown}"
+            } >> "$GITHUB_STEP_SUMMARY"
           done
           ls -la dist
 

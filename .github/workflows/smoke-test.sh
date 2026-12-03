@@ -298,8 +298,9 @@ BOOST="skipped"
 VERSION_TXT=""
 if tap_text "More options" "" 1007 157; then
   sleep 2
-  # Home ⋮ ends with "Music 1.1.0 (build N)" — the CI run number (app/build.gradle.kts).
-  VERSION_TXT="$(ui_texts | grep -oE 'Music [0-9]+\.[0-9]+(\.[0-9]+)? \(build [0-9]+\)' | head -1)"
+  # Home ⋮ ends with "Music 1.1.0" — plus "(build N)" when built by build-apk.yml with the
+  # workflow run number (app/build.gradle.kts); this smoke APK is built without it.
+  VERSION_TXT="$(ui_texts | grep -oE 'Music [0-9]+\.[0-9]+(\.[0-9]+)?( \(build [0-9]+\))?' | head -1)"
   if [ -z "$VERSION_TXT" ]; then
     echo "::error title=smoke::Home ⋮ does not show the version/build line; menu shows: $(ui_texts | sed 's/%//g; s/::/;/g' | cut -c1-300)"
     FAILED=1
