@@ -544,7 +544,7 @@ case "$FAV_ORDER" in
   *) echo "::error title=smoke::Favorites (Title order) did not come out A→Z — $FAV_ORDER; screen shows: ${FAV_TEXTS:0:400}"; FAILED=1 ;;
 esac
 case "$DB_INFO" in
-  *"user_version=4"*"sortMode"*"('Favorites', 'TITLE'"*) ;;
+  *"user_version=5"*"sortMode"*"('Favorites', 'TITLE'"*) ;;
   *) echo "::error title=smoke::Unexpected app database after the upgrade — $DB_INFO"; FAILED=1 ;;
 esac
 SORT_UI="no"; has_text "Sorted A→Z by title" && SORT_UI="yes"
