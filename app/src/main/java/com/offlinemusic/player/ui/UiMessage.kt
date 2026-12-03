@@ -21,3 +21,5 @@ internal fun pluralSongs(count: Int): String = if (count == 1) "$count song" els
 internal fun pluralAlbums(count: Int): String = if (count == 1) "$count album" else "$count albums"
 
 internal fun pluralArtists(count: Int): String = if (count == 1) "$count artist" else "$count artists"
+
+internal fun pluralFolders(count: Int): String = if (count == 1) "$count folder" else "$count folders"

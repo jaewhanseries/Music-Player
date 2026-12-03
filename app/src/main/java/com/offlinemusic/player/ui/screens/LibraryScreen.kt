@@ -29,7 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Album
 import com.offlinemusic.player.data.model.Artist
+import com.offlinemusic.player.data.model.Folder
 import com.offlinemusic.player.data.model.PlaylistSort
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.PlaylistCoverGrid
@@ -66,6 +67,7 @@ fun LibraryScreen(
     tracks: List<Track>,
     albums: List<Album>,
     artists: List<Artist>,
+    folders: List<Folder>,
     playlists: List<PlaylistEntity>,
     playlistCovers: Map<Long, List<Track>>,
     playlistCounts: Map<Long, Int>,
@@ -78,6 +80,7 @@ fun LibraryScreen(
     onToggleFavorite: (Track) -> Unit,
     onAlbumClick: (Album) -> Unit,
     onArtistClick: (Artist) -> Unit,
+    onFolderClick: (Folder) -> Unit,
     onPlaylistClick: (PlaylistEntity) -> Unit,
     onCreatePlaylist: () -> Unit,
     onAddSongsToPlaylist: (PlaylistEntity) -> Unit,
@@ -101,11 +104,13 @@ fun LibraryScreen(
     val playlistCountLabel = if (playlists.size == 1) "1 playlist" else "${playlists.size} playlists"
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = selectedTab) {
+        // Five tabs no longer fit a phone's width, so the row scrolls (all visible on tablets).
+        ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
             Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Songs") })
             Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Albums") })
             Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Artists") })
             Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("Playlists") })
+            Tab(selected = selectedTab == 4, onClick = { selectedTab = 4 }, text = { Text("Folders") })
         }
 
         // Thin scan indicator — never blocks the list, which keeps showing the last result.
@@ -186,7 +191,7 @@ fun LibraryScreen(
             AlbumsTab(albums = albums, isScanning = isScanning, onAlbumClick = onAlbumClick)
         } else if (selectedTab == 2) {
             ArtistsTab(artists = artists, isScanning = isScanning, onArtistClick = onArtistClick)
-        } else {
+        } else if (selectedTab == 3) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -289,6 +294,8 @@ fun LibraryScreen(
                     }
                 }
             }
+        } else {
+            FoldersTab(folders = folders, isScanning = isScanning, onFolderClick = onFolderClick)
         }
     }
 }

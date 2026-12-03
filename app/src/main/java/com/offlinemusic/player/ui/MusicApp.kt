@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.collectLatest
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Album
 import com.offlinemusic.player.data.model.Artist
+import com.offlinemusic.player.data.model.Folder
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.AddToPlaylistSheet
 import com.offlinemusic.player.ui.components.ConfirmDialog
@@ -71,6 +72,7 @@ import com.offlinemusic.player.ui.components.SongInfoDialog
 import com.offlinemusic.player.ui.components.SongMenuAction
 import com.offlinemusic.player.ui.screens.AlbumDetailScreen
 import com.offlinemusic.player.ui.screens.ArtistDetailScreen
+import com.offlinemusic.player.ui.screens.FolderDetailScreen
 import com.offlinemusic.player.ui.screens.HomeScreen
 import com.offlinemusic.player.ui.screens.LibraryScreen
 import com.offlinemusic.player.ui.screens.PermissionScreen
@@ -90,7 +92,7 @@ import com.offlinemusic.player.ui.viewmodels.LyricsViewModel
 import com.offlinemusic.player.ui.viewmodels.PlayerViewModel
 import kotlinx.coroutines.launch
 
-private enum class Screen { Home, Library, Search, Playlist, Album, Artist }
+private enum class Screen { Home, Library, Search, Playlist, Album, Artist, Folder }
 
 @Composable
 fun MusicAppRoot(
@@ -257,6 +259,7 @@ fun MusicApp(
     var selectedPlaylistId by rememberSaveable { mutableLongStateOf(0L) }
     var selectedAlbumId by rememberSaveable { mutableLongStateOf(0L) }
     var selectedArtistName by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedFolderPath by rememberSaveable { mutableStateOf<String?>(null) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showLyrics by rememberSaveable { mutableStateOf(false) }
@@ -275,6 +278,11 @@ fun MusicApp(
     val selectedArtist: Artist? = remember(artists, selectedArtistName) {
         artists.find { it.name == selectedArtistName }
     }
+    // Folders come straight from the tracks' MediaStore paths — grouped once per library change.
+    val folders: List<Folder> = remember(tracks) { Folder.from(tracks) }
+    val selectedFolder: Folder? = remember(folders, selectedFolderPath) {
+        folders.find { it.path == selectedFolderPath }
+    }
 
     // Last non-null track so the mini-player / now-playing can animate *out*.
     val displayedTrack = remember { mutableStateOf<Track?>(null) }
@@ -284,7 +292,10 @@ fun MusicApp(
     // back to the most recently registered enabled handler, so these run from the bottom-most
     // layer (pages) to the top-most (lyrics).
     BackHandler(enabled = selectedPlaylistId != 0L) { selectedPlaylistId = 0L }
-    // Album and artist pages can be stacked (artist → album); back pops one level.
+    // Folder, album and artist pages can be stacked (folder → album → artist); back pops one level.
+    // Registration order = stacking order: the last registered handler wins, so the top-most page
+    // (album) is registered after the ones beneath it (folder, playlist).
+    BackHandler(enabled = selectedFolderPath != null) { selectedFolderPath = null }
     BackHandler(enabled = selectedArtistName != null) { selectedArtistName = null }
     BackHandler(enabled = selectedAlbumId != 0L) { selectedAlbumId = 0L }
     BackHandler(enabled = showNowPlaying) { showNowPlaying = false }
@@ -318,6 +329,7 @@ fun MusicApp(
     val screen: Screen = when {
         selectedAlbumId != 0L && selectedAlbum != null -> Screen.Album
         selectedArtistName != null && selectedArtist != null -> Screen.Artist
+        selectedFolderPath != null && selectedFolder != null -> Screen.Folder
         selectedPlaylistId != 0L && selectedPlaylist != null -> Screen.Playlist
         selectedTab == 0 -> Screen.Home
         selectedTab == 1 -> Screen.Library
@@ -357,12 +369,13 @@ fun MusicApp(
                     items.forEach { (index, label, icon) ->
                         NavigationBarItem(
                             selected = selectedTab == index && selectedPlaylistId == 0L &&
-                                selectedAlbumId == 0L && selectedArtistName == null,
+                                selectedAlbumId == 0L && selectedArtistName == null && selectedFolderPath == null,
                             onClick = {
                                 selectedTab = index
                                 selectedPlaylistId = 0L
                                 selectedAlbumId = 0L
                                 selectedArtistName = null
+                                selectedFolderPath = null
                             },
                             icon = { Icon(icon, contentDescription = label) },
                             label = { Text(label) },
@@ -466,6 +479,24 @@ fun MusicApp(
                         )
                     }
 
+                    Screen.Folder -> selectedFolder?.let { folder ->
+                        FolderDetailScreen(
+                            folder = folder,
+                            currentTrackId = currentTrack?.id,
+                            isPlaying = isPlaying,
+                            favoriteIds = favoriteIds,
+                            onToggleFavorite = onToggleFavorite,
+                            onBack = { selectedFolderPath = null },
+                            onPlayAll = { playerViewModel.playQueue(context, folder.tracks, 0) },
+                            onShuffle = { playerViewModel.playQueue(context, folder.tracks, 0, shuffle = true) },
+                            onTrackClick = { track ->
+                                val index = folder.tracks.indexOfFirst { it.id == track.id }
+                                playerViewModel.playQueue(context, folder.tracks, index.coerceAtLeast(0))
+                            },
+                            onTrackMenu = onTrackMenu
+                        )
+                    }
+
                     Screen.Home -> HomeScreen(
                         tracks = tracks,
                         playlists = playlists,
@@ -518,6 +549,7 @@ fun MusicApp(
                         tracks = tracks,
                         albums = albums,
                         artists = artists,
+                        folders = folders,
                         playlists = playlists,
                         playlistCovers = playlistCovers,
                         playlistCounts = playlistCounts,
@@ -530,6 +562,7 @@ fun MusicApp(
                         onToggleFavorite = onToggleFavorite,
                         onAlbumClick = { selectedAlbumId = it.id },
                         onArtistClick = { selectedArtistName = it.name },
+                        onFolderClick = { selectedFolderPath = it.path },
                         onPlaylistClick = { selectedPlaylistId = it.id },
                         onCreatePlaylist = { editorTarget = PlaylistEditorTarget.Create() },
                         onAddSongsToPlaylist = { editorTarget = PlaylistEditorTarget.AddSongs(it.id, it.name) },

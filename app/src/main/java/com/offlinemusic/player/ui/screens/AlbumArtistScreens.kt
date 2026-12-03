@@ -379,7 +379,7 @@ fun ArtistDetailScreen(
 }
 
 // =====================================================================================
-//  Shared building blocks
+//  Shared building blocks (also used by the folder screens in FolderScreens.kt)
 // =====================================================================================
 
 /** Album cover: real art when any track has it, otherwise a note placeholder. */
@@ -419,7 +419,7 @@ fun ArtistArtwork(artist: Artist, modifier: Modifier = Modifier, radius: Dp) {
 }
 
 @Composable
-private fun DetailTopBar(label: String, onBack: () -> Unit) {
+internal fun DetailTopBar(label: String, onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -434,7 +434,7 @@ private fun DetailTopBar(label: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun DetailActions(enabled: Boolean, onPlayAll: () -> Unit, onShuffle: () -> Unit) {
+internal fun DetailActions(enabled: Boolean, onPlayAll: () -> Unit, onShuffle: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Button(
             onClick = onPlayAll,
@@ -464,7 +464,7 @@ private fun DetailActions(enabled: Boolean, onPlayAll: () -> Unit, onShuffle: ()
 }
 
 @Composable
-private fun CountRow(text: String) {
+internal fun CountRow(text: String) {
     Text(
         text = text,
         color = YtmSecondaryText,
@@ -474,7 +474,7 @@ private fun CountRow(text: String) {
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(
         text = text,
         color = YtmSecondaryText,
@@ -484,7 +484,7 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun EmptyState(icon: ImageVector, title: String, body: String) {
+internal fun EmptyState(icon: ImageVector, title: String, body: String) {
     Column(
         modifier = Modifier
             .fillMaxSize()
