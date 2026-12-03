@@ -6,6 +6,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.SessionError
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
@@ -167,7 +168,7 @@ class BrowseTree(context: Context) : MediaLibrarySession.Callback {
         mediaId: String
     ): ListenableFuture<LibraryResult<MediaItem>> = future {
         val item = itemFor(mediaId)
-        if (item != null) LibraryResult.ofItem(item, null) else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+        if (item != null) LibraryResult.ofItem(item, null) else LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
     }
 
     override fun onSearch(
@@ -242,7 +243,7 @@ class BrowseTree(context: Context) : MediaLibrarySession.Callback {
         block: suspend () -> List<MediaItem>?
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
         val children = block()
-        if (children == null) LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+        if (children == null) LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
         else LibraryResult.ofItemList(ImmutableList.copyOf(children), params)
     }
 

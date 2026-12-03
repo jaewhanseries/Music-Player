@@ -41,7 +41,7 @@ class DuplicatesTest {
     @Test
     fun `nothing to find in a clean library`() {
         assertEquals(0, findDuplicates(files.take(1), { it.title }, { it.artist }, { it.ms }, { it.bytes }).size)
-        assertEquals(0, findDuplicates(emptyList(), { it.title }, { it.artist }, { it.ms }, { it.bytes }).size)
+        assertEquals(0, findDuplicates(emptyList<File>(), { it.title }, { it.artist }, { it.ms }, { it.bytes }).size)
     }
 
     @Test
