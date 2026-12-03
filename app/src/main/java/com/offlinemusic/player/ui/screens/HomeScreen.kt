@@ -1,5 +1,6 @@
 package com.offlinemusic.player.ui.screens
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
@@ -194,6 +196,15 @@ fun HomeScreen(
                             lyricsMenuExpanded = false
                             onToggleSoundBoost()
                         }
+                    )
+                    HorizontalDivider()
+                    // Which build is on the phone: "Music 1.1.0 (build 42)" — see app/build.gradle.kts.
+                    val context = LocalContext.current
+                    Text(
+                        text = "Music ${appVersion(context)}",
+                        color = YtmTertiaryText,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                     )
                 }
             }
@@ -468,3 +479,9 @@ private fun PillButton(icon: ImageVector, label: String, onClick: () -> Unit) {
         Text(label, color = Color.Black, style = MaterialTheme.typography.labelLarge)
     }
 }
+
+/** versionName of the installed build (e.g. "1.1.0 (build 42)"); "?" if the system refuses to say. */
+@Suppress("DEPRECATION") // versionName has no PackageInfoCompat counterpart
+private fun appVersion(context: Context): String =
+    runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+        .getOrNull() ?: "?"

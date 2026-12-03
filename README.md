@@ -11,6 +11,8 @@ headset controls, and lets you organise songs into unlimited playlists.
 - **Android 8.0+** (API 26), built for Android 17 (API 37). About 15 MB.
 - **Resumes where you left off** — the queue and the position survive the app being closed or
   killed; open it and tap ▶.
+- Every build is numbered: Home ⋮ shows **Music 1.1.0 (build N)**, so you can always tell which
+  build is on the phone.
 
 Built with Kotlin + Jetpack Compose (Material 3), styled after YouTube Music's dark UI; playback
 runs on AndroidX Media3 (ExoPlayer + `MediaSessionService`). The guide below covers installing

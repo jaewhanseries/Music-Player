@@ -115,8 +115,12 @@ jobs:
           path: ~/.android/debug.keystore
           key: android-debug-keystore-v1
 
+      # Every workflow run becomes a distinct versionCode and a visible "(build N)" in
+      # versionName — see app/build.gradle.kts and Home ⋮ in the app.
       - name: Build APKs
         shell: bash
+        env:
+          MUSIC_BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
           chmod +x gradlew

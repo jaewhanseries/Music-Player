@@ -295,8 +295,15 @@ report || FAILED=1
 
 echo "== sound boost (Home ⋮ → Sound boost (2×)) =="
 BOOST="skipped"
+VERSION_TXT=""
 if tap_text "More options" "" 1007 157; then
   sleep 2
+  # Home ⋮ ends with "Music 1.1.0 (build N)" — the CI run number (app/build.gradle.kts).
+  VERSION_TXT="$(ui_texts | grep -oE 'Music [0-9]+\.[0-9]+(\.[0-9]+)? \(build [0-9]+\)' | head -1)"
+  if [ -z "$VERSION_TXT" ]; then
+    echo "::error title=smoke::Home ⋮ does not show the version/build line; menu shows: $(ui_texts | sed 's/%//g; s/::/;/g' | cut -c1-300)"
+    FAILED=1
+  fi
   if tap_text "Sound boost (2×)"; then BOOST="toggled ($LAST_TAP)"; else BOOST="item not found"; fi
   sleep 3
 fi
@@ -308,7 +315,7 @@ shot 06-still-playing
 report || FAILED=1
 adb shell dumpsys media_session 2>/dev/null | tr -d '\r' | grep -A 16 "package=$APP" | head -24 > "$OUT/media_session_end.txt" || true
 END_SESSION="$(grep -oE 'state=[0-9]+\([A-Z]+\)|position=[0-9]+' "$OUT/media_session_end.txt" | head -2 | tr '\n' ' ')"
-note "batch: $BATCH; sound boost: $BOOST; after 25 s the media session reports: ${END_SESSION:-<none found>}; app pid: $(adb shell pidof "$APP" | tr -d '\r' | cut -d' ' -f1)"
+note "batch: $BATCH; sound boost: $BOOST; version line: ${VERSION_TXT:-<none>}; after 25 s the media session reports: ${END_SESSION:-<none found>}; app pid: $(adb shell pidof "$APP" | tr -d '\r' | cut -d' ' -f1)"
 
 echo "== background playback: Home, then screen off for 30 s — still playing, service foreground, notification up? =="
 # dumpsys media_session lists the session's PlaybackState; the exact text differs per version

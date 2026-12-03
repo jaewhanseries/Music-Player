@@ -1,6 +1,7 @@
 package com.offlinemusic.player.ui.viewmodels
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.offlinemusic.player.data.db.AppDatabase
@@ -13,6 +14,7 @@ import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.repository.MusicRepository
 import com.offlinemusic.player.data.repository.PlaylistRepository
 import com.offlinemusic.player.ui.UiMessage
+import com.offlinemusic.player.ui.components.TrackArtworkCache
 import com.offlinemusic.player.ui.pluralSongs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -25,11 +27,25 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** Sort order of the Library tab's Songs list; remembered across launches (see [LibraryViewModel.sortOption]). */
+enum class SortOption(val label: String) {
+    TITLE("Title"),
+    ARTIST("Artist"),
+    RECENTLY_ADDED("Recently Added")
+}
+
 class LibraryViewModel(application: Application) : AndroidViewModel(application) {
 
     private val musicRepository = MusicRepository(application)
     private val database = AppDatabase.create(application)
     val playlistRepository = PlaylistRepository(database)
+    private val prefs = application.getSharedPreferences("library_prefs", Context.MODE_PRIVATE)
+
+    /** The Library tab's sort, restored from the last launch; [setSortOption] persists it. */
+    private val _sortOption = MutableStateFlow(
+        SortOption.entries.firstOrNull { it.name == prefs.getString(KEY_SORT, null) } ?: SortOption.TITLE
+    )
+    val sortOption: StateFlow<SortOption> = _sortOption
 
     private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 16)
     /** Snackbar events ("Added 3 songs to Road trip", undo-able removals, errors). */
@@ -125,6 +141,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 .sortedBy { it.name.lowercase() }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    fun setSortOption(option: SortOption) {
+        _sortOption.value = option
+        prefs.edit().putString(KEY_SORT, option.name).apply()
+    }
+
     /**
      * Songs of one playlist in its own order (empty while the library is still scanning):
      * A→Z by title when the playlist is set to [PlaylistSort.TITLE], otherwise the stored
@@ -162,7 +183,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             _isScanning.value = true
             try {
                 val result = musicRepository.loadTracks()
-                if (generation == scanGeneration) _tracks.value = result
+                if (generation == scanGeneration) {
+                    // Tags may have been edited since: which files carry a picture is re-probed.
+                    TrackArtworkCache.clear()
+                    _tracks.value = result
+                }
             } finally {
                 if (generation == scanGeneration) _isScanning.value = false
             }
@@ -298,5 +323,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 _messages.tryEmit(UiMessage("Something went wrong: ${e.message ?: "unknown error"}", isError = true))
             }
         }
+    }
+
+    private companion object {
+        const val KEY_SORT = "sort"
     }
 }

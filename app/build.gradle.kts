@@ -20,6 +20,14 @@ plugins {
  * (not installable). Use `assembleDebug` for a directly installable build instead —
  * it is signed with the auto-generated debug key.
  */
+/**
+ * CI (`.github/workflows/build-apk.yml`) passes the GitHub Actions run number here, so every
+ * build gets a distinct versionCode and a visible build number, e.g. "1.1.0 (build 42)". Local
+ * builds without the variable stay at versionCode 1 / plain "1.1.0".
+ */
+val ciBuildNumber: Int? = System.getenv("MUSIC_BUILD_NUMBER")?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+val buildSuffix: String = ciBuildNumber?.let { " (build $it)" } ?: ""
+
 val releaseKeystore: File? = System.getenv("OFFLINE_MUSIC_KEYSTORE_FILE")
     ?.takeIf { it.isNotBlank() }
     ?.let { File(it) }
@@ -34,8 +42,8 @@ android {
         applicationId = "com.offlinemusic.player"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = ciBuildNumber ?: 1
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -57,6 +65,7 @@ android {
 
     buildTypes {
         release {
+            versionNameSuffix = buildSuffix
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -67,6 +76,7 @@ android {
             }
         }
         debug {
+            versionNameSuffix = buildSuffix
             // Keep the same applicationId so MediaStore URIs / playlists stay stable.
         }
     }

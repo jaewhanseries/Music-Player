@@ -59,12 +59,7 @@ import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
 import com.offlinemusic.player.ui.theme.YtmSurfaceElevated
 import com.offlinemusic.player.ui.theme.YtmTertiaryText
-
-private enum class SortOption(val label: String) {
-    TITLE("Title"),
-    ARTIST("Artist"),
-    RECENTLY_ADDED("Recently Added")
-}
+import com.offlinemusic.player.ui.viewmodels.SortOption
 
 @Composable
 fun LibraryScreen(
@@ -87,10 +82,12 @@ fun LibraryScreen(
     onCreatePlaylist: () -> Unit,
     onAddSongsToPlaylist: (PlaylistEntity) -> Unit,
     onRenamePlaylist: (PlaylistEntity) -> Unit,
-    onDeletePlaylist: (PlaylistEntity) -> Unit
+    onDeletePlaylist: (PlaylistEntity) -> Unit,
+    /** Songs-tab sort; owned by the ViewModel so it survives relaunches. */
+    sortOption: SortOption,
+    onSortChange: (SortOption) -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var sortOption by remember { mutableStateOf(SortOption.TITLE) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
     // Computed once per (tracks, sort) change — never re-sorted on recomposition.
@@ -159,7 +156,7 @@ fun LibraryScreen(
                                     null
                                 },
                                 onClick = {
-                                    sortOption = option
+                                    onSortChange(option)
                                     sortMenuExpanded = false
                                 }
                             )
