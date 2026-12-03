@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -474,12 +476,15 @@ internal fun CountRow(text: String) {
 }
 
 @Composable
+/** Section title; marked as a heading so TalkBack users can jump between sections. */
 internal fun SectionLabel(text: String) {
     Text(
         text = text,
         color = YtmSecondaryText,
         style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .semantics { heading() }
     )
 }
 

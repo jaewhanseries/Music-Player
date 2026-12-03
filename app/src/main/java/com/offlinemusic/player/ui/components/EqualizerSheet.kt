@@ -30,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.playback.EqualizerState
@@ -67,7 +69,12 @@ fun EqualizerSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Equalizer", color = YtmPrimaryText, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "Equalizer",
+                        color = YtmPrimaryText,
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     Text(
                         text = when {
                             !state.supported -> "Not supported on this phone"
