@@ -7,7 +7,7 @@ import org.junit.Test
 class SleepTimerFormatTest {
 
     @Test
-    fun `remaining time formats as m:ss or h:mm:ss`() {
+    fun `remaining time formats as minutes and seconds, or hours when long`() {
         assertEquals("12:34", SleepTimer.formatRemaining((12 * 60 + 34) * 1000L))
         assertEquals("0:00", SleepTimer.formatRemaining(-5_000L))
         assertEquals("1:05:00", SleepTimer.formatRemaining(65 * 60 * 1000L))
