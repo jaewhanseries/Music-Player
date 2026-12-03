@@ -79,7 +79,8 @@ class M3UTest {
         assertEquals("music/a.mp3", M3U.normalizePath("/storage/emulated/0/Music/A.mp3"))
         assertEquals("music/a.mp3", M3U.normalizePath("/sdcard/music/./b/../a.mp3"))
         assertEquals("music/a.mp3", M3U.normalizePath("C:\\Music\\a.mp3"))
-        assertEquals("a.mp3", M3U.normalizePath("/storage/emulated/0"))
+        assertEquals("/", M3U.normalizePath("/storage/emulated/0"))
+        assertEquals("music/a.mp3", M3U.normalizePath("/storage/emulated/0/Music/A.mp3/"))
         assertEquals("a.mp3", M3U.fileNameOf("C:\\Music\\Sub\\A.mp3/"))
     }
 }
