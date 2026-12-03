@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -311,8 +312,9 @@ private fun BatchProgress(batch: LyricsBatchState, onCancel: () -> Unit) {
     }
 }
 
+/** The text half of a row; a [RowScope] extension so it can take the remaining width. */
 @Composable
-private fun TitleColumn(title: String, subtitle: String?, enabled: Boolean) {
+private fun RowScope.TitleColumn(title: String, subtitle: String?, enabled: Boolean) {
     Column(modifier = Modifier.weight(1f)) {
         Text(
             text = title,
