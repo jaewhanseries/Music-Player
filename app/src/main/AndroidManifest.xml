@@ -49,11 +49,12 @@
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
+                <!-- Media3 library service: browsers (Android Auto, Wear OS) get the library tree. -->
+                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
-            <!-- Lets androidx MediaBrowserCompat clients (Wear, older car/headset companions)
-                 connect: MediaSessionService answers this action with the session's legacy
-                 browser binder (no browse tree — browsing would need a MediaLibraryService). -->
+            <!-- Lets MediaBrowserCompat clients (Wear, older car/headset companions) connect:
+                 the library service answers with its legacy browser binder and the same tree. -->
             <intent-filter>
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>

@@ -3,13 +3,17 @@ package com.offlinemusic.player.playback
 import android.app.PendingIntent
 import android.content.Intent
 import androidx.media3.common.Player
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import com.offlinemusic.player.MainActivity
 import com.offlinemusic.player.playback.PlayerManager.releaseIfIdle
 
 /**
- * Foreground media service — the one place the [MediaSession] lives. Registered in the manifest
+ * Foreground media service — the one place the [MediaLibrarySession] lives, and, as a
+ * [MediaLibraryService], the place external browsers (Android Auto, Wear OS, other media apps)
+ * get the library tree from (see [BrowseTree]: Songs / Albums / Artists / Playlists / Folders,
+ * every container playable). Registered in the manifest
  * with `foregroundServiceType="mediaPlayback"` and `exported="true"`, so the notification,
  * lock-screen, Bluetooth / headset and Android Auto controls keep working after the Activity is
  * gone, and Media3 keeps the process alive as a foreground service while something plays.
@@ -21,7 +25,8 @@ import com.offlinemusic.player.playback.PlayerManager.releaseIfIdle
  * with no notification, and phones killed playback as soon as the screen went off.
  *
  * Lifecycle rules:
- *  - [onGetSession] hands the session to external controllers (headset, Android Auto, other apps).
+ *  - [onGetSession] hands the session to external controllers (headset, Android Auto, other apps);
+ *    browse and search requests go to the [BrowseTree] callback it was built with.
  *  - [onTaskRemoved]: swiping the app away from Recents while paused stops the service cleanly;
  *    while something is playing the foreground service stays up and playback continues.
  *  - [onDestroy] is the only place the session — and an idle player — is released. The Activity
@@ -34,9 +39,10 @@ import com.offlinemusic.player.playback.PlayerManager.releaseIfIdle
  * promotes itself to the foreground through MediaSessionService as soon as the player is
  * really playing — never on a timer we don't control.
  */
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
-    private var mediaSession: MediaSession? = null
+    private var mediaSession: MediaLibrarySession? = null
+    private var browseTree: BrowseTree? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -52,7 +58,9 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val session = MediaSession.Builder(this, player)
+        val tree = BrowseTree(this)
+        browseTree = tree
+        val session = MediaLibrarySession.Builder(this, player, tree)
             .setSessionActivity(sessionActivity)
             .build()
         // Registers the session with the MediaSessionService: media notification + lock-screen
@@ -61,7 +69,7 @@ class PlaybackService : MediaSessionService() {
         mediaSession = session
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         mediaSession
 
     /**
@@ -83,6 +91,8 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         mediaSession?.release()
         mediaSession = null
+        browseTree?.close()
+        browseTree = null
         // If the service goes away while paused/idle (e.g. task swiped away) drop the
         // player too; while something is playing it is kept and re-adopted by the next
         // service instance.

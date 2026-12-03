@@ -13,6 +13,14 @@ class PlaylistSortTest {
         songs.toList().sortedWith(PlaylistSort.byTitle({ it.title }, { it.artist }))
 
     @Test
+    fun `matchKey ignores punctuation on both sides and extra spaces`() {
+        assertEquals("till i collapse", PlaylistSort.matchKey("'Till I Collapse!'"))
+        assertEquals("levitating", PlaylistSort.matchKey("\"Levitating\""))
+        assertEquals("sunflower post malone", PlaylistSort.matchKey("Sunflower   Post  Malone"))
+        assertEquals(PlaylistSort.titleKey("Plain Title"), PlaylistSort.matchKey("Plain Title"))
+    }
+
+    @Test
     fun `titleKey is lower-case and ignores leading quotes and brackets`() {
         assertEquals("till i collapse", PlaylistSort.titleKey("'Till I Collapse"))
         assertEquals("till i collapse", PlaylistSort.titleKey("\"Till I Collapse")) // only LEADING quotes are ignored

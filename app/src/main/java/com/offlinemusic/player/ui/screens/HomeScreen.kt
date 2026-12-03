@@ -106,7 +106,10 @@ fun HomeScreen(
     onFixBattery: () -> Unit = {},
     onDismissBackgroundCard: () -> Unit = {},
     // Home ⋮ → Settings: the full page with every switch (this menu keeps the quick ones).
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    // From the play history (playback/PlayHistoryStore); both sections hide while empty.
+    recentlyPlayed: List<Track> = emptyList(),
+    mostPlayed: List<Track> = emptyList()
 ) {
     val greeting = remember {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -282,35 +285,7 @@ fun HomeScreen(
                 ) {
                     item {
                         SectionHeader("Recently added")
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(recentlyAdded, key = { it.id }) { track ->
-                                Column(
-                                    modifier = Modifier
-                                        .width(132.dp)
-                                        .clickable { onTrackClick(track) }
-                                ) {
-                                    TrackArtwork(track = track, modifier = Modifier.size(132.dp), cornerRadius = 12.dp)
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        track.title,
-                                        color = if (track.id == currentTrackId) YtmAccent else YtmPrimaryText,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        track.artist,
-                                        color = YtmSecondaryText,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
+                        TrackTileRow(tracks = recentlyAdded, keyPrefix = "added", currentTrackId = currentTrackId, onTrackClick = onTrackClick)
                         Spacer(Modifier.height(20.dp))
                     }
 
@@ -328,6 +303,23 @@ fun HomeScreen(
                             )
                         }
                         item { Spacer(Modifier.height(12.dp)) }
+                    }
+
+                    // Play-history sections only exist once something has been played, so a
+                    // fresh install shows exactly the Home it always did.
+                    if (recentlyPlayed.isNotEmpty()) {
+                        item {
+                            SectionHeader("Recently played")
+                            TrackTileRow(tracks = recentlyPlayed, keyPrefix = "recent", currentTrackId = currentTrackId, onTrackClick = onTrackClick)
+                            Spacer(Modifier.height(20.dp))
+                        }
+                    }
+                    if (mostPlayed.isNotEmpty()) {
+                        item {
+                            SectionHeader("Most played")
+                            TrackTileRow(tracks = mostPlayed, keyPrefix = "most", currentTrackId = currentTrackId, onTrackClick = onTrackClick)
+                            Spacer(Modifier.height(20.dp))
+                        }
                     }
 
                     item { SectionHeader("Your playlists") }
@@ -393,6 +385,51 @@ fun HomeScreen(
 }
 
 /** One playlist in the Home "Your playlists" carousel (cover, name, song count). */
+/** A horizontal strip of [TrackTile]s — Recently added / Recently played / Most played. */
+@Composable
+private fun TrackTileRow(
+    tracks: List<Track>,
+    keyPrefix: String,
+    currentTrackId: Long?,
+    onTrackClick: (Track) -> Unit
+) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        items(tracks, key = { "$keyPrefix-${it.id}" }) { track ->
+            TrackTile(track = track, isCurrent = track.id == currentTrackId, onClick = { onTrackClick(track) })
+        }
+    }
+}
+
+/** Square artwork + title + artist; 132 dp wide so four fit a phone with a peek of the fifth. */
+@Composable
+private fun TrackTile(track: Track, isCurrent: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .width(132.dp)
+            .clickable(onClick = onClick)
+    ) {
+        TrackArtwork(track = track, modifier = Modifier.size(132.dp), cornerRadius = 12.dp)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            track.title,
+            color = if (isCurrent) YtmAccent else YtmPrimaryText,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            track.artist,
+            color = YtmSecondaryText,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
 @Composable
 private fun PlaylistTile(
     playlist: PlaylistEntity,

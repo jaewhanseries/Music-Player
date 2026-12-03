@@ -65,8 +65,24 @@ object PlayerManager {
         // The sound boost attaches to the audio session, which only exists once a track is
         // prepared — so listen for it rather than attaching here.
         built.addListener(object : Player.Listener {
+            /** Set once the current item has been counted for the play history; reset per item. */
+            private var countedCurrent = false
+
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 SoundBoost.onAudioSessionChanged(audioSessionId)
+                SoundEqualizer.onAudioSessionChanged(audioSessionId)
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // While playing nothing else fires, so take a position snapshot now and then.
+                mainHandler.removeCallbacks(periodicSave)
+                if (isPlaying) mainHandler.postDelayed(periodicSave, QUEUE_SAVE_EVERY_MS)
+                // A song counts as played the first moment it actually makes sound — not on
+                // pause/resume, and not for a queue that was merely restored (paused) at launch.
+                if (isPlaying && !countedCurrent) {
+                    countedCurrent = true
+                    built.currentMediaItem?.mediaId?.toLongOrNull()?.let { PlayHistoryStore.record(it) }
+                }
             }
 
             /** One callback per state batch: the moment to remember the queue for next launch. */
@@ -85,10 +101,15 @@ object PlayerManager {
                 }
             }
 
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                // While playing nothing else fires, so take a position snapshot now and then.
-                mainHandler.removeCallbacks(periodicSave)
-                if (isPlaying) mainHandler.postDelayed(periodicSave, QUEUE_SAVE_EVERY_MS)
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                countedCurrent = false
+                // Sleep timer, "end of song" mode: if the end-of-track watch somehow missed the
+                // last second, stop here instead of letting the next song play.
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+                ) {
+                    SleepTimer.onTrackTransitioned()
+                }
             }
         })
         return built
@@ -167,6 +188,7 @@ object PlayerManager {
         QueueStore.save(context, p)
         player = null
         SoundBoost.onPlayerReleased()
+        SoundEqualizer.onPlayerReleased()
         runCatching { p.release() }
     }
 

@@ -2,6 +2,7 @@ package com.offlinemusic.player.ui.components
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -83,7 +84,11 @@ fun NowPlayingSheet(
     onQueueClick: () -> Unit,
     onLyricsClick: () -> Unit = {},
     isFavorite: Boolean = false,
-    onToggleFavorite: () -> Unit = {}
+    onToggleFavorite: () -> Unit = {},
+    /** Sleep timer: tinted clock while one runs, plus a line under the title with the time left. */
+    sleepTimerActive: Boolean = false,
+    sleepTimerLabel: String? = null,
+    onSleepTimerClick: () -> Unit = {}
 ) {
     // Local drag state so the thumb tracks the finger smoothly while the
     // player keeps reporting its own position every 500 ms.
@@ -155,6 +160,13 @@ fun NowPlayingSheet(
                     ) {
                         Text("Lyrics", color = YtmPrimaryText, style = MaterialTheme.typography.labelLarge)
                     }
+                    IconButton(onClick = onSleepTimerClick) {
+                        Icon(
+                            YtmIcons.Timer,
+                            contentDescription = "Sleep timer",
+                            tint = if (sleepTimerActive) YtmAccent else YtmPrimaryText
+                        )
+                    }
                     IconButton(onClick = onQueueClick) {
                         Icon(YtmIcons.QueueMusic, contentDescription = "Queue", tint = YtmPrimaryText)
                     }
@@ -215,6 +227,21 @@ fun NowPlayingSheet(
                         title = track.title,
                         onClick = onToggleFavorite
                     )
+                }
+
+                if (sleepTimerLabel != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable(onClick = onSleepTimerClick)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(YtmIcons.Timer, contentDescription = null, tint = YtmAccent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(sleepTimerLabel, color = YtmAccent, style = MaterialTheme.typography.labelMedium)
+                    }
                 }
 
                 Spacer(Modifier.height(16.dp))

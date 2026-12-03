@@ -1,5 +1,8 @@
 package com.offlinemusic.player.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.offlinemusic.player.data.model.PlaylistBackup
 import com.offlinemusic.player.data.model.ThemeMode
 import com.offlinemusic.player.playback.BackgroundStatus
 import com.offlinemusic.player.ui.components.BackgroundPlaybackCard
@@ -72,9 +76,31 @@ fun SettingsScreen(
     songCount: Int,
     isScanning: Boolean,
     onRescan: () -> Unit,
+    sleepTimerLabel: String?,
+    onSleepTimerClick: () -> Unit,
+    hideShortClips: Boolean,
+    shortClipCount: Int,
+    onToggleHideShortClips: () -> Unit,
+    playedCount: Int,
+    onClearPlayHistory: () -> Unit,
+    equalizerLabel: String,
+    equalizerEnabled: Boolean,
+    onOpenEqualizer: () -> Unit,
+    playlistCount: Int,
+    duplicateSummary: String,
+    onOpenDuplicates: () -> Unit,
+    onExportPlaylists: (Uri) -> Unit,
+    onImportPlaylists: (Uri) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    // System pickers: where to save the export / which file to import.
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) onExportPlaylists(uri) }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) onImportPlaylists(uri) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp)
@@ -109,6 +135,22 @@ fun SettingsScreen(
                 checked = soundBoostEnabled && soundBoostSupported,
                 enabled = soundBoostSupported,
                 onCheckedChange = onToggleSoundBoost
+            )
+        }
+        item {
+            ActionRow(
+                title = "Equalizer",
+                subtitle = if (equalizerEnabled) "$equalizerLabel · on" else equalizerLabel,
+                enabled = true,
+                onClick = onOpenEqualizer
+            )
+        }
+        item {
+            ActionRow(
+                title = "Sleep timer",
+                subtitle = sleepTimerLabel ?: "Off — pause after this song or in 5 to 90 minutes",
+                enabled = true,
+                onClick = onSleepTimerClick
             )
         }
         item {
@@ -163,6 +205,51 @@ fun SettingsScreen(
 
         // ---- Library ----------------------------------------------------------
         item { SectionLabel("Library") }
+        item {
+            SwitchRow(
+                title = "Hide short clips",
+                subtitle = when {
+                    hideShortClips && shortClipCount > 0 -> "$shortClipCount ${if (shortClipCount == 1) "song" else "songs"} under 60 s hidden"
+                    shortClipCount > 0 -> "$shortClipCount ${if (shortClipCount == 1) "song" else "songs"} under 60 s in your library (ringtones, notifications, voice clips)"
+                    else -> "Songs under 60 seconds (ringtones, notifications, voice clips)"
+                },
+                checked = hideShortClips,
+                onCheckedChange = onToggleHideShortClips
+            )
+        }
+        item {
+            ActionRow(
+                title = "Find duplicates",
+                subtitle = duplicateSummary,
+                enabled = true,
+                onClick = onOpenDuplicates
+            )
+        }
+        item {
+            ActionRow(
+                title = "Export playlists",
+                subtitle = if (playlistCount == 0) "No playlists yet" else "$playlistCount ${if (playlistCount == 1) "playlist" else "playlists"} → a .json file (keep it somewhere safe)",
+                enabled = playlistCount > 0,
+                onClick = { exportLauncher.launch(PlaylistBackup.fileName()) }
+            )
+        }
+        item {
+            ActionRow(
+                title = "Import playlists",
+                subtitle = "From a Music export (.json) — songs are matched to the files on this phone",
+                enabled = true,
+                onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) }
+            )
+        }
+        item {
+            ActionRow(
+                title = "Clear play history",
+                subtitle = if (playedCount == 0) "Nothing played yet — Recently played and Most played on Home fill up as you listen"
+                else "$playedCount ${if (playedCount == 1) "song" else "songs"} played so far — clears Recently played and Most played on Home",
+                enabled = playedCount > 0,
+                onClick = onClearPlayHistory
+            )
+        }
         item {
             ActionRow(
                 title = "Rescan library",

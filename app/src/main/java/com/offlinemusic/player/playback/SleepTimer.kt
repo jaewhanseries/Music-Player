@@ -1,0 +1,114 @@
+package com.offlinemusic.player.playback
+
+import android.os.Handler
+import android.os.Looper
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Sleep timer: pause after N minutes, or when the current song ends.
+ *
+ * Lives next to the player (process-wide), not in the Activity, so it keeps running while the
+ * app is in the background — the situation it is meant for. Timed mode is a main-thread
+ * Handler post. "End of song" mode watches the last second of the track (every 500 ms) and
+ * pauses before the next one starts; if a transition still slips through, [PlayerManager]
+ * reports it through [onTrackTransitioned]. Nothing is persisted: a timer belongs to this
+ * session (the process dying stops the music anyway).
+ */
+object SleepTimer {
+    /** Choices offered by the dialog, in minutes. */
+    val DURATIONS_MINUTES: List<Int> = listOf(5, 10, 15, 30, 45, 60, 90)
+
+    private val _endsAtMs = MutableStateFlow<Long?>(null)
+    /** Epoch milliseconds at which the timed mode pauses playback; null when off. */
+    val endsAtMs: StateFlow<Long?> = _endsAtMs
+
+    private val _afterCurrentTrack = MutableStateFlow(false)
+    val afterCurrentTrack: StateFlow<Boolean> = _afterCurrentTrack
+
+    private val _chosenMinutes = MutableStateFlow<Int?>(null)
+    /** The length the user picked in timed mode (so the dialog can tick the same option). */
+    val chosenMinutes: StateFlow<Int?> = _chosenMinutes
+
+    val isActive: Boolean get() = _endsAtMs.value != null || _afterCurrentTrack.value
+
+    private const val TICK_MS = 500L
+    /** Pause once this little is left of the song: the usual fade-out / silence, not the music. */
+    private const val END_CUTOFF_MS = 700L
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val fire: Runnable = Runnable {
+        PlayerManager.playerOrNull()?.pause()
+        clear()
+    }
+    private val watchEnd: Runnable = Runnable {
+        val p = PlayerManager.playerOrNull()
+        val duration = p?.duration ?: -1L
+        val nearEnd = p != null && p.isPlaying && duration > 0 && duration - p.currentPosition <= END_CUTOFF_MS
+        if (nearEnd) {
+            p?.pause()
+            clear()
+        } else {
+            handler.postDelayed(watchEnd, TICK_MS)
+        }
+    }
+
+    fun start(minutes: Int) {
+        handler.removeCallbacks(fire)
+        handler.removeCallbacks(watchEnd)
+        _afterCurrentTrack.value = false
+        val durationMs = minutes * 60_000L
+        _chosenMinutes.value = minutes
+        _endsAtMs.value = System.currentTimeMillis() + durationMs
+        handler.postDelayed(fire, durationMs)
+    }
+
+    fun startAfterCurrentTrack() {
+        handler.removeCallbacks(fire)
+        handler.removeCallbacks(watchEnd)
+        _endsAtMs.value = null
+        _chosenMinutes.value = null
+        _afterCurrentTrack.value = true
+        handler.postDelayed(watchEnd, TICK_MS)
+    }
+
+    fun cancel() = clear()
+
+    /**
+     * PlayerManager: the player moved on to another song by itself (auto-advance / repeat) —
+     * the end-of-song watch missed it, so pause now rather than let the next one play.
+     */
+    fun onTrackTransitioned() {
+        if (!_afterCurrentTrack.value) return
+        PlayerManager.playerOrNull()?.pause()
+        clear()
+    }
+
+    private fun clear() {
+        handler.removeCallbacks(fire)
+        handler.removeCallbacks(watchEnd)
+        _endsAtMs.value = null
+        _afterCurrentTrack.value = false
+        _chosenMinutes.value = null
+    }
+
+    /** "12:34" / "1:05:00" for the time left; empty when nothing is left. */
+    fun formatRemaining(remainingMs: Long): String {
+        val totalSec = (remainingMs / 1000L).coerceAtLeast(0L)
+        val h = totalSec / 3600
+        val m = (totalSec % 3600) / 60
+        val s = totalSec % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+    }
+
+    /** Minutes choice → "5 minutes", "1 hour 30 minutes" (for the dialog). */
+    fun minutesLabel(minutes: Int): String {
+        val h = minutes / 60
+        val m = minutes % 60
+        return when {
+            h == 0 -> "$m minutes"
+            m == 0 -> if (h == 1) "1 hour" else "$h hours"
+            else -> "$h h $m min"
+        }
+    }
+}

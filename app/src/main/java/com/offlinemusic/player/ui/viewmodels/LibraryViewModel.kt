@@ -2,6 +2,7 @@ package com.offlinemusic.player.ui.viewmodels
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.offlinemusic.player.data.db.AppDatabase
@@ -9,7 +10,15 @@ import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.db.PlaylistSongCrossRef
 import com.offlinemusic.player.data.model.Album
 import com.offlinemusic.player.data.model.Artist
+import com.offlinemusic.player.data.model.BackupPlaylist
+import com.offlinemusic.player.data.model.BackupSong
+import com.offlinemusic.player.data.model.DuplicateGroup
+import com.offlinemusic.player.data.model.PlaylistBackup
+import com.offlinemusic.player.data.model.findDuplicates
 import com.offlinemusic.player.data.model.PlaylistSort
+import com.offlinemusic.player.data.model.SHORT_CLIP_MS
+import com.offlinemusic.player.data.model.shortClipCount
+import com.offlinemusic.player.data.model.withoutShortClips
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.repository.MusicRepository
 import com.offlinemusic.player.data.repository.PlaylistRepository
@@ -56,6 +65,35 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning
+
+    /** The last scan, before the short-clip filter: what [publish] serves as [tracks]. */
+    private var scanned: List<Track> = emptyList()
+
+    /** Settings → Library → Hide short clips: songs under [SHORT_CLIP_MS] leave the library. */
+    private val _hideShortClips = MutableStateFlow(prefs.getBoolean(KEY_HIDE_SHORT_CLIPS, false))
+    val hideShortClips: StateFlow<Boolean> = _hideShortClips
+
+    /** Short clips in the current scan (shown in Settings whether or not they are hidden). */
+    private val _shortClipCount = MutableStateFlow(0)
+    val shortClipCount: StateFlow<Int> = _shortClipCount
+
+    /** Serves [scanned] minus the short clips when the setting is on. */
+    private fun publish() {
+        val minMs = if (_hideShortClips.value) SHORT_CLIP_MS else 0L
+        _shortClipCount.value = shortClipCount(scanned, SHORT_CLIP_MS) { it.durationMs }
+        _tracks.value = withoutShortClips(scanned, minMs) { it.durationMs }
+    }
+
+    fun setHideShortClips(enabled: Boolean) {
+        _hideShortClips.value = enabled
+        prefs.edit().putBoolean(KEY_HIDE_SHORT_CLIPS, enabled).apply()
+        publish()
+        val n = _shortClipCount.value
+        _messages.tryEmit(
+            if (enabled) UiMessage("Short clips hidden ($n ${if (n == 1) "song" else "songs"} under 60 s)")
+            else UiMessage("Short clips shown again")
+        )
+    }
 
     private var scanGeneration = 0
 
@@ -186,7 +224,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 if (generation == scanGeneration) {
                     // Tags may have been edited since: which files carry a picture is re-probed.
                     TrackArtworkCache.clear()
-                    _tracks.value = result
+                    scanned = result
+                    publish()
                 }
             } finally {
                 if (generation == scanGeneration) _isScanning.value = false
@@ -313,6 +352,90 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    // ---- Backup: export / import playlists as JSON (Settings → Library) -------------------
+
+    /** Writes every playlist (Favorites first) to [uri], picked with the system save dialog. */
+    fun exportPlaylists(uri: Uri) {
+        launchSafely {
+            val byId = tracks.value.associateBy { it.id }
+            val refs = crossRefs.value
+            val backup = playlists.value
+                .sortedByDescending { it.isFavorites }
+                .map { playlist ->
+                    BackupPlaylist(
+                        name = playlist.name,
+                        favorites = playlist.isFavorites,
+                        sort = playlist.sort,
+                        songs = refs.filter { it.playlistId == playlist.id }
+                            .sortedBy { it.position }
+                            .mapNotNull { byId[it.trackId] }
+                            .map { BackupSong(it.title, it.artist, it.album, it.durationMs, it.sizeBytes, it.folderPath) }
+                    )
+                }
+            val json = PlaylistBackup.encode(backup)
+            val written = runCatching {
+                getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) } != null
+            }.getOrDefault(false)
+            _messages.tryEmit(
+                if (written) UiMessage("Exported ${backup.size} ${if (backup.size == 1) "playlist" else "playlists"}")
+                else UiMessage("Could not write the file", isError = true)
+            )
+        }
+    }
+
+    /**
+     * Reads a Music export from [uri] and adds its playlists: Favorites merges into the
+     * built-in one, a playlist with an existing name merges into that one, others are created.
+     * Songs are matched against the files on this phone (see [PlaylistBackup.match]); songs
+     * that are not here are counted and reported, never invented.
+     */
+    fun importPlaylists(uri: Uri) {
+        launchSafely {
+            val json = runCatching {
+                getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+            }.getOrNull()
+            val decoded = json?.let { PlaylistBackup.decode(it) }
+            if (decoded == null) {
+                _messages.tryEmit(UiMessage("That file is not a Music playlist export", isError = true))
+                return@launchSafely
+            }
+            val library = tracks.value
+            val byId = library.associateBy { it.id }
+            var playlistsAdded = 0
+            var songsAdded = 0
+            var songsMissing = 0
+            for (backup in decoded) {
+                val targetId = if (backup.favorites) {
+                    playlistRepository.ensureFavoritesPlaylist()
+                } else {
+                    val existing = playlists.value.firstOrNull { !it.isFavorites && it.name.equals(backup.name, ignoreCase = true) }
+                    existing?.id ?: playlistRepository.createPlaylist(backup.name).also { playlistsAdded++ }
+                }
+                val matched = backup.songs.mapNotNull { song ->
+                    PlaylistBackup.match(song, library, { it.title }, { it.artist }, { it.durationMs }, { it.sizeBytes })
+                }
+                songsMissing += backup.songs.size - matched.size
+                val ids = matched.map { it.id }.distinct()
+                if (ids.isNotEmpty()) {
+                    val before = playlistRepository.getTrackIdsOnce(targetId).size
+                    playlistRepository.addSongsToPlaylist(targetId, ids) { id -> byId[id] }
+                    songsAdded += (playlistRepository.getTrackIdsOnce(targetId).size - before).coerceAtLeast(0)
+                }
+                if (!backup.favorites) playlistRepository.setSortMode(targetId, backup.sort)
+            }
+            val missingNote = if (songsMissing > 0) ", $songsMissing ${if (songsMissing == 1) "song" else "songs"} not on this phone" else ""
+            _messages.tryEmit(
+                UiMessage("Imported ${decoded.size} ${if (decoded.size == 1) "playlist" else "playlists"} · $songsAdded ${if (songsAdded == 1) "song" else "songs"} added$missingNote")
+            )
+        }
+    }
+
+    // ---- Duplicate finder (Settings → Library) ------------------------------------------
+
+    /** Groups of songs that exist twice or more; empty while the library is empty. */
+    fun duplicateGroups(): List<DuplicateGroup<Track>> =
+        findDuplicates(tracks.value, { it.title }, { it.artist }, { it.durationMs }, { it.sizeBytes })
+
     private fun launchSafely(block: suspend () -> Unit) {
         viewModelScope.launch {
             try {
@@ -327,5 +450,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private companion object {
         const val KEY_SORT = "sort"
+        const val KEY_HIDE_SHORT_CLIPS = "hide_short_clips"
     }
 }
