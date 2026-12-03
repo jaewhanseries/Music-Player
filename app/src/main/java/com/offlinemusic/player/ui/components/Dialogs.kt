@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -199,19 +201,26 @@ fun EditSongInfoDialog(
     initialTitle: String,
     initialArtist: String,
     initialAlbum: String,
-    onSave: (title: String, artist: String, album: String) -> Unit,
+    /** MP3 on Android 10+: offers to write the names into the file's own tags as well. */
+    canWriteFile: Boolean = false,
+    onSave: (title: String, artist: String, album: String, writeFile: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     var title by remember(track.id) { mutableStateOf(initialTitle) }
     var artist by remember(track.id) { mutableStateOf(initialArtist) }
     var album by remember(track.id) { mutableStateOf(initialAlbum) }
+    var writeFile by remember(track.id) { mutableStateOf(canWriteFile) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit song info") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Shown in Music and used to find lyrics. The audio file itself is not changed.",
+                    text = if (writeFile) {
+                        "Shown in Music and written into the MP3's own tags, so other apps see it too. Android asks you to allow the change to the file."
+                    } else {
+                        "Shown in Music and used to find lyrics. The audio file itself is not changed."
+                    },
                     color = YtmSecondaryText,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -223,11 +232,28 @@ fun EditSongInfoDialog(
                     color = YtmTertiaryText,
                     style = MaterialTheme.typography.labelMedium
                 )
+                if (canWriteFile) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(value = writeFile, role = Role.Switch, onValueChange = { writeFile = it })
+                            .heightIn(min = 40.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Also update the file's tags",
+                            color = YtmPrimaryText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(checked = writeFile, onCheckedChange = null)
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(title, artist, album) },
+                onClick = { onSave(title, artist, album, writeFile && canWriteFile) },
                 enabled = title.isNotBlank() || artist.isNotBlank() || album.isNotBlank()
             ) { Text("Save") }
         },

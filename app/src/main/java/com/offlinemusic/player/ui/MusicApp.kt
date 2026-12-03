@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -68,6 +69,8 @@ import com.offlinemusic.player.ui.components.ConfirmDialog
 import com.offlinemusic.player.ui.components.ChoiceDialog
 import com.offlinemusic.player.ui.components.EditSongInfoDialog
 import com.offlinemusic.player.ui.components.ChoiceOption
+import com.offlinemusic.player.data.tags.TagEditor
+import com.offlinemusic.player.data.tags.TagWriteController
 import com.offlinemusic.player.ui.components.LegalDialog
 import com.offlinemusic.player.ui.components.RingtoneDialog
 import com.offlinemusic.player.playback.PlaybackPrefs
@@ -337,6 +340,33 @@ fun MusicApp(
     var legalDoc by remember { mutableStateOf<String?>(null) }
     /** Song whose info is being edited (Song info → Edit); the raw file tags are the starting point. */
     var editInfoTrack by remember { mutableStateOf<Track?>(null) }
+    // Song info → "Also update the file's tags": the system's consent question, then the write
+    // on a background thread (TagEditor). One write at a time; results arrive as snackbars.
+    val tagWriteController = remember(context) {
+        TagWriteController(context) { _, outcome ->
+            when (outcome) {
+                TagEditor.Outcome.WRITTEN -> {
+                    libraryViewModel.notify(UiMessage("Tags written to the file. Other apps see them once Android has re-read it."))
+                    libraryViewModel.refreshLibrary()
+                }
+                TagEditor.Outcome.CANCELLED ->
+                    libraryViewModel.notify(UiMessage("The file was not changed — the names are saved in Music only."))
+                TagEditor.Outcome.UNSUPPORTED_TAG ->
+                    libraryViewModel.notify(UiMessage("This file's tags are in a form Music can't safely edit — the names are saved in Music only.", isError = true))
+                TagEditor.Outcome.WRITE_FAILED ->
+                    libraryViewModel.notify(UiMessage("Music was not allowed to change the file — the names are saved in Music only.", isError = true))
+                TagEditor.Outcome.NOT_MP3 -> Unit
+            }
+        }
+    }
+    val tagWriteConsent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        tagWriteController.onConsentResult(result.resultCode == Activity.RESULT_OK)
+    }
+    // The controller asks for consent through the activity-result launcher, which only exists
+    // after the controller here; wiring it once per composition keeps the two in step.
+    SideEffect {
+        tagWriteController.requestConsent = { sender -> tagWriteConsent.launch(IntentSenderRequest.Builder(sender).build()) }
+    }
     /** Song being turned into a ringtone / alarm / notification sound (⋮ menu). */
     var ringtoneTrack by remember { mutableStateOf<Track?>(null) }
     var showSpeedDialog by remember { mutableStateOf(false) }
@@ -950,7 +980,8 @@ fun MusicApp(
             initialTitle = raw.title,
             initialArtist = raw.artist,
             initialAlbum = raw.album,
-            onSave = { title, artist, album ->
+            canWriteFile = TagEditor.supported() && TagEditor.isMp3(raw.mimeType, raw.dataPath),
+            onSave = { title, artist, album, writeFile ->
                 // Blank fields fall back to the file's tags, exactly as the library will show them.
                 val updated = raw.copy(
                     title = title.trim().ifBlank { raw.title },
@@ -961,6 +992,15 @@ fun MusicApp(
                 playerViewModel.updateTrackInfo(track.id, updated.title, updated.artist, updated.album)
                 playerViewModel.refreshTrackInfo(updated)
                 editInfoTrack = null
+                // Blank = keep the file's own tag for that field, exactly as in Music's lists.
+                if (writeFile) {
+                    tagWriteController.start(
+                        track,
+                        title.trim().ifBlank { null },
+                        artist.trim().ifBlank { null },
+                        album.trim().ifBlank { null }
+                    )
+                }
             },
             onDismiss = { editInfoTrack = null }
         )

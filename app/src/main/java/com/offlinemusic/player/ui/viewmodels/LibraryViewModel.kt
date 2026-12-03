@@ -524,6 +524,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     /** The song as the file's own tags say (before any correction in the app); null when not in the library. */
     fun rawTrack(trackId: Long): Track? = scannedRaw.firstOrNull { it.id == trackId }
 
+    /** Shows a message that did not originate in this ViewModel (e.g. the file-tag write flow). */
+    fun notify(message: UiMessage) {
+        _messages.tryEmit(message)
+    }
+
     /** Saves the corrected names (blank fields keep the file's tag) and refreshes every list at once. */
     fun setTrackOverride(track: Track, title: String, artist: String, album: String) {
         launchSafely {
