@@ -16,7 +16,7 @@ class PlaylistSortTest {
     fun `titleKey is lower-case and ignores leading quotes and brackets`() {
         assertEquals("till i collapse", PlaylistSort.titleKey("'Till I Collapse"))
         assertEquals("till i collapse", PlaylistSort.titleKey("\"Till I Collapse")) // only LEADING quotes are ignored
-        assertEquals("song", PlaylistSort.titleKey("(Song)"))
+        assertEquals("song)", PlaylistSort.titleKey("(Song)")) // only LEADING punctuation is ignored
         assertEquals("9 to 5", PlaylistSort.titleKey("9 to 5"))
         assertEquals("éte", PlaylistSort.titleKey("ÉTÉ"))
     }

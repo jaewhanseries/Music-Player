@@ -249,7 +249,7 @@ class LyricsRepository(context: Context) {
 
 /** Bracketed junk from ripped videos: "(Official Video)", "[Lyrics]", "(Remastered 2011)", "(HD)"… */
 private val JUNK_BRACKETS = Regex(
-    """\s*[([][^\])]*\b(official|lyrics?|videos?|audios?|visuali[sz]er|hd|hq|4k|mv|m/v|music video|lyric video|remaster(?:ed)?(?:\s*\d{4})?)\b[^\])]*[)\]]""",
+    """\s*[(\[][^\])]*\b(official|lyrics?|videos?|audios?|visuali[sz]er|hd|hq|4k|mv|m/v|music video|lyric video|remaster(?:ed)?(?:\s*\d{4})?)\b[^\])]*[)\]]""",
     RegexOption.IGNORE_CASE
 )
 private val LEADING_TRACK_NUMBER = Regex("""^\s*\d{1,3}\s*[.\-)]\s*""")
