@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -103,7 +104,9 @@ fun HomeScreen(
     backgroundHint: String? = null,
     onFixNotifications: () -> Unit = {},
     onFixBattery: () -> Unit = {},
-    onDismissBackgroundCard: () -> Unit = {}
+    onDismissBackgroundCard: () -> Unit = {},
+    // Home ⋮ → Settings: the full page with every switch (this menu keeps the quick ones).
+    onOpenSettings: () -> Unit = {}
 ) {
     val greeting = remember {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -155,6 +158,15 @@ fun HomeScreen(
                     onDismissRequest = { lyricsMenuExpanded = false },
                     containerColor = YtmSurfaceElevated
                 ) {
+                    DropdownMenuItem(
+                        text = { Text("Settings") },
+                        leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null, tint = YtmSecondaryText) },
+                        onClick = {
+                            lyricsMenuExpanded = false
+                            onOpenSettings()
+                        }
+                    )
+                    HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text("Get lyrics for all songs") },
                         enabled = lyricsBatch == null && tracks.isNotEmpty(),
@@ -482,6 +494,6 @@ private fun PillButton(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 /** versionName of the installed build (e.g. "1.1.0 (build 42)"); "?" if the system refuses to say. */
 @Suppress("DEPRECATION") // versionName has no PackageInfoCompat counterpart
-private fun appVersion(context: Context): String =
+internal fun appVersion(context: Context): String =
     runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
         .getOrNull() ?: "?"

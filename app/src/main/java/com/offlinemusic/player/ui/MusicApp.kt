@@ -58,7 +58,6 @@ import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Album
 import com.offlinemusic.player.data.model.Artist
 import com.offlinemusic.player.data.model.Folder
-import com.offlinemusic.player.data.model.ThemeMode
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.AddToPlaylistSheet
 import com.offlinemusic.player.ui.components.ConfirmDialog
@@ -80,6 +79,7 @@ import com.offlinemusic.player.ui.screens.LibraryScreen
 import com.offlinemusic.player.ui.screens.PermissionScreen
 import com.offlinemusic.player.ui.screens.PlaylistDetailScreen
 import com.offlinemusic.player.ui.screens.SearchScreen
+import com.offlinemusic.player.ui.screens.SettingsScreen
 import com.offlinemusic.player.ui.theme.OfflineMusicTheme
 import com.offlinemusic.player.ui.theme.ThemeSettings
 import com.offlinemusic.player.playback.BackgroundPlayback
@@ -95,7 +95,7 @@ import com.offlinemusic.player.ui.viewmodels.LyricsViewModel
 import com.offlinemusic.player.ui.viewmodels.PlayerViewModel
 import kotlinx.coroutines.launch
 
-private enum class Screen { Home, Library, Search, Playlist, Album, Artist, Folder }
+private enum class Screen { Home, Library, Search, Settings, Playlist, Album, Artist, Folder }
 
 @Composable
 fun MusicAppRoot(
@@ -232,6 +232,8 @@ fun MusicApp(
     val lyricsWifiOnly by lyricsViewModel.wifiOnly.collectAsStateWithLifecycle()
     val soundBoostEnabled by SoundBoost.enabled.collectAsStateWithLifecycle()
     val soundBoostSupported = remember { SoundBoost.isSupported() }
+    // Settings → Appearance (also what MusicAppRoot reads to pick the palette).
+    val themeMode by ThemeSettings.mode.collectAsStateWithLifecycle()
     // Lyrics belong to the song they were found for; never show another song's.
     val currentLyricsUi = currentTrack?.let { track -> lyrics?.takeIf { it.trackId == track.id } }
 
@@ -266,6 +268,7 @@ fun MusicApp(
     var selectedAlbumId by rememberSaveable { mutableLongStateOf(0L) }
     var selectedArtistName by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFolderPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showLyrics by rememberSaveable { mutableStateOf(false) }
@@ -304,6 +307,7 @@ fun MusicApp(
     BackHandler(enabled = selectedFolderPath != null) { selectedFolderPath = null }
     BackHandler(enabled = selectedArtistName != null) { selectedArtistName = null }
     BackHandler(enabled = selectedAlbumId != 0L) { selectedAlbumId = 0L }
+    BackHandler(enabled = showSettings) { showSettings = false }
     BackHandler(enabled = showNowPlaying) { showNowPlaying = false }
     BackHandler(enabled = showQueue) { showQueue = false }
     BackHandler(enabled = showLyrics) { showLyrics = false }
@@ -333,6 +337,7 @@ fun MusicApp(
     // Album and artist pages sit above playlists (the ⋮ "Go to Album / Artist" actions open
     // them from anywhere); the BackHandlers above pop one level at a time, deepest first.
     val screen: Screen = when {
+        showSettings -> Screen.Settings
         selectedAlbumId != 0L && selectedAlbum != null -> Screen.Album
         selectedArtistName != null && selectedArtist != null -> Screen.Artist
         selectedFolderPath != null && selectedFolder != null -> Screen.Folder
@@ -485,6 +490,36 @@ fun MusicApp(
                         )
                     }
 
+                    Screen.Settings -> SettingsScreen(
+                        themeMode = themeMode,
+                        onThemeMode = { ThemeSettings.setMode(context, it) },
+                        soundBoostEnabled = soundBoostEnabled,
+                        soundBoostSupported = soundBoostSupported,
+                        onToggleSoundBoost = { SoundBoost.setEnabled(context, !soundBoostEnabled) },
+                        backgroundStatus = backgroundStatus,
+                        backgroundHint = backgroundHint,
+                        onFixNotifications = {
+                            val activity = context as? Activity
+                            if (activity != null && BackgroundPlayback.canAskNotificationPermissionAgain(activity)) {
+                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                BackgroundPlayback.openNotificationSettings(context)
+                            }
+                        },
+                        onFixBattery = { BackgroundPlayback.requestIgnoreBatteryOptimizations(context) },
+                        lyricsAutoFetch = lyricsAutoFetch,
+                        lyricsWifiOnly = lyricsWifiOnly,
+                        lyricsBatch = lyricsBatch,
+                        onToggleLyricsAutoFetch = { lyricsViewModel.setAutoFetch(!lyricsAutoFetch) },
+                        onToggleLyricsWifiOnly = { lyricsViewModel.setWifiOnly(!lyricsWifiOnly) },
+                        onStartLyricsBatch = { lyricsViewModel.startBatch(tracks) },
+                        onCancelLyricsBatch = { lyricsViewModel.cancelBatch() },
+                        songCount = tracks.size,
+                        isScanning = isScanning,
+                        onRescan = { libraryViewModel.refreshLibrary() },
+                        onBack = { showSettings = false }
+                    )
+
                     Screen.Folder -> selectedFolder?.let { folder ->
                         FolderDetailScreen(
                             folder = folder,
@@ -548,7 +583,8 @@ fun MusicApp(
                         onDismissBackgroundCard = {
                             BackgroundPlayback.dismiss(context)
                             backgroundStatus = BackgroundPlayback.status(context)
-                        }
+                        },
+                        onOpenSettings = { showSettings = true }
                     )
 
                     Screen.Library -> LibraryScreen(

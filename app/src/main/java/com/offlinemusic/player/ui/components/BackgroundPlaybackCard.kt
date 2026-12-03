@@ -32,7 +32,9 @@ import com.offlinemusic.player.ui.theme.YtmTertiaryText
 /**
  * Home card shown only when something on this phone is likely to stop background playback:
  * notifications blocked, or the app under battery optimization. Each line has a button that
- * opens the matching system screen; [hint] carries the brand-specific extra steps.
+ * opens the matching system screen; [hint] carries the brand-specific extra steps. The
+ * "Not now" button hides the card on Home; Settings passes no [onDismiss] because that is
+ * where the fix lives.
  */
 @Composable
 fun BackgroundPlaybackCard(
@@ -40,7 +42,7 @@ fun BackgroundPlaybackCard(
     hint: String?,
     onFixNotifications: () -> Unit,
     onFixBattery: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: (() -> Unit)? = null
 ) {
     Surface(
         color = YtmSurface,
@@ -78,8 +80,10 @@ fun BackgroundPlaybackCard(
                 Spacer(Modifier.height(6.dp))
                 Text(hint, color = YtmTertiaryText, style = MaterialTheme.typography.bodySmall)
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text("Not now", color = YtmSecondaryText) }
+            if (onDismiss != null) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Not now", color = YtmSecondaryText) }
+                }
             }
         }
     }
