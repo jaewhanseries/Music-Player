@@ -114,6 +114,7 @@ The app needs to read the audio files on the phone:
   | Repeat | Cycles **Off → All → One** (one = repeat this song) |
   | Queue (top right) | Shows what plays next — tap any entry to jump to it, ✕ removes it, **Clear upcoming** drops everything after the current song |
   | Lyrics (top right) | Opens the lyrics screen — the line being sung is highlighted and kept centred; tap any line to jump there |
+  | ⏾ Timer (top right) | **Sleep timer**: pause after **5–90 minutes**, or **End of song** (when the current song finishes). The remaining time shows on the Now Playing screen and in Settings; the icon in the title row shows a timer while one runs — tap it to change or cancel |
   | ▼ or back | Closes the screen; music keeps playing |
 
 - **Song menu (⋮)** on any row: **Add to Playlist**, **Add to Favorites / Remove from
@@ -130,6 +131,34 @@ The app needs to read the audio files on the phone:
   lock screen, the notification shade, or Bluetooth / headset buttons to pause, skip and seek.
   Music pauses automatically during phone calls and when headphones are unplugged, and resumes
   afterwards.
+- **Sleep timer:** Now Playing → **⏾** (or Home → ⋮ → **Settings** → *Playback* → **Sleep timer**).
+  Pick 5, 10, 15, 30, 45, 60 or 90 minutes, or **End of song** to pause as the current song
+  finishes. Music simply pauses and the timer clears itself, so the next play is a normal one;
+  changing songs does not reset a minute timer.
+- **Equalizer:** Home → ⋮ → **Settings** → *Playback* → **Equalizer**. Uses the equalizer that
+  comes with your phone's audio system: an on/off switch, a **Preset** menu (the names come from
+  the phone — *Flat*, *Bass boost*, *Rock*… plus **Custom**) and a slider per band (as many as
+  the phone's equalizer has) whose values you can drag while a song plays. Changes apply to Music only and are saved when you close the
+  sheet; *Not supported on this phone* means the phone's audio system has no equalizer.
+- **Recently played / Most played:** the Home tab lists the last songs you played and the ones
+  you play most (counted once per play, up to the last 2,000 plays). The sections appear once
+  there is something to show; Home → ⋮ → **Settings** → *Library* → **Clear play history** wipes
+  them (songs and playlists are untouched).
+- **Hide short clips:** Home → ⋮ → **Settings** → *Library* → **Hide short clips** hides songs
+  shorter than 60 seconds from every list (playlists keep them; they are just not listed). The
+  row shows how many are hidden — switch it off to get them back.
+- **Find duplicates:** Home → ⋮ → **Settings** → *Library* → **Find duplicates**. Groups songs
+  that share a title and artist and are within 2 seconds of each other in length; each group
+  lists its copies (folder · size · length · kbit/s) with the biggest file marked **Best
+  quality**. The bin on a row moves that file to the system trash — Android asks you to confirm,
+  and the file can be restored from the system trash for 30 days. Music never deletes a file on
+  its own (Android 8–10 don't offer the trash dialog, so the bin is hidden there).
+- **Export / Import playlists:** Home → ⋮ → **Settings** → *Library*. **Export playlists** saves
+  every playlist (including Favorites) as one `Music playlists <date>.json` file wherever you
+  choose (system file picker); **Import playlists** reads such a file back — on this phone or a
+  new one. Songs are matched to the files on the phone by size and length first, then by title,
+  artist and length, then by title and length; same-named playlists are merged, and the message
+  at the bottom says how many songs were added and how many were not found on this phone.
 - **Keep music playing (card on Home):** if something on the phone is likely to stop background
   playback — notifications for Music are off, or the app is under battery optimisation — Home
   shows a short card with **Allow** / **Unrestrict** buttons that open the matching settings
@@ -207,9 +236,9 @@ there is nothing to save.
 | Section | What you can change |
 |---|---|
 | **Appearance** | **Follow system** (default — dark when the phone is in dark mode), **Dark**, **Light**. The whole app, including the status bar, switches at once. |
-| **Playback** | **Sound boost (2×)** — see above. **Keep music playing in the background** — the same check as the Home card: a green tick when notifications and battery settings are fine, otherwise the **Allow / Unrestrict** buttons and your phone brand's steps. |
+| **Playback** | **Sound boost (2×)** — see above. **Equalizer** — see above (shows *Off*, the preset name or *Not supported on this phone*). **Sleep timer** — see above (shows the remaining time while one runs). **Keep music playing in the background** — the same check as the Home card: a green tick when notifications and battery settings are fine, otherwise the **Allow / Unrestrict** buttons and your phone brand's steps. |
 | **Lyrics** | **Find lyrics when a song plays**, **Lyrics over mobile data**, and **Get lyrics for all songs** with progress and **Cancel**. |
-| **Library** | **Rescan library** — re-reads the songs on the phone (same as **⟳** on Home); shows how many songs the library has. |
+| **Library** | **Hide short clips** — see above. **Find duplicates**, **Export playlists**, **Import playlists** — see above. **Clear play history** — empties *Recently played* / *Most played*. **Rescan library** — re-reads the songs on the phone (same as **⟳** on Home); shows how many songs the library has. |
 | footer | The build number (**Music 1.1.0 (build N)**) and a reminder that songs never leave the phone. |
 
 The Home **⋮** menu keeps its quick entries (*Get lyrics for all songs*, *Find lyrics when a
@@ -254,6 +283,13 @@ same switches, shown in both places.
 | See a song's file details | Song ⋮ → **Song Info** (also says whether the file carries its own picture) |
 | Pick up new files I just copied | Home → **⟳** |
 | Stop the music | Pause from the notification shade or lock screen |
+| Stop the music by itself later | Now Playing → **⏾** → pick a time or **End of song** (also Home → ⋮ → **Settings** → *Playback*) |
+| Cancel the sleep timer | Now Playing → **⏾** → **Turn off** (the icon in the title row shows a timer while one runs) |
+| Change how the music sounds | Home → ⋮ → **Settings** → *Playback* → **Equalizer** → preset or drag the sliders |
+| Hide ringtones and short clips | Home → ⋮ → **Settings** → *Library* → **Hide short clips** |
+| Find the same song twice | Home → ⋮ → **Settings** → *Library* → **Find duplicates** → bin on the copy you don't want (Android asks you to confirm) |
+| Move my playlists to another phone | **Settings** → *Library* → **Export playlists** → save the file; on the other phone **Import playlists** |
+| See what I played recently / most | Home tab → *Recently played* / *Most played* (once there is history) |
 
 ---
 
@@ -354,7 +390,11 @@ same switches, shown in both places.
   `onTaskRemoved` keeps the foreground service while playing and stops it cleanly when paused; the
   service also answers the legacy `android.media.browse.MediaBrowserService` action; the
   notification permission (Android 13+) is requested together with `READ_MEDIA_AUDIO` on first
-  launch and once at launch for installs that granted music access earlier.
+  launch and once at launch for installs that granted music access earlier. The service is a
+  `MediaLibraryService` with a browse tree (`playback/BrowseTree`: root → Songs / Albums /
+  Artists / Playlists / Folders, every container playable and searchable), so Android Auto,
+  Wear OS and other media apps can browse and start the library; song ids are the MediaStore ids
+  the app itself queues, so the mini-player and Now Playing show whatever a browser started.
 - **Crash reporter (offline)** — an uncaught exception is written to app storage with the app /
   Android / device info and the stack trace (`diagnostics/CrashLog`, chained to the previous
   handler); the next launch shows it in a dialog with **Copy & close** and then deletes it.
@@ -382,9 +422,35 @@ same switches, shown in both places.
   and the status-bar icons included. Material 3 typography and shapes, 48 dp touch targets,
   skeleton loading, crossfade screen transitions, full-screen Now Playing with blurred artwork
   backdrop and scrubber.
-- **Settings screen** — `ui/screens/SettingsScreen`: theme, sound boost, background-playback
-  status (reusing `BackgroundPlaybackCard`), lyrics switches and batch progress, rescan, build
-  number. Reached from Home ⋮; pushed like the other pages with its own back handling.
+- **Settings screen** — `ui/screens/SettingsScreen`: theme, sound boost, equalizer, sleep
+  timer, background-playback status (reusing `BackgroundPlaybackCard`), lyrics switches and batch
+  progress, hide short clips, find duplicates, playlist export / import, clear play history,
+  rescan, build number. Reached from Home ⋮; pushed like the other pages with its own back
+  handling.
+- **Sleep timer** (`playback/SleepTimer`) — process-wide; 5–90 minute timers via a main-thread
+  `Handler`, and an *End of song* mode that polls the player every 500 ms and pauses when the
+  current song has ≤ 0.7 s left (with a transition fallback); remaining time shown in Settings
+  and on Now Playing; `SleepTimerFormatTest` covers the label.
+- **Equalizer** (`playback/SoundEqualizer`) — Android's built-in `android.media.audiofx.Equalizer`
+  attached to the player's audio session id, like Sound boost; presets and band count come from
+  the device, levels are persisted to SharedPreferences when the sheet closes, *not supported*
+  when the ROM has no effect.
+- **Hide short clips** (`data/model/ShortClips`) — a pure filter (default under 60 s) applied in
+  `LibraryViewModel.publish()`; the switch lives in Settings → Library and shows the hidden count.
+- **Recently played / Most played** (`data/model/PlayHistory`, `playback/PlayHistoryStore`) —
+  the first *playing* event of a queued song is recorded in a capped (2,000) JSON history in
+  SharedPreferences; Home shows the two sections only when non-empty; Settings → Library has
+  **Clear play history**. Unit-tested (`PlayHistoryTest`).
+- **Duplicate finder** (`data/model/Duplicates`, `ui/screens/DuplicatesScreen`) — same
+  normalised title + artist and length within ±2 s; copies sorted largest file first with size,
+  kbit/s and folder; the biggest is badged **Best quality**. Removal goes through Android's
+  `MediaStore.createTrashRequest` — the system confirmation dialog — so the app never deletes a
+  file itself (hidden on Android 8–10, which lack that API). `DuplicatesTest` covers grouping.
+- **Playlist backup** (`data/model/PlaylistBackup`) — every playlist (Favorites included) as one
+  JSON file (`{"app":"Music","v":1,…}`, name, Favorites flag, sort mode, per-song title / artist /
+  album / duration / size / path); import matches by size + length, then title + artist + length,
+  then title + length, merges into same-named playlists and reports added / not-found counts.
+  `PlaylistBackupTest` covers round-trip and matching tiers.
 - **Navigation** — bottom bar with **Home / Library / Search**; back gesture closes overlays
   (queue, Now Playing, playlist) before leaving the app.
 - **Android 17 (API 37) compliance** — `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `READ_MEDIA_AUDIO`,

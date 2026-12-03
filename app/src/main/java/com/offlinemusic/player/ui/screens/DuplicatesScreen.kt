@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Build
 import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -109,7 +110,7 @@ fun DuplicatesScreen(
                                     val request = runCatching {
                                         MediaStore.createTrashRequest(context.contentResolver, listOf(track.uri), true)
                                     }.getOrNull()
-                                    if (request != null) trashLauncher.launch(request.intentSender)
+                                    if (request != null) trashLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
                                 }
                             } else {
                                 null
