@@ -66,7 +66,9 @@ android {
     buildTypes {
         release {
             versionNameSuffix = buildSuffix
-            isMinifyEnabled = false
+            // R8: shrink + optimise + obfuscate. Library keep rules live in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -77,7 +79,23 @@ android {
         }
         debug {
             versionNameSuffix = buildSuffix
+            // Same shrinking as release (≈15 MB → much smaller APK) but WITHOUT renaming, so
+            // crash-reporter stack traces stay readable. See proguard-rules-debug.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+                "proguard-rules-debug.pro"
+            )
             // Keep the same applicationId so MediaStore URIs / playlists stay stable.
+        }
+    }
+
+    testOptions {
+        unitTests {
+            // android.jar is a stub on the JVM: return defaults instead of throwing "Stub!".
+            isReturnDefaultValues = true
         }
     }
 
@@ -125,10 +143,16 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
-    implementation(libs.androidx.media3.ui)
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.coroutines.android)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.tooling.preview)
+
+    // JVM unit tests (app/src/test): pure logic only — LRC parsing, title clean-up, playlist
+    // sort key, queue-store codec, duration/size labels. `org.json` is the real implementation
+    // of what android.jar only stubs.
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }

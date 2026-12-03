@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Same reasoning as backup_rules.xml: id-based data is meaningless on another device. -->
 <data-extraction-rules>
     <cloud-backup>
-        <include domain="database" path="offline_music.db" />
+        <exclude domain="database" path="offline_music.db" />
+        <exclude domain="sharedpref" path="queue_state.xml" />
     </cloud-backup>
     <device-transfer>
-        <include domain="database" path="offline_music.db" />
+        <exclude domain="database" path="offline_music.db" />
+        <exclude domain="sharedpref" path="queue_state.xml" />
     </device-transfer>
 </data-extraction-rules>

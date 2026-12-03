@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Playlists, the lyrics cache and the saved queue reference MediaStore ids, which every device
+  assigns afresh — a restored copy would only show empty playlists, so it is not backed up.
+  (A proper export/import of playlists is planned.) Settings are small and device-independent;
+  they stay in the backup.
+-->
 <full-backup-content>
-    <include domain="database" path="offline_music.db" />
+    <exclude domain="database" path="offline_music.db" />
+    <exclude domain="sharedpref" path="queue_state.xml" />
 </full-backup-content>

@@ -8,7 +8,7 @@ headset controls, and lets you organise songs into unlimited playlists.
   used for one thing only, and only if you want it: looking up lyrics (see [Lyrics](#lyrics)).
 - **Private** — nothing is uploaded; the library and playlists never leave your phone. The lyrics
   lookup sends just the song's title, artist and length.
-- **Android 8.0+** (API 26), built for Android 17 (API 37). About 15 MB.
+- **Android 8.0+** (API 26), built for Android 17 (API 37). About 6 MB (R8-shrunk).
 - **Resumes where you left off** — the queue and the position survive the app being closed or
   killed; open it and tap ▶.
 - Every build is numbered: Home ⋮ shows **Music 1.1.0 (build N)**, so you can always tell which
@@ -269,6 +269,11 @@ phone** — once found, they display with no connection at all. Internet is used
   (e.g. *Star Music Tag Editor*, *Autotagger*) can embed a picture into files that lack one.
 - **A song disappeared from a playlist.** The file was moved or deleted; playlists reference the
   files on your phone. Copy the file back and rescan, or add a different song.
+- **Playlists didn't come over to my new phone / after a reinstall.** Playlists reference your
+  phone's own song IDs, which every device assigns afresh, so Android's cloud backup cannot carry
+  them in a usable form — the app therefore keeps them out of the backup (settings are still
+  backed up). A proper export/import file is on the roadmap; until then, playlists live and die
+  with the install.
 - **"No lyrics found" / wrong lyrics.** The lookup needs decent tags (title, artist) and matches
   on the song's length within a few seconds; rarer tracks, live or remix versions and garbled tags
   often have no match. Tap **Try again** later. If a file is tagged so badly that it matches a
@@ -349,7 +354,8 @@ phone** — once found, they display with no connection at all. Internet is used
 | Layer | Choice |
 |---|---|
 | Language / UI | Kotlin 2.2.20, Jetpack Compose Material 3 (BOM 2025.09.00) |
-| Build | AGP 9.5.3, Gradle 9.9.3, KSP 2.2.20-2.0.2, JDK 21 (CI: Temurin 21) |
+| Build | AGP 9.5.3, Gradle 9.9.3, KSP 2.2.20-2.0.2, JDK 21 (CI: Temurin 21); R8 shrinking on both build types |
+| Tests | JUnit 4 + kotlin-test (JVM unit tests, `app/src/test`), Android Lint, emulator smoke test (CI) |
 | SDK | `compileSdk 37`, `targetSdk 37`, `minSdk 26` |
 | Playback | AndroidX Media3 1.11.1 (ExoPlayer + MediaSessionService) |
 | Database | Room 2.7.1 (KSP), reactive `Flow` |
@@ -404,6 +410,23 @@ How the workflow (`.github/workflows/build-apk.yml`) works:
 | Collect and verify | `apksigner verify` on every APK — the job fails if an APK is not properly signed |
 | Upload | The raw `.apk` files as artifacts (no zip) |
 | Publish (tags only) | Pushing a tag such as `v1.0.0` attaches the APKs to a **GitHub Release** |
+
+### Tests and lint
+
+A third workflow, **CI checks** (`.github/workflows/ci-checks.yml`), runs on every push and pull
+request and takes about two minutes:
+
+- **Unit tests** — `./gradlew :app:testDebugUnitTest`: JVM tests for the app's pure logic (LRC
+  parsing, title clean-up for the lyrics lookup, the playlist sort key, the queue-store codec,
+  duration/size labels). Failing tests appear as inline annotations; the HTML report is uploaded
+  as the `unit-test-report` artifact.
+- **Android Lint** — `./gradlew :app:lintDebug`: fails on error-severity findings only; the
+  report (HTML + XML) is uploaded as `lint-report`.
+
+Locally the same commands work. Both the debug and the release APK are **shrunk with R8**
+(`isMinifyEnabled` + `isShrinkResources`, app-specific keep rules in `app/proguard-rules.pro`);
+the debug build additionally uses `-dontobfuscate` (`app/proguard-rules-debug.pro`) so crash
+stack traces stay readable.
 
 ### Build the APK — Option B: locally
 

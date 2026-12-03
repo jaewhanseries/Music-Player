@@ -17,8 +17,11 @@ enum class PlaylistSort(val stored: String, val label: String) {
         fun from(stored: String?): PlaylistSort = entries.firstOrNull { it.stored == stored } ?: TITLE
 
         /** Case-insensitive title, artist as the tie-break. */
-        fun byTitle(): Comparator<Track> =
-            compareBy({ titleKey(it.title) }, { it.artist.lowercase(Locale.ROOT) })
+        fun byTitle(): Comparator<Track> = byTitle({ it.title }, { it.artist })
+
+        /** The same ordering for anything that has a title and an artist (unit-tested on plain pairs). */
+        fun <T> byTitle(titleOf: (T) -> String, artistOf: (T) -> String): Comparator<T> =
+            compareBy({ titleKey(titleOf(it)) }, { artistOf(it).lowercase(Locale.ROOT) })
 
         /** Lower-cased title with leading quotes/brackets/punctuation ignored ("'Till" sorts with "Till"). */
         fun titleKey(title: String): String =
