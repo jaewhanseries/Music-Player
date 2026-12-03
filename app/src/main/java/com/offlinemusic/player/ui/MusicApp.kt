@@ -210,6 +210,7 @@ fun MusicApp(
     val repeatMode by playerViewModel.repeatMode.collectAsStateWithLifecycle()
     val queue by playerViewModel.queue.collectAsStateWithLifecycle()
     val queueIndex by playerViewModel.queueIndex.collectAsStateWithLifecycle()
+    val librarySort by libraryViewModel.sortOption.collectAsStateWithLifecycle()
     // High-frequency progress is kept as State objects and read only inside the
     // mini-player / now-playing composables, so the ticker never invalidates this scope.
     val positionMs = playerViewModel.positionMs.collectAsStateWithLifecycle()
@@ -519,7 +520,9 @@ fun MusicApp(
                         onCreatePlaylist = { editorTarget = PlaylistEditorTarget.Create() },
                         onAddSongsToPlaylist = { editorTarget = PlaylistEditorTarget.AddSongs(it.id, it.name) },
                         onRenamePlaylist = { renameTarget = it },
-                        onDeletePlaylist = { deleteTarget = it }
+                        onDeletePlaylist = { deleteTarget = it },
+                        sortOption = librarySort,
+                        onSortChange = libraryViewModel::setSortOption
                     )
 
                     Screen.Search -> SearchScreen(

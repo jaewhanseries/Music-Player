@@ -1,7 +1,8 @@
 package com.offlinemusic.player.ui.components
 
-import com.offlinemusic.player.ui.theme.YtmIcons
 import android.net.Uri
+import android.util.LruCache
+import com.offlinemusic.player.ui.theme.YtmIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,11 +29,30 @@ import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
 
 /**
+ * Track id → the URI that actually yields a picture for it: the file's own, else the album's,
+ * else [Uri.EMPTY] ("no picture at all"). Remembers the outcome of [TrackArtworkImage]'s
+ * two-step chain for the life of the process, so a song without an embedded picture is not
+ * re-probed (file URI fails → album URI) every time its row scrolls back into view, and the
+ * note placeholder does not flash in between. Cleared on a library rescan (tags may have changed).
+ */
+object TrackArtworkCache {
+    private val resolved = LruCache<Long, Uri>(4096)
+
+    fun get(trackId: Long): Uri? = resolved.get(trackId)
+
+    fun put(trackId: Long, uri: Uri) {
+        resolved.put(trackId, uri)
+    }
+
+    fun clear() = resolved.evictAll()
+}
+
+/**
  * The song's picture via Coil, in order: the picture embedded in the file itself
  * ([Track.artworkUri]) → the album's picture ([Track.albumArtworkUri], one per MediaStore album,
  * i.e. the first file of that album) → nothing, in which case the caller's placeholder shows.
  * Before this two-step chain every song in a MediaStore "album" (same album tag + folder) wore
- * the same picture.
+ * the same picture. The outcome is memoised in [TrackArtworkCache].
  */
 @Composable
 fun TrackArtworkImage(
@@ -40,15 +60,26 @@ fun TrackArtworkImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop
 ) {
-    var model by remember(track.id) { mutableStateOf(track.artworkUri) }
+    var model by remember(track.id) {
+        mutableStateOf(TrackArtworkCache.get(track.id) ?: track.artworkUri)
+    }
+    if (model == Uri.EMPTY) return // known to have no picture at all: let the placeholder show
     AsyncImage(
         model = model,
         contentDescription = null,
         contentScale = contentScale,
         onState = { state ->
-            val albumArt = track.albumArtworkUri
-            if (state is AsyncImagePainter.State.Error && model != albumArt && albumArt != Uri.EMPTY) {
-                model = albumArt
+            when (state) {
+                is AsyncImagePainter.State.Success -> TrackArtworkCache.put(track.id, model)
+                is AsyncImagePainter.State.Error -> {
+                    val albumArt = track.albumArtworkUri
+                    when {
+                        model != track.artworkUri -> Unit // already the album's picture: nothing left to try
+                        albumArt != Uri.EMPTY -> model = albumArt
+                        else -> TrackArtworkCache.put(track.id, Uri.EMPTY) // neither has one
+                    }
+                }
+                else -> Unit
             }
         },
         modifier = modifier
