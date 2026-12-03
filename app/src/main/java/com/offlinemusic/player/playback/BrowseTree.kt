@@ -6,13 +6,14 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.ControllerInfo
 import com.google.common.collect.ImmutableList
-import com.google.common.util.concurrent.CallbackToFutureAdapter
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import com.offlinemusic.player.data.db.AppDatabase
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Album
@@ -143,7 +144,7 @@ class BrowseTree(context: Context) : MediaLibrarySession.Callback {
     override fun onGetLibraryRoot(
         session: MediaLibrarySession,
         browser: ControllerInfo,
-        params: androidx.media3.session.LibraryParams?
+        params: LibraryParams?
     ): ListenableFuture<LibraryResult<MediaItem>> =
         Futures.immediateFuture(LibraryResult.ofItem(rootItem(), params))
 
@@ -153,7 +154,7 @@ class BrowseTree(context: Context) : MediaLibrarySession.Callback {
         parentId: String,
         page: Int,
         pageSize: Int,
-        params: androidx.media3.session.LibraryParams?
+        params: LibraryParams?
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         // We always return the whole level at once, so later pages are empty.
         if (page > 0) return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of<MediaItem>(), params))
@@ -164,19 +165,16 @@ class BrowseTree(context: Context) : MediaLibrarySession.Callback {
         session: MediaLibrarySession,
         browser: ControllerInfo,
         mediaId: String
-    ): ListenableFuture<LibraryResult<MediaItem>> = CallbackToFutureAdapter.getFuture { completer ->
-        scope.launch {
-            val item = runCatching { itemFor(mediaId) }.getOrNull()
-            completer.set(if (item != null) LibraryResult.ofItem(item, null) else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
-        }
-        "BrowseTree.getItem"
+    ): ListenableFuture<LibraryResult<MediaItem>> = future {
+        val item = itemFor(mediaId)
+        if (item != null) LibraryResult.ofItem(item, null) else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
     }
 
     override fun onSearch(
         session: MediaLibrarySession,
         browser: ControllerInfo,
         query: String,
-        params: androidx.media3.session.LibraryParams?
+        params: LibraryParams?
     ): ListenableFuture<LibraryResult<Void>> = Futures.immediateFuture(LibraryResult.ofVoid(params))
 
     override fun onGetSearchResult(
@@ -185,7 +183,7 @@ class BrowseTree(context: Context) : MediaLibrarySession.Callback {
         query: String,
         page: Int,
         pageSize: Int,
-        params: androidx.media3.session.LibraryParams?
+        params: LibraryParams?
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         if (page > 0) return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of<MediaItem>(), params))
         val needle = PlaylistSort.titleKey(query.trim())
@@ -208,12 +206,8 @@ class BrowseTree(context: Context) : MediaLibrarySession.Callback {
         mediaSession: MediaSession,
         controller: ControllerInfo,
         mediaItems: List<MediaItem>
-    ): ListenableFuture<List<MediaItem>> = CallbackToFutureAdapter.getFuture { completer ->
-        scope.launch {
-            val resolved = mediaItems.flatMap { runCatching { playableFor(it.mediaId) }.getOrDefault(emptyList()) }
-            completer.set(resolved)
-        }
-        "BrowseTree.addMediaItems"
+    ): ListenableFuture<List<MediaItem>> = future {
+        mediaItems.flatMap { runCatching { playableFor(it.mediaId) }.getOrDefault(emptyList()) }
     }
 
     /** A container becomes its songs (from the first one); songs keep the requested start. */
@@ -223,40 +217,33 @@ class BrowseTree(context: Context) : MediaLibrarySession.Callback {
         mediaItems: List<MediaItem>,
         startIndex: Int,
         startPositionMs: Long
-    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = CallbackToFutureAdapter.getFuture { completer ->
-        scope.launch {
-            val expanded = runCatching {
-                if (mediaItems.size == 1 && mediaItems[0].mediaId.toLongOrNull() == null) {
-                    val songs = playableFor(mediaItems[0].mediaId)
-                    // Only a container we know expands; an unknown id falls through as-is.
-                    if (songs.size > 1) {
-                        MediaSession.MediaItemsWithStartPosition(ImmutableList.copyOf(songs), 0, C.TIME_UNSET)
-                    } else {
-                        MediaSession.MediaItemsWithStartPosition(ImmutableList.copyOf(mediaItems), startIndex, startPositionMs)
-                    }
-                } else {
-                    MediaSession.MediaItemsWithStartPosition(ImmutableList.copyOf(mediaItems), startIndex, startPositionMs)
-                }
-            }.getOrNull() ?: MediaSession.MediaItemsWithStartPosition(ImmutableList.copyOf(mediaItems), startIndex, startPositionMs)
-            completer.set(expanded)
-        }
-        "BrowseTree.setMediaItems"
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = future {
+        val requested = MediaSession.MediaItemsWithStartPosition(ImmutableList.copyOf(mediaItems), startIndex, startPositionMs)
+        // Only a single container we know expands; songs and unknown ids go through as requested.
+        val songs = if (mediaItems.size == 1 && mediaItems[0].mediaId.toLongOrNull() == null) playableFor(mediaItems[0].mediaId) else emptyList()
+        if (songs.size > 1) MediaSession.MediaItemsWithStartPosition(ImmutableList.copyOf(songs), 0, C.TIME_UNSET) else requested
     }
 
     // ---- Item builders ----------------------------------------------------------------
 
-    private fun <T> listFuture(
-        params: androidx.media3.session.LibraryParams?,
-        block: suspend () -> List<MediaItem>?
-    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = CallbackToFutureAdapter.getFuture { completer ->
+    /** A [ListenableFuture] completed from a background coroutine (Guava's android flavour has no CallbackToFutureAdapter). */
+    private fun <T> future(block: suspend () -> T): ListenableFuture<T> {
+        val result = SettableFuture.create<T>()
         scope.launch {
-            val children = runCatching { block() }.getOrNull()
-            completer.set(
-                if (children == null) LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
-                else LibraryResult.ofItemList(ImmutableList.copyOf(children), params)
-            )
+            runCatching { block() }
+                .onSuccess { result.set(it) }
+                .onFailure { result.setException(it) }
         }
-        "BrowseTree.children"
+        return result
+    }
+
+    private fun listFuture(
+        params: LibraryParams?,
+        block: suspend () -> List<MediaItem>?
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+        val children = block()
+        if (children == null) LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+        else LibraryResult.ofItemList(ImmutableList.copyOf(children), params)
     }
 
     private fun rootItem(): MediaItem = MediaItem.Builder()
