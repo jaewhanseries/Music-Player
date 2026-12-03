@@ -59,9 +59,9 @@ object Crossfade {
             ExoPlayer.Builder(context.applicationContext)
                 .setAudioAttributes(like.audioAttributes, /* handleAudioFocus = */ false)
                 .setHandleAudioBecomingNoisy(false)
-                .setVolume(0f)
                 .build()
         }.getOrNull()
+        built?.volume = 0f
         fadePlayer = built
         return built
     }
@@ -149,7 +149,10 @@ object Crossfade {
     }
 
     private fun begin(main: ExoPlayer) {
-        val next: MediaItem = main.nextMediaItem ?: return
+        // Player has no "next item" getter (media3 1.11), only the index.
+        val nextIndex = main.nextMediaItemIndex
+        if (nextIndex < 0) return
+        val next: MediaItem = main.getMediaItemAt(nextIndex)
         val fade = PlayerManager.fadePlayer() ?: return
         fade.setPlaybackSpeed(main.playbackParameters.speed)
         fade.setMediaItem(next, 0L)
