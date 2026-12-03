@@ -24,7 +24,8 @@ class DuplicatesTest {
     @Test
     fun `same title, artist and length within the tolerance are copies`() {
         val groups = groups()
-        assertEquals(listOf("Blinding Lights", "Levitating"), groups.map { it.title })
+        // A group is named after its biggest copy, so the header shows that file's own spelling.
+        assertEquals(listOf("blinding lights", "Levitating"), groups.map { it.title })
         assertEquals(listOf("a2.mp3", "a1.mp3"), groups[0].copies.map { it.name }) // largest first
         assertEquals(listOf("d1.mp3", "d2.mp3"), groups[1].copies.map { it.name })
     }

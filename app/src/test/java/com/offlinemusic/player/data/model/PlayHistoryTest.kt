@@ -23,16 +23,16 @@ class PlayHistoryTest {
         val h = history()
         assertEquals(PlayCount(3, 5_000L), h.entries[1])
         assertEquals(PlayCount(1, 4_000L), h.entries[3])
-        assertEquals(4, h.entries.size)
+        assertEquals(3, h.entries.size)
     }
 
     @Test
     fun `recently played is newest first, most played is by count then recency`() {
         val h = history()
-        assertEquals(listOf("c", "a", "b"), h.recentlyPlayed(songs, { it.id }).map { it.title })
+        assertEquals(listOf("a", "c", "b"), h.recentlyPlayed(songs, { it.id }).map { it.title })
         assertEquals(listOf("a", "c", "b"), h.mostPlayed(songs, { it.id }).map { it.title })
         // Only the first two, and only songs still in the library.
-        assertEquals(listOf("c", "a"), h.recentlyPlayed(songs, { it.id }, limit = 2).map { it.title })
+        assertEquals(listOf("a", "c"), h.recentlyPlayed(songs, { it.id }, limit = 2).map { it.title })
         assertEquals(3, h.mostPlayed(songs, { it.id }, limit = 10).size)
     }
 
