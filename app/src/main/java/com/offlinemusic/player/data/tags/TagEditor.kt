@@ -181,8 +181,9 @@ class TagWriteController(
                     }
                     TagEditor.Outcome.WRITE_FAILED
                 }
-            } ?: return@launch // waiting for the user
-            finish(write.track, outcome)
+            }
+            // null = the user is being asked; the write continues from onConsentResult().
+            outcome?.let { finish(write.track, it) }
         }
     }
 
