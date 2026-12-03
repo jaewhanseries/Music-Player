@@ -84,7 +84,8 @@ jobs:
                   for kind in ("failure", "error"):
                       for node in case.findall(kind):
                           msg = (node.get("message") or node.text or "").strip().splitlines()
-                          lines.append(f"::error title={case.get('classname')}.{case.get('name')}::{(msg[0] if msg else kind)[:300]}")
+                          head = " | ".join(m.strip() for m in msg[:6] if m.strip())[:900]
+                          lines.append(f"::error title={case.get('classname')}.{case.get('name')}::{head or kind}")
           for line in lines[:10]:
               print(line)
           summary = f"Unit tests: {total} run, {failures + errors} failed, {skipped} skipped"
