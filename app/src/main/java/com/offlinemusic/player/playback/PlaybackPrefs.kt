@@ -12,8 +12,15 @@ import kotlinx.coroutines.flow.StateFlow
  */
 object PlaybackPrefs {
 
-    /** Speeds offered in Settings → Playback speed; pitch is preserved (Sonic time-stretch). */
-    val SPEEDS: List<Float> = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+    /**
+     * Speeds offered in Settings → Playback speed: Normal plus 1.25× / 1.5× / 1.75×; pitch is
+     * preserved (Sonic time-stretch). 1.2.0 also offered 0.5× / 0.75× / 2× — a stored value
+     * that is no longer offered falls back to Normal ([supportedSpeed]).
+     */
+    val SPEEDS: List<Float> = listOf(1f, 1.25f, 1.5f, 1.75f)
+
+    /** The speed to use for a stored value: itself when still offered, otherwise Normal. */
+    fun supportedSpeed(stored: Float): Float = stored.takeIf { it in SPEEDS } ?: 1f
 
     /** Crossfade lengths offered in Settings → Crossfade; 0 = off (the default). */
     val CROSSFADE_CHOICES_MS: List<Int> = listOf(0, 3_000, 5_000, 10_000)
@@ -31,7 +38,7 @@ object PlaybackPrefs {
     /** Reads the saved values (idempotent; also run when the player is built). */
     fun load(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        _speed.value = prefs.getFloat(KEY_SPEED, 1f).takeIf { it in 0.25f..4f } ?: 1f
+        _speed.value = supportedSpeed(prefs.getFloat(KEY_SPEED, 1f))
         _crossfadeMs.value = prefs.getInt(KEY_CROSSFADE_MS, 0).coerceAtLeast(0)
     }
 

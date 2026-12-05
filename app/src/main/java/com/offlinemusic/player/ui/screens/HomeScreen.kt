@@ -216,7 +216,7 @@ fun HomeScreen(
                         }
                     )
                     HorizontalDivider()
-                    // Which build is on the phone: "Music 1.2.0 (build 42)" — see app/build.gradle.kts.
+                    // Which build is on the phone: "Music 1.2.1 (build 42)" — see app/build.gradle.kts.
                     val context = LocalContext.current
                     Text(
                         text = "Music ${appVersion(context)}",
@@ -534,7 +534,7 @@ private fun PillButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
-/** versionName of the installed build (e.g. "1.2.0 (build 42)"); "?" if the system refuses to say. */
+/** versionName of the installed build (e.g. "1.2.1 (build 42)"); "?" if the system refuses to say. */
 @Suppress("DEPRECATION") // versionName has no PackageInfoCompat counterpart
 internal fun appVersion(context: Context): String =
     runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }

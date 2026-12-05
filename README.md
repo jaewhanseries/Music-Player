@@ -11,7 +11,7 @@ headset controls, and lets you organise songs into unlimited playlists.
 - **Android 8.0+** (API 26), built for Android 17 (API 37). About 6 MB (R8-shrunk).
 - **Resumes where you left off** — the queue and the position survive the app being closed or
   killed; open it and tap ▶.
-- Every build is numbered: Home ⋮ shows **Music 1.2.0 (build N)**, so you can always tell which
+- Every build is numbered: Home ⋮ shows **Music 1.2.1 (build N)**, so you can always tell which
   build is on the phone.
 - **Dark or light** — YouTube-Music-style dark by default; Settings → *Appearance* switches to a
   light look or follows the phone's system setting.
@@ -251,11 +251,11 @@ there is nothing to save.
 | Section | What you can change |
 |---|---|
 | **Appearance** | **Follow system** (default — dark when the phone is in dark mode), **Dark**, **Light**. The whole app, including the status bar, switches at once. |
-| **Playback** | **Sound boost (2×)** — see above. **Equalizer** — see above (shows *Off*, the preset name or *Not supported on this phone*). **Playback speed** — *Normal*, 0.75×, 0.5×, 1.25×, 1.5× or 2× (pitch stays the same; remembered). **Crossfade** — *Off* (default), 3, 5 or 10 seconds: the next song starts while the current one fades out. **Sleep timer** — see above (shows the remaining time while one runs). **Keep music playing in the background** — the same check as the Home card: a green tick when notifications and battery settings are fine, otherwise the **Allow / Unrestrict** buttons and your phone brand's steps. |
+| **Playback** | **Sound boost (2×)** — see above. **Equalizer** — see above (shows *Off*, the preset name or *Not supported on this phone*). **Playback speed** — *Normal*, 1.25×, 1.5× or 1.75× (pitch stays the same; remembered). **Crossfade** — *Off* (default), 3, 5 or 10 seconds: the next song starts while the current one fades out. **Sleep timer** — see above (shows the remaining time while one runs). **Keep music playing in the background** — the same check as the Home card: a green tick when notifications and battery settings are fine, otherwise the **Allow / Unrestrict** buttons and your phone brand's steps. |
 | **Lyrics** | **Find lyrics when a song plays**, **Lyrics over mobile data**, and **Get lyrics for all songs** with progress and **Cancel**. |
 | **Library** | **Hide short clips** — see above. **Find duplicates**, **Export playlists**, **Import playlists**, **Export as .m3u**, **Import .m3u** — see above. **Clear play history** — empties *Recently played* / *Most played*. **Rescan library** — re-reads the songs on the phone (same as **⟳** on Home); shows how many songs the library has. |
 | **Privacy & about** | **What Music can access** (the honest list: music files, and title / artist / length sent to lrclib.net only when you ask for lyrics), **Privacy policy** and **Terms of service** — the full texts, readable in the app. |
-| footer | The build number (**Music 1.2.0 (build N)**) and a reminder that songs never leave the phone. |
+| footer | The build number (**Music 1.2.1 (build N)**) and a reminder that songs never leave the phone. |
 
 The Home **⋮** menu keeps its quick entries (*Get lyrics for all songs*, *Find lyrics when a
 song plays*, *Lyrics over mobile data*, *Sound boost (2×)* and the build number) — they are the
@@ -306,7 +306,7 @@ same switches, shown in both places.
 | Find the same song twice | Home → ⋮ → **Settings** → *Library* → **Find duplicates** → bin on the copy you don't want (Android asks you to confirm) |
 | Move my playlists to another phone | **Settings** → *Library* → **Export playlists** → save the file; on the other phone **Import playlists** |
 | Use my playlists in another music app | **Settings** → *Library* → **Export as .m3u** (one `.m3u8` file, every playlist as a section) — **Import .m3u** reads such files back |
-| Slow a song down / speed it up | Home → ⋮ → **Settings** → *Playback* → **Playback speed** |
+| Speed a song up | Home → ⋮ → **Settings** → *Playback* → **Playback speed** (1.25× / 1.5× / 1.75×) |
 | Blend one song into the next | Home → ⋮ → **Settings** → *Playback* → **Crossfade** → 3, 5 or 10 seconds |
 | Make a song my ringtone or alarm | Song ⋮ → **Use as ringtone…** → pick the kind → **Set** |
 | Control Music from the home screen | Add the **Music** widget (long-press home screen → **Widgets**) |
@@ -400,7 +400,8 @@ same switches, shown in both places.
   sheet), Song Info (with Edit), Use as ringtone…. Go to Album / Artist open the existing pages on top of any list; the
   back gesture pops one level at a time.
 - **Playback speed and crossfade** (`playback/PlaybackPrefs`, `playback/Crossfade`) — speed
-  0.5×–2× through `ExoPlayer.setPlaybackSpeed` (pitch unchanged, remembered); optional 3 / 5 /
+  1.25×–1.75× through `ExoPlayer.setPlaybackSpeed` (pitch unchanged, remembered; a stored
+  speed that is no longer offered falls back to Normal); optional 3 / 5 /
   10 s crossfade: a second ExoPlayer (no audio focus, volume 0) starts the next item during
   the last N seconds and equal-power gains move between the two; the main player then seeks
   to the fade position and continues alone. `PlaybackPrefsTest` / `CrossfadeTest`.
