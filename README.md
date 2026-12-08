@@ -11,7 +11,7 @@ headset controls, and lets you organise songs into unlimited playlists.
 - **Android 8.0+** (API 26), built for Android 17 (API 37). About 6 MB (R8-shrunk).
 - **Resumes where you left off** — the queue and the position survive the app being closed or
   killed; open it and tap ▶.
-- Every build is numbered: Home ⋮ shows **Music 1.2.1 (build N)**, so you can always tell which
+- Every build is numbered: Home ⋮ shows **Music 1.3.0 (build N)**, so you can always tell which
   build is on the phone.
 - **Dark or light** — YouTube-Music-style dark by default; Settings → *Appearance* switches to a
   light look or follows the phone's system setting.
@@ -37,11 +37,11 @@ and using the app; the *[For developers](#for-developers)* section covers buildi
 
 No build tools are needed — GitHub builds it for you:
 
-1. Open **[Actions → Build APK](https://github.com/jaewhanseries/Offline-music/actions/workflows/build-apk.yml)**.
+1. Open **[Actions → Build APK](https://github.com/jaewhanseries/Music-Player/actions/workflows/build-apk.yml)**.
 2. Click the most recent run with a green ✔ that was made on the `main` branch.
 3. At the bottom of the run page, under **Artifacts**, download **`Music-debug.apk`**.
 
-If a version has been published, the easier way is **[Releases](https://github.com/jaewhanseries/Offline-music/releases)** →
+If a version has been published, the easier way is **[Releases](https://github.com/jaewhanseries/Music-Player/releases)** →
 expand *Assets* → download the `.apk`. (There may be no releases yet — use Actions.)
 
 ### 2. Install on your phone
@@ -225,7 +225,8 @@ Every action confirms itself with a short message at the bottom of the screen
 ### Lyrics
 
 Lyrics come from [LRCLIB](https://lrclib.net), a free community database, and are **saved on your
-phone** — once found, they display with no connection at all. Internet is used for nothing else.
+phone** — once found, they display with no connection at all. Internet is used for nothing else —
+except for the two things you start yourself: *Free music* and *Download from a link* (next section).
 
 - **While playing:** tap **Lyrics** (top right of Now Playing) or the **LYRICS** pill on the
   mini-player (shown when timed lyrics exist). The line being sung is highlighted and kept centred;
@@ -243,6 +244,35 @@ phone** — once found, they display with no connection at all. Internet is used
 - Good tags help: the lookup uses title, artist and length. "Artist - Song" titles with an empty
   artist tag are understood, as is junk like "(Official Video)" or "[Lyrics]".
 
+### Free music & downloads
+
+Home → **⋮** → **Free music & downloads** (also under Settings → Library). Two ways to add songs,
+both saved as **normal audio files** every player on the phone can see — and listed in the
+**Downloads** playlist. Each download shows progress, can be cancelled, and runs one at a time.
+
+- **Free music (Jamendo)** — search [Jamendo](https://www.jamendo.com), a library of half a
+  million songs by independent artists published under **Creative Commons** licences (free to
+  download and share with credit). Search by **Title**, **Artist** or **Genre**; each result
+  shows the cover, title, artist, length and the licence badge (e.g. *CC BY-NC-SA*). Tap
+  **Download** to keep it (saved to `Music/Jamendo`). Only songs the artist allows can be
+  downloaded — for the others, **Open** goes to the song's page on jamendo.com. The credit the
+  licence asks for (artist · licence link · song page) is written into the file's tags, so it
+  travels with the song.
+- **One-time setup:** Jamendo's API needs a free **Client ID** per app. Register at
+  [devportal.jamendo.com](https://devportal.jamendo.com/) (about five minutes, no cost), create an
+  application (any name, *Non-commercial*, platform *Mobile Android*), copy the **Client ID** and
+  paste it under *Free music & downloads* (or Settings). It is kept on your phone only — the app
+  ships without one, and the Client Secret is never needed.
+- **Download from a link** — paste a **direct link to an audio file** (`mp3`, `m4a`, `flac`, `ogg`,
+  `wav`, …) and tap **Download**; saved to `Music/Downloads`. A link that opens a web page (a
+  streaming site, a YouTube page) is refused with a hint. You can also **share** such a link from
+  your browser to **Music** — the screen opens with it pre-filled. You are responsible for having
+  the right to download what a link points to.
+- **Mobile data:** downloads are **Wi‑Fi only** by default; switch on *Download over mobile data*
+  to allow any connection.
+- **Needs Android 10 or newer** (saving into the shared Music folder). On older versions the
+  screen explains it and nothing else changes.
+
 ### Settings
 
 Home → **⋮** → **Settings** opens one page with every switch. Each takes effect immediately —
@@ -253,9 +283,9 @@ there is nothing to save.
 | **Appearance** | **Follow system** (default — dark when the phone is in dark mode), **Dark**, **Light**. The whole app, including the status bar, switches at once. |
 | **Playback** | **Sound boost (2×)** — see above. **Equalizer** — see above (shows *Off*, the preset name or *Not supported on this phone*). **Playback speed** — *Normal*, 1.25×, 1.5× or 1.75× (pitch stays the same; remembered). **Crossfade** — *Off* (default), 3, 5 or 10 seconds: the next song starts while the current one fades out. **Sleep timer** — see above (shows the remaining time while one runs). **Keep music playing in the background** — the same check as the Home card: a green tick when notifications and battery settings are fine, otherwise the **Allow / Unrestrict** buttons and your phone brand's steps. |
 | **Lyrics** | **Find lyrics when a song plays**, **Lyrics over mobile data**, and **Get lyrics for all songs** with progress and **Cancel**. |
-| **Library** | **Hide short clips** — see above. **Find duplicates**, **Export playlists**, **Import playlists**, **Export as .m3u**, **Import .m3u** — see above. **Clear play history** — empties *Recently played* / *Most played*. **Rescan library** — re-reads the songs on the phone (same as **⟳** on Home); shows how many songs the library has. |
-| **Privacy & about** | **What Music can access** (the honest list: music files, and title / artist / length sent to lrclib.net only when you ask for lyrics), **Privacy policy** and **Terms of service** — the full texts, readable in the app. |
-| footer | The build number (**Music 1.2.1 (build N)**) and a reminder that songs never leave the phone. |
+| **Library** | **Hide short clips** — see above. **Free music & downloads** — see above. **Find duplicates**, **Export playlists**, **Import playlists**, **Export as .m3u**, **Import .m3u** — see above. **Clear play history** — empties *Recently played* / *Most played*. **Rescan library** — re-reads the songs on the phone (same as **⟳** on Home); shows how many songs the library has. |
+| **Privacy & about** | **What Music can access** (the honest list: music files, title / artist / length sent to lrclib.net only when you ask for lyrics, and search words sent to Jamendo only when you use *Free music*), **Privacy policy** and **Terms of service** — the full texts, readable in the app. |
+| footer | The build number (**Music 1.3.0 (build N)**) and a reminder that songs never leave the phone. |
 
 The Home **⋮** menu keeps its quick entries (*Get lyrics for all songs*, *Find lyrics when a
 song plays*, *Lyrics over mobile data*, *Sound boost (2×)* and the build number) — they are the
@@ -380,6 +410,13 @@ same switches, shown in both places.
 
 ## Features
 
+- **Free music & downloads** — search Jamendo (Creative Commons songs by independent artists)
+  by title / artist / genre, download what the artist allows with the licence credit written into
+  the file's tags, or download a song from a direct link (pasted or shared from the browser).
+  Saved through MediaStore into `Music/Jamendo` / `Music/Downloads`, so they are ordinary files;
+  progress + cancel, one at a time, Wi‑Fi only unless allowed, filed under the **Downloads**
+  playlist. Own Jamendo Client ID entered once in Settings (never bundled). No new library —
+  `HttpURLConnection` and the platform's `org.json`.
 - **Automatic library scan** — queries `MediaStore.Audio.Media` (`IS_MUSIC != 0`) for
   `.mp3 / .m4a / .aac / .flac / .wav / .ogg / .opus` in every folder. Extracts title, artist,
   album, duration, folder path, size and artwork — each file's **own embedded picture**

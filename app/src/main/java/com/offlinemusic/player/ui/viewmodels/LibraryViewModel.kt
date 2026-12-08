@@ -27,6 +27,7 @@ import com.offlinemusic.player.data.model.withoutShortClips
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.repository.MusicRepository
 import com.offlinemusic.player.data.repository.PlaylistRepository
+import com.offlinemusic.player.download.DownloadPrefs
 import com.offlinemusic.player.ui.UiMessage
 import com.offlinemusic.player.ui.components.TrackArtworkCache
 import com.offlinemusic.player.ui.pluralSongs
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Sort order of the Library tab's Songs list; remembered across launches (see [LibraryViewModel.sortOption]). */
@@ -225,24 +227,53 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
      * publish, so a slow older scan can never overwrite fresher results.
      */
     fun refreshLibrary() {
+        launchSafely { rescanNow() }
+    }
+
+    /** One scan, applied unless a newer one started meanwhile; suspends until it has run. */
+    private suspend fun rescanNow() {
         val generation = ++scanGeneration
-        launchSafely {
-            _isScanning.value = true
-            try {
-                val result = musicRepository.loadTracks()
-                val edits = runCatching { database.trackOverrideDao().getAllOnce() }.getOrDefault(emptyList())
-                if (generation == scanGeneration) {
-                    // Tags may have been edited since: which files carry a picture is re-probed.
-                    TrackArtworkCache.clear()
-                    scannedRaw = result
-                    overrides = edits.associateBy { it.trackId }
-                    scanned = applyOverrides(result, edits, { it.id }, { it.title }, { it.artist }, { it.album }) { t, title, artist, album -> t.copy(title = title, artist = artist, album = album) }
-                    publish()
-                }
-            } finally {
-                if (generation == scanGeneration) _isScanning.value = false
+        _isScanning.value = true
+        try {
+            val result = musicRepository.loadTracks()
+            val edits = runCatching { database.trackOverrideDao().getAllOnce() }.getOrDefault(emptyList())
+            if (generation == scanGeneration) {
+                // Tags may have been edited since: which files carry a picture is re-probed.
+                TrackArtworkCache.clear()
+                scannedRaw = result
+                overrides = edits.associateBy { it.trackId }
+                scanned = applyOverrides(result, edits, { it.id }, { it.title }, { it.artist }, { it.album }) { t, title, artist, album -> t.copy(title = title, artist = artist, album = album) }
+                publish()
             }
+        } finally {
+            if (generation == scanGeneration) _isScanning.value = false
         }
+    }
+
+    /**
+     * A download finished: re-read MediaStore so the new file is in every list, then put it in
+     * the **Downloads** playlist (created on first use). The scanner can lag a little behind
+     * the file, so the lookup is retried for a few seconds before giving up quietly — the
+     * file is on the phone either way.
+     */
+    fun onDownloaded(mediaId: Long) {
+        launchSafely {
+            var found: Track? = null
+            for (attempt in 0 until 8) {
+                rescanNow()
+                found = tracks.value.firstOrNull { it.id == mediaId }
+                if (found != null) break
+                delay(500)
+            }
+            val track = found ?: return@launchSafely
+            playlistRepository.addSongToPlaylist(ensurePlaylistNamed(DownloadPrefs.DOWNLOADS_PLAYLIST), track.id, trackLookup())
+        }
+    }
+
+    /** The id of the playlist called [name], created when it does not exist yet. */
+    private suspend fun ensurePlaylistNamed(name: String): Long {
+        playlists.value.firstOrNull { it.name.equals(name, ignoreCase = true) }?.let { return it.id }
+        return playlistRepository.createPlaylist(name)
     }
 
     fun createPlaylist(

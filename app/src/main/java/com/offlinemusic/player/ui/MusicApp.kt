@@ -92,6 +92,7 @@ import com.offlinemusic.player.ui.screens.AlbumDetailScreen
 import com.offlinemusic.player.ui.screens.ArtistDetailScreen
 import com.offlinemusic.player.ui.screens.DuplicatesScreen
 import com.offlinemusic.player.ui.screens.FolderDetailScreen
+import com.offlinemusic.player.ui.screens.FreeMusicScreen
 import com.offlinemusic.player.ui.screens.HomeScreen
 import com.offlinemusic.player.ui.screens.LibraryScreen
 import com.offlinemusic.player.ui.screens.PermissionScreen
@@ -110,25 +111,30 @@ import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
 import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
+import com.offlinemusic.player.ui.viewmodels.DownloadsViewModel
 import com.offlinemusic.player.ui.viewmodels.LibraryViewModel
 import com.offlinemusic.player.ui.viewmodels.LyricsUi
 import com.offlinemusic.player.ui.viewmodels.LyricsViewModel
 import com.offlinemusic.player.ui.viewmodels.PlayerViewModel
 import kotlinx.coroutines.launch
 
-private enum class Screen { Home, Library, Search, Settings, Duplicates, Playlist, Album, Artist, Folder }
+private enum class Screen { Home, Library, Search, Settings, Duplicates, FreeMusic, Playlist, Album, Artist, Folder }
 
 @Composable
 fun MusicAppRoot(
     libraryViewModel: LibraryViewModel,
     playerViewModel: PlayerViewModel,
-    lyricsViewModel: LyricsViewModel
+    lyricsViewModel: LyricsViewModel,
+    downloadsViewModel: DownloadsViewModel,
+    /** A link another app shared to Music; the download screen opens with it pre-filled. */
+    sharedLink: String?,
+    onSharedLinkConsumed: () -> Unit
 ) {
     // Dark unless the user picked Light (or Follow system on a light-mode phone) — see ThemeSettings.
     val themeMode by ThemeSettings.mode.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     OfflineMusicTheme(darkTheme = themeMode.isDark(systemDark)) {
-        MusicApp(libraryViewModel, playerViewModel, lyricsViewModel)
+        MusicApp(libraryViewModel, playerViewModel, lyricsViewModel, downloadsViewModel, sharedLink, onSharedLinkConsumed)
         // After a crash, the next launch shows what happened (read from disk, see CrashLog).
         LastCrashDialog()
     }
@@ -149,7 +155,10 @@ private fun hasAudioPermission(context: Context): Boolean {
 fun MusicApp(
     libraryViewModel: LibraryViewModel,
     playerViewModel: PlayerViewModel,
-    lyricsViewModel: LyricsViewModel
+    lyricsViewModel: LyricsViewModel,
+    downloadsViewModel: DownloadsViewModel,
+    sharedLink: String?,
+    onSharedLinkConsumed: () -> Unit
 ) {
     val context = LocalContext.current
     var hasPermission by remember { mutableStateOf(hasAudioPermission(context)) }
@@ -277,6 +286,16 @@ fun MusicApp(
         else -> "${duplicateGroups.sumOf { it.copies.size }} songs in ${duplicateGroups.size} ${if (duplicateGroups.size == 1) "group" else "groups"}"
     }
     var showDuplicates by rememberSaveable { mutableStateOf(false) }
+    // Home ⋮ / Settings → "Free music & downloads" (Jamendo search, link downloads).
+    var showFreeMusic by rememberSaveable { mutableStateOf(false) }
+    var freeMusicLink by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(sharedLink) {
+        if (!sharedLink.isNullOrBlank()) {
+            freeMusicLink = sharedLink
+            showFreeMusic = true
+            onSharedLinkConsumed()
+        }
+    }
     // Equalizer sheet (playback/SoundEqualizer): the band layout comes from the device.
     val equalizer by SoundEqualizer.state.collectAsStateWithLifecycle()
     var showEqualizer by rememberSaveable { mutableStateOf(false) }
@@ -305,11 +324,14 @@ fun MusicApp(
 
     // ---- Snackbars (user feedback from both ViewModels) ----------------------
     val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(libraryViewModel, playerViewModel, lyricsViewModel) {
+    LaunchedEffect(libraryViewModel, playerViewModel, lyricsViewModel, downloadsViewModel) {
         // collectLatest: a newer message replaces the one on screen instead of queueing
         // behind it, so liking several songs in a row doesn't stack a backlog of snackbars.
         launch {
             libraryViewModel.messages.collectLatest { showSnack(snackbarHostState, it) }
+        }
+        launch {
+            downloadsViewModel.messages.collectLatest { showSnack(snackbarHostState, it) }
         }
         launch {
             playerViewModel.messages.collectLatest { showSnack(snackbarHostState, it) }
@@ -407,6 +429,7 @@ fun MusicApp(
     BackHandler(enabled = selectedAlbumId != 0L) { selectedAlbumId = 0L }
     BackHandler(enabled = showSettings) { showSettings = false }
     BackHandler(enabled = showDuplicates) { showDuplicates = false }
+    BackHandler(enabled = showFreeMusic) { showFreeMusic = false }
     BackHandler(enabled = showNowPlaying) { showNowPlaying = false }
     BackHandler(enabled = showQueue) { showQueue = false }
     BackHandler(enabled = showLyrics) { showLyrics = false }
@@ -437,6 +460,7 @@ fun MusicApp(
     // Album and artist pages sit above playlists (the ⋮ "Go to Album / Artist" actions open
     // them from anywhere); the BackHandlers above pop one level at a time, deepest first.
     val screen: Screen = when {
+        showFreeMusic -> Screen.FreeMusic
         showDuplicates -> Screen.Duplicates
         showSettings -> Screen.Settings
         selectedAlbumId != 0L && selectedAlbum != null -> Screen.Album
@@ -591,6 +615,12 @@ fun MusicApp(
                         )
                     }
 
+                    Screen.FreeMusic -> FreeMusicScreen(
+                        downloadsViewModel = downloadsViewModel,
+                        initialLink = freeMusicLink,
+                        onBack = { showFreeMusic = false }
+                    )
+
                     Screen.Duplicates -> DuplicatesScreen(
                         groups = duplicateGroups,
                         isScanning = isScanning,
@@ -641,6 +671,7 @@ fun MusicApp(
                         playlistCount = playlists.size,
                         duplicateSummary = duplicateSummary,
                         onOpenDuplicates = { showDuplicates = true },
+                        onOpenFreeMusic = { showFreeMusic = true },
                         onExportPlaylists = { libraryViewModel.exportPlaylists(it) },
                         onImportPlaylists = { libraryViewModel.importPlaylists(it) },
                         onExportM3u = { libraryViewModel.exportM3u(it) },
@@ -719,6 +750,7 @@ fun MusicApp(
                             backgroundStatus = BackgroundPlayback.status(context)
                         },
                         onOpenSettings = { showSettings = true },
+                        onOpenFreeMusic = { showFreeMusic = true },
                         recentlyPlayed = recentlyPlayed,
                         mostPlayed = mostPlayed
                     )

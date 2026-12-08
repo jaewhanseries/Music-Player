@@ -181,6 +181,60 @@ object Id3 {
         return Frame(id, 0, data)
     }
 
+    /**
+     * A "COMM" (comment) frame in the tag's own version. Downloads use it to carry the
+     * Creative Commons credit: artist, licence link and the song's page — so the attribution
+     * the licence asks for travels inside the file. Language "eng", empty description.
+     */
+    fun commentFrame(tag: Tag, text: String): Frame {
+        val language = byteArrayOf('e'.code.toByte(), 'n'.code.toByte(), 'g'.code.toByte())
+        return when (tag.major) {
+            2, 3 -> Frame(
+                "COMM", 0,
+                byteArrayOf(1) + language + byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0, 0) +
+                    byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE)
+            )
+            else -> Frame("COMM", 0, byteArrayOf(3) + language + byteArrayOf(0) + text.toByteArray(Charsets.UTF_8))
+        }
+    }
+
+    /** The tag with its comment frames replaced by [comment] (null = leave comments alone). */
+    fun withComment(tag: Tag, comment: String?): Tag {
+        if (comment == null) return tag
+        return Tag(tag.major, tag.frames.filter { it.id != "COMM" } + commentFrame(tag, comment))
+    }
+
+    /** Text of the first COMM frame, or null when there is none / it cannot be decoded. */
+    fun comment(tag: Tag): String? {
+        val d = tag.frames.firstOrNull { it.id == "COMM" }?.data ?: return null
+        if (d.size < 5) return null
+        fun bom(at: Int): Boolean =
+            at + 1 < d.size && ((d[at] == 0xFF.toByte() && d[at + 1] == 0xFE.toByte()) || (d[at] == 0xFE.toByte() && d[at + 1] == 0xFF.toByte()))
+        return when (d[0].toInt()) {
+            0, 3 -> {
+                // [enc][eng][description \0][text]
+                val start = (4 until d.size).firstOrNull { d[it].toInt() == 0 }?.plus(1) ?: return null
+                val text = String(d, start, d.size - start, if (d[0].toInt() == 3) Charsets.UTF_8 else Charsets.ISO_8859_1)
+                text.trimEnd('\u0000')
+            }
+            1, 2 -> {
+                // [enc][eng][BOM? description][00 00][BOM? text]
+                var i = 4
+                if (bom(i)) i += 2
+                while (i + 1 < d.size && !(d[i].toInt() == 0 && d[i + 1].toInt() == 0)) i += 2
+                var start = i + 2
+                var bigEndian = d[0].toInt() == 2
+                if (bom(start)) {
+                    bigEndian = d[start] == 0xFE.toByte()
+                    start += 2
+                }
+                if (start > d.size) return ""
+                String(d, start, d.size - start, if (bigEndian) Charsets.UTF_16BE else Charsets.UTF_16LE).trimEnd('\u0000')
+            }
+            else -> null
+        }
+    }
+
     /** Whether [body] contains a `FF 00` sequence or ends in `FF` (an MPEG sync false positive). */
     fun needsUnsynchronisation(body: ByteArray): Boolean {
         for (i in 0 until body.size - 1) if (body[i] == 0xFF.toByte() && body[i + 1] == 0x00.toByte()) return true

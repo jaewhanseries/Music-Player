@@ -110,6 +110,8 @@ fun HomeScreen(
     onDismissBackgroundCard: () -> Unit = {},
     // Home ⋮ → Settings: the full page with every switch (this menu keeps the quick ones).
     onOpenSettings: () -> Unit = {},
+    // Home ⋮ → "Free music & downloads": Jamendo search and download-from-a-link.
+    onOpenFreeMusic: () -> Unit = {},
     // From the play history (playback/PlayHistoryStore); both sections hide while empty.
     recentlyPlayed: List<Track> = emptyList(),
     mostPlayed: List<Track> = emptyList()
@@ -170,6 +172,14 @@ fun HomeScreen(
                         onClick = {
                             lyricsMenuExpanded = false
                             onOpenSettings()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Free music & downloads") },
+                        leadingIcon = { Icon(YtmIcons.Headphones, contentDescription = null, tint = YtmSecondaryText) },
+                        onClick = {
+                            lyricsMenuExpanded = false
+                            onOpenFreeMusic()
                         }
                     )
                     HorizontalDivider()
