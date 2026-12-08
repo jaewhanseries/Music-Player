@@ -197,8 +197,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     /**
      * Songs of one playlist in its own order (empty while the library is still scanning):
-     * A→Z by title when the playlist is set to [PlaylistSort.TITLE], otherwise the stored
-     * custom (dragged) order.
+     * A→Z by title or by artist when the playlist is set to that automatic order, otherwise
+     * the stored custom (dragged) order.
      */
     fun playlistTracks(playlist: PlaylistEntity): List<Track> {
         val byId = tracks.value.associateBy { it.id }
@@ -206,7 +206,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             .filter { it.playlistId == playlist.id }
             .sortedBy { it.position }
             .mapNotNull { byId[it.trackId] }
-        return if (playlist.sort == PlaylistSort.TITLE) list.sortedWith(PlaylistSort.byTitle()) else list
+        val order = playlist.sort.automaticOrder()
+        return if (order != null) list.sortedWith(order) else list
     }
 
     fun setPlaylistSort(playlistId: Long, sort: PlaylistSort) {
