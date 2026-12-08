@@ -61,7 +61,15 @@ object TagEditor {
      * [RecoverableSecurityException] whose `userAction` is the consent request) when the app
      * has not been granted write access to the file.
      */
-    fun write(context: Context, uri: Uri, dataPath: String?, title: String?, artist: String?, album: String?): Outcome {
+    fun write(
+        context: Context,
+        uri: Uri,
+        dataPath: String?,
+        title: String?,
+        artist: String?,
+        album: String?,
+        comment: String? = null
+    ): Outcome {
         val resolver = context.contentResolver
         val temp = File(context.cacheDir, "tag_edit_${System.nanoTime()}.tmp")
         try {
@@ -88,10 +96,10 @@ object TagEditor {
                 val audioEnd = if (hasV1) length - 128 else length
                 if (audioEnd < v2Length) return Outcome.UNSUPPORTED_TAG
 
-                val edited = Id3.withText(tag, title, artist, album)
+                val edited = Id3.withComment(Id3.withText(tag, title, artist, album), comment)
                 // Same length as before when it fits, so the audio does not move on disk.
                 val newTag = Id3.encode(edited, minBodyBytes = if (hasV2) v2Length - 10 else 0)
-                val newV1 = if (hasV1) Id3.encodeV1(tail, title, artist, album) else null
+                val newV1 = if (hasV1) Id3.encodeV1(tail, title, artist, album) else null // v1 has no comment field here: genre stays
 
                 // 2. Write back: new tag, the audio exactly as it was, the updated v1 block.
                 val output = resolver.openOutputStream(uri, "wt") ?: return Outcome.WRITE_FAILED

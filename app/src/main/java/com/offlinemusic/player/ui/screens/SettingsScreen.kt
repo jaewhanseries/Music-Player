@@ -94,6 +94,7 @@ fun SettingsScreen(
     playlistCount: Int,
     duplicateSummary: String,
     onOpenDuplicates: () -> Unit,
+    onOpenFreeMusic: () -> Unit = {},
     onExportPlaylists: (Uri) -> Unit,
     onImportPlaylists: (Uri) -> Unit,
     onExportM3u: (Uri) -> Unit,
@@ -255,6 +256,14 @@ fun SettingsScreen(
                 subtitle = duplicateSummary,
                 enabled = true,
                 onClick = onOpenDuplicates
+            )
+        }
+        item {
+            ActionRow(
+                title = "Free music & downloads",
+                subtitle = "Search Jamendo (free, Creative Commons) or download from a link",
+                enabled = true,
+                onClick = onOpenFreeMusic
             )
         }
         item {
