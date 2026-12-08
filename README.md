@@ -11,7 +11,7 @@ headset controls, and lets you organise songs into unlimited playlists.
 - **Android 8.0+** (API 26), built for Android 17 (API 37). About 6 MB (R8-shrunk).
 - **Resumes where you left off** — the queue and the position survive the app being closed or
   killed; open it and tap ▶.
-- Every build is numbered: Home ⋮ shows **Music 1.3.0 (build N)**, so you can always tell which
+- Every build is numbered: Home ⋮ shows **Music 1.3.1 (build N)**, so you can always tell which
   build is on the phone.
 - **Dark or light** — YouTube-Music-style dark by default; Settings → *Appearance* switches to a
   light look or follows the phone's system setting.
@@ -211,10 +211,11 @@ The same editor appears; songs already in that playlist are marked *Added*. Tap 
 and **Add songs**. Swipe a song to the left to remove it; the message at the bottom offers **Undo**.
 
 **Sort** — tap **Sort: Title ▾** under the buttons. *Title* keeps the playlist **automatically
-A→Z**: songs added later land in their alphabetical slot, so it stays sorted as it grows. *Custom
+A→Z** by song name; *Artist* keeps it **A→Z by artist** (the same artist's songs A→Z by title).
+In both, songs added later land in their slot, so the list stays sorted as it grows. *Custom
 order* is your own order — **touch & hold a song and drag** to move it; the new order is saved.
-(Switching back to *Title* never loses the custom order.) Playlists created before this setting
-start in *Title* order.
+(Switching back to *Title* or *Artist* never loses the custom order.) Playlists created before
+this setting start in *Title* order.
 
 **Rename or delete** — Library → Playlists → ⋮. Deleting a playlist only removes the list — your
 music files stay untouched.
@@ -285,7 +286,7 @@ there is nothing to save.
 | **Lyrics** | **Find lyrics when a song plays**, **Lyrics over mobile data**, and **Get lyrics for all songs** with progress and **Cancel**. |
 | **Library** | **Hide short clips** — see above. **Free music & downloads** — see above. **Find duplicates**, **Export playlists**, **Import playlists**, **Export as .m3u**, **Import .m3u** — see above. **Clear play history** — empties *Recently played* / *Most played*. **Rescan library** — re-reads the songs on the phone (same as **⟳** on Home); shows how many songs the library has. |
 | **Privacy & about** | **What Music can access** (the honest list: music files, title / artist / length sent to lrclib.net only when you ask for lyrics, and search words sent to Jamendo only when you use *Free music*), **Privacy policy** and **Terms of service** — the full texts, readable in the app. |
-| footer | The build number (**Music 1.3.0 (build N)**) and a reminder that songs never leave the phone. |
+| footer | The build number (**Music 1.3.1 (build N)**) and a reminder that songs never leave the phone. |
 
 The Home **⋮** menu keeps its quick entries (*Get lyrics for all songs*, *Find lyrics when a
 song plays*, *Lyrics over mobile data*, *Sound boost (2×)* and the build number) — they are the
@@ -306,7 +307,7 @@ same switches, shown in both places.
 | Change any setting | Home → **⋮** → **Settings** |
 | Like a song | Tap the **♥** on its row (or next to the title in Now Playing) |
 | See my liked songs | Library → **Playlists** → **Favorites** (also the first tile on Home) |
-| Keep a playlist sorted A→Z / use my own order | Open the playlist → **Sort: Title ▾** → *Title* / *Custom order* |
+| Keep a playlist sorted A→Z (by song or by artist) / use my own order | Open the playlist → **Sort: Title ▾** → *Title* / *Artist* / *Custom order* |
 | Unlike a song | Tap the filled ♥ again — **Undo** is offered if it was a mistake |
 | Make a new playlist from scratch | Home → *New Playlist* tile (or Library → Playlists → **New Playlist**) |
 | Put a song in a playlist | Song ⋮ → **Add to Playlist** |

@@ -261,6 +261,7 @@ fun PlaylistDetailScreen(
                 Text(
                     text = when {
                         playlist.sort == PlaylistSort.TITLE -> "Sorted A→Z by title · swipe a song left to remove it"
+                        playlist.sort == PlaylistSort.ARTIST -> "Sorted A→Z by artist · swipe a song left to remove it"
                         playlist.isFavorites -> "Touch & hold a song to drag it into a new order · swipe left or tap ♥ to remove it"
                         else -> "Swipe a song left to remove it · touch & hold a song to drag it into a new order"
                     },
@@ -330,7 +331,7 @@ fun PlaylistDetailScreen(
     }
 }
 
-/** "Sort: Title ▾" — switches the playlist between automatic A→Z order and its custom order. */
+/** "Sort: Title ▾" — switches the playlist between automatic A→Z order (title or artist) and its custom order. */
 @Composable
 private fun PlaylistSortMenu(sort: PlaylistSort, onSortChange: (PlaylistSort) -> Unit) {
     var expanded by remember { mutableStateOf(false) }

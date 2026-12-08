@@ -33,7 +33,7 @@ class PlaylistRepository(private val database: AppDatabase) {
 
     /**
      * Creates a playlist and (optionally) its initial songs. New playlists start in
-     * [PlaylistSort.TITLE] order, so the initial songs are filed A→Z (see [keepSortedByTitle]).
+     * [PlaylistSort.TITLE] order, so the initial songs are filed A→Z (see [keepAutomaticOrder]).
      * [trackOf] resolves a track id to its library row (null when unknown).
      */
     suspend fun createPlaylist(
@@ -67,7 +67,7 @@ class PlaylistRepository(private val database: AppDatabase) {
         val nextPosition = (dao.getMaxPosition(playlistId) ?: -1) + 1
         dao.addSong(PlaylistSongCrossRef(playlistId, trackId, nextPosition))
         dao.touch(playlistId, System.currentTimeMillis())
-        keepSortedByTitle(playlistId, trackOf)
+        keepAutomaticOrder(playlistId, trackOf)
     }
 
     /** Re-inserts a previously removed song at its original position (Undo). */
@@ -93,20 +93,21 @@ class PlaylistRepository(private val database: AppDatabase) {
         if (refs.isNotEmpty()) {
             dao.addSongs(refs)
             dao.touch(playlistId, System.currentTimeMillis())
-            keepSortedByTitle(playlistId, trackOf)
+            keepAutomaticOrder(playlistId, trackOf)
         }
     }
 
     /**
-     * Playlists in Title order stay alphabetical as they grow: after every add the stored
-     * positions are rewritten A→Z ([PlaylistSort.byTitle]; songs whose library row is missing
-     * keep their relative order at the end). Because the order lives in the database it also
-     * holds for playback, the 2×2 cover grid, and after switching the playlist to Custom order.
+     * Playlists in an automatic order (Title or Artist) stay sorted as they grow: after every
+     * add the stored positions are rewritten in that order ([PlaylistSort.automaticOrder];
+     * songs whose library row is missing keep their relative order at the end). Because the
+     * order lives in the database it also holds for playback, the 2×2 cover grid, and after
+     * switching the playlist to Custom order.
      */
-    private suspend fun keepSortedByTitle(playlistId: Long, trackOf: (Long) -> Track?) {
-        if (dao.getById(playlistId)?.sort != PlaylistSort.TITLE) return
+    private suspend fun keepAutomaticOrder(playlistId: Long, trackOf: (Long) -> Track?) {
+        val order = dao.getById(playlistId)?.sort?.automaticOrder() ?: return
         val ids = dao.getTrackIdsOnce(playlistId)
-        val ordered = ids.mapNotNull(trackOf).sortedWith(PlaylistSort.byTitle()).map { it.id } +
+        val ordered = ids.mapNotNull(trackOf).sortedWith(order).map { it.id } +
             ids.filter { trackOf(it) == null }
         if (ordered == ids) return
         database.withTransaction {

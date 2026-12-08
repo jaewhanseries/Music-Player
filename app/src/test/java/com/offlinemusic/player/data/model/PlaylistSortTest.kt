@@ -1,6 +1,10 @@
 package com.offlinemusic.player.data.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
 
@@ -65,6 +69,44 @@ class PlaylistSortTest {
         } finally {
             Locale.setDefault(saved)
         }
+    }
+
+    // ---- Artist order: the same idea, keyed on the artist -------------------------------
+
+    private fun sortedByArtist(vararg songs: Song) =
+        songs.toList().sortedWith(PlaylistSort.byArtist({ it.artist }, { it.title }))
+
+    @Test
+    fun `artist order puts the artists A to Z and their songs A to Z`() {
+        assertEquals(
+            listOf("Mango", "Apple", "Zebra"),
+            sortedByArtist(Song("Zebra", "B"), Song("Apple", "B"), Song("Mango", "A")).map { it.title }
+        )
+    }
+
+    @Test
+    fun `artist order ignores case and leading punctuation in the artist name`() {
+        // "the beatles" and "The Beatles" are the same key, so the title decides.
+        assertEquals(
+            listOf("x", "y"),
+            sortedByArtist(Song("y", "The Beatles"), Song("x", "the beatles")).map { it.title }
+        )
+        assertEquals(
+            listOf("first", "second"),
+            sortedByArtist(Song("second", "'Til Tuesday"), Song("first", "Til Tuesday")).map { it.title }
+        )
+    }
+
+    @Test
+    fun `title and artist are automatic orders, custom order is not`() {
+        assertTrue(PlaylistSort.TITLE.isAutomatic)
+        assertTrue(PlaylistSort.ARTIST.isAutomatic)
+        assertFalse(PlaylistSort.CUSTOM.isAutomatic)
+        assertNotNull(PlaylistSort.TITLE.automaticOrder())
+        assertNotNull(PlaylistSort.ARTIST.automaticOrder())
+        assertNull(PlaylistSort.CUSTOM.automaticOrder())
+        assertEquals("ARTIST", PlaylistSort.ARTIST.stored)
+        assertEquals(PlaylistSort.ARTIST, PlaylistSort.from("ARTIST"))
     }
 
     @Test
