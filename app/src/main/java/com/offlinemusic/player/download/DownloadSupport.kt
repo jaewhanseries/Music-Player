@@ -20,10 +20,13 @@ object DownloadSupport {
         "mka" to "audio/x-matroska"
     )
 
-    private val EXTENSION_BY_MIME = MIME_BY_EXTENSION.entries.associate { (ext, mime) -> mime to ext }
-        .plus("audio/mpeg3" to "mp3").plus("audio/x-mp3" to "mp3").plus("audio/mp3" to "mp3")
-        .plus("audio/x-flac" to "flac").plus("audio/wav" to "wav").plus("audio/wave" to "wav")
-        .plus("audio/x-m4a" to "m4a")
+    // First entry wins: an "audio/mp4" body is saved as .m4a (the audio-only flavour), not .mp4.
+    private val EXTENSION_BY_MIME: Map<String, String> = buildMap {
+        for ((ext, mime) in MIME_BY_EXTENSION) if (mime !in this) put(mime, ext)
+        put("audio/mpeg3", "mp3"); put("audio/x-mp3", "mp3"); put("audio/mp3", "mp3")
+        put("audio/x-flac", "flac"); put("audio/wav", "wav"); put("audio/wave", "wav")
+        put("audio/x-m4a", "m4a")
+    }
 
     private val URL = Regex("https?://[^\\s\"'<>]+", RegexOption.IGNORE_CASE)
     private val UNSAFE_NAME = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]")
@@ -58,10 +61,14 @@ object DownloadSupport {
         return cleaned.ifEmpty { "Song" }
     }
 
-    /** "https://a/b.mp3" for "Listen: https://a/b.mp3." — the first http(s) URL in shared text, without trailing punctuation. */
+    /**
+     * "https://a/b.mp3" for "Listen: https://a/b.mp3." — the first http(s) URL in shared text,
+     * without trailing punctuation. A bare host name with no path is not a file link.
+     */
     fun firstUrlIn(text: String): String? {
         val match = URL.find(text) ?: return null
-        return match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '"', '\'').takeIf { it.length > 8 }
+        return match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '"', '\'')
+            .takeIf { it.substringAfter("://", "").contains('/') }
     }
 
     /** Whether [url] is an absolute http(s) URL with no whitespace inside. */

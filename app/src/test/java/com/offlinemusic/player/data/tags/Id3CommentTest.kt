@@ -26,7 +26,8 @@ class Id3CommentTest {
         val base = Id3.withText(Id3.empty(), "Title", "Artist", "Album")
         val old = Id3.withComment(base, "old note")
         val edited = Id3.withComment(old, "new note")
-        assertEquals(1, edited.frames.count { it.id == "COMM" })
+        assertEquals(1, edited.frames.count { it.id == edited.commentId })
+        assertEquals("COMM", edited.commentId)
         assertEquals("new note", Id3.comment(edited))
         assertEquals("Title", Id3.text(edited, "TIT2"))
         assertEquals("Artist", Id3.text(edited, "TPE1"))
@@ -43,6 +44,10 @@ class Id3CommentTest {
 
     @Test
     fun `a comment written by another program is read too`() {
+        // v2.2 calls the frame "COM"; a 3-letter tag must find its comment under that name.
+        val v22 = Id3.withComment(Id3.Tag(2, emptyList()), "credit")
+        assertEquals("COM", v22.frames.single().id)
+        assertEquals("credit", Id3.comment(v22))
         // [encoding 0][eng][description 'x'][00][latin1 text]
         val foreign = Id3.Frame("COMM", 0, byteArrayOf(0, 'e'.code.toByte(), 'n'.code.toByte(), 'g'.code.toByte(), 'x'.code.toByte(), 0) + "hello".toByteArray(Charsets.ISO_8859_1))
         assertEquals("hello", Id3.comment(Id3.Tag(3, listOf(foreign))))

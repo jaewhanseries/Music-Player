@@ -40,7 +40,7 @@ class DownloadSupportTest {
         assertEquals("Song", DownloadSupport.baseNameFor("  ...  "))
         assertEquals("Song", DownloadSupport.baseNameFor("\u0001\u0002"))
         assertEquals("a".repeat(100), DownloadSupport.baseNameFor("a".repeat(300)))
-        assertEquals("Lead -n trailing", DownloadSupport.baseNameFor(" Lead \n trailing  "))
+        assertEquals("Lead trailing", DownloadSupport.baseNameFor(" Lead \n trailing  "))
         assertEquals("Tabbed name", DownloadSupport.baseNameFor("Tabbed\tname"))
     }
 
@@ -51,7 +51,8 @@ class DownloadSupportTest {
         assertEquals("https://a.example/x.mp3", DownloadSupport.firstUrlIn("https://a.example/x.mp3 https://b.example/y.mp3"))
         assertEquals("HTTPS://A.EXAMPLE/x.mp3", DownloadSupport.firstUrlIn("HTTPS://A.EXAMPLE/x.mp3,"))
         assertNull(DownloadSupport.firstUrlIn("no link here"))
-        assertNull(DownloadSupport.firstUrlIn("http://ab"))
+        assertNull(DownloadSupport.firstUrlIn("http://ab")) // bare host, no path
+        assertEquals("http://ab/x.mp3", DownloadSupport.firstUrlIn("see http://ab/x.mp3"))
     }
 
     @Test

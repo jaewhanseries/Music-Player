@@ -24,6 +24,8 @@ object Id3 {
         val titleId: String get() = if (major == 2) "TT2" else "TIT2"
         val artistId: String get() = if (major == 2) "TP1" else "TPE1"
         val albumId: String get() = if (major == 2) "TAL" else "TALB"
+        /** Comments: "COM" in v2.2 (3-letter ids), "COMM" from v2.3 on. */
+        val commentId: String get() = if (major == 2) "COM" else "COMM"
     }
 
     /** A fresh v2.4 tag — what a file without any ID3v2 tag gets. */
@@ -190,23 +192,23 @@ object Id3 {
         val language = byteArrayOf('e'.code.toByte(), 'n'.code.toByte(), 'g'.code.toByte())
         return when (tag.major) {
             2, 3 -> Frame(
-                "COMM", 0,
+                tag.commentId, 0,
                 byteArrayOf(1) + language + byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0, 0) +
                     byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE)
             )
-            else -> Frame("COMM", 0, byteArrayOf(3) + language + byteArrayOf(0) + text.toByteArray(Charsets.UTF_8))
+            else -> Frame(tag.commentId, 0, byteArrayOf(3) + language + byteArrayOf(0) + text.toByteArray(Charsets.UTF_8))
         }
     }
 
     /** The tag with its comment frames replaced by [comment] (null = leave comments alone). */
     fun withComment(tag: Tag, comment: String?): Tag {
         if (comment == null) return tag
-        return Tag(tag.major, tag.frames.filter { it.id != "COMM" } + commentFrame(tag, comment))
+        return Tag(tag.major, tag.frames.filter { it.id != tag.commentId } + commentFrame(tag, comment))
     }
 
     /** Text of the first COMM frame, or null when there is none / it cannot be decoded. */
     fun comment(tag: Tag): String? {
-        val d = tag.frames.firstOrNull { it.id == "COMM" }?.data ?: return null
+        val d = tag.frames.firstOrNull { it.id == tag.commentId }?.data ?: return null
         if (d.size < 5) return null
         fun bom(at: Int): Boolean =
             at + 1 < d.size && ((d[at] == 0xFF.toByte() && d[at + 1] == 0xFE.toByte()) || (d[at] == 0xFE.toByte() && d[at + 1] == 0xFF.toByte()))
