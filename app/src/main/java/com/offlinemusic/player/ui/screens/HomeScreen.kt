@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.BackgroundPlaybackCard
+import com.offlinemusic.player.ui.components.UpdateCard
+import com.offlinemusic.player.update.AppUpdate
 import com.offlinemusic.player.ui.components.PlaylistCoverGrid
 import com.offlinemusic.player.ui.components.SongListSkeleton
 import com.offlinemusic.player.ui.components.SongMenuAction
@@ -108,6 +110,9 @@ fun HomeScreen(
     onFixNotifications: () -> Unit = {},
     onFixBattery: () -> Unit = {},
     onDismissBackgroundCard: () -> Unit = {},
+    // A newer release on GitHub (checked when the app opens; Settings → Privacy & about).
+    appUpdate: AppUpdate? = null,
+    onDismissUpdate: () -> Unit = {},
     // Home ⋮ → Settings: the full page with every switch (this menu keeps the quick ones).
     onOpenSettings: () -> Unit = {},
     // Home ⋮ → "Free music & downloads": Jamendo search and download-from-a-link.
@@ -270,6 +275,8 @@ fun HomeScreen(
                 }
             }
         }
+
+        appUpdate?.let { update -> UpdateCard(update = update, onDismiss = onDismissUpdate) }
 
         // Only when something on this phone is likely to stop background playback.
         backgroundStatus?.takeIf { it.showCard }?.let { status ->

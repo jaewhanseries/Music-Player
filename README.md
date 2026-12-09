@@ -11,7 +11,7 @@ headset controls, and lets you organise songs into unlimited playlists.
 - **Android 8.0+** (API 26), built for Android 17 (API 37). About 6 MB (R8-shrunk).
 - **Resumes where you left off** — the queue and the position survive the app being closed or
   killed; open it and tap ▶.
-- Every build is numbered: Home ⋮ shows **Music 1.3.1 (build N)**, so you can always tell which
+- Every build is numbered: Home ⋮ shows **Music 1.4.0 (build N)**, so you can always tell which
   build is on the phone.
 - **Dark or light** — YouTube-Music-style dark by default; Settings → *Appearance* switches to a
   light look or follows the phone's system setting.
@@ -57,8 +57,9 @@ expand *Assets* → download the `.apk`. (There may be no releases yet — use A
 Prefer a cable? `adb install -r Music-debug.apk` does the same thing.
 
 **Updating:** download the newest build and install it *over* the installed app — your library and
-playlists are kept. The workflow caches its debug signing key so successive builds are compatible;
-if Android still refuses with *"App not installed"*, see [Troubleshooting](#troubleshooting).
+playlists are kept (see [Updating](#updating)). Every release is signed with the project's own key,
+so this works from any version to any newer one; if Android still refuses with *"App not installed"*,
+see [Troubleshooting](#troubleshooting).
 
 ### 3. First launch — permission
 
@@ -285,8 +286,8 @@ there is nothing to save.
 | **Playback** | **Sound boost (2×)** — see above. **Equalizer** — see above (shows *Off*, the preset name or *Not supported on this phone*). **Playback speed** — *Normal*, 1.25×, 1.5× or 1.75× (pitch stays the same; remembered). **Crossfade** — *Off* (default), 3, 5 or 10 seconds: the next song starts while the current one fades out. **Sleep timer** — see above (shows the remaining time while one runs). **Keep music playing in the background** — the same check as the Home card: a green tick when notifications and battery settings are fine, otherwise the **Allow / Unrestrict** buttons and your phone brand's steps. |
 | **Lyrics** | **Find lyrics when a song plays**, **Lyrics over mobile data**, and **Get lyrics for all songs** with progress and **Cancel**. |
 | **Library** | **Hide short clips** — see above. **Free music & downloads** — see above. **Find duplicates**, **Export playlists**, **Import playlists**, **Export as .m3u**, **Import .m3u** — see above. **Clear play history** — empties *Recently played* / *Most played*. **Rescan library** — re-reads the songs on the phone (same as **⟳** on Home); shows how many songs the library has. |
-| **Privacy & about** | **What Music can access** (the honest list: music files, title / artist / length sent to lrclib.net only when you ask for lyrics, and search words sent to Jamendo only when you use *Free music*), **Privacy policy** and **Terms of service** — the full texts, readable in the app. |
-| footer | The build number (**Music 1.3.1 (build N)**) and a reminder that songs never leave the phone. |
+| **Privacy & about** | **Check for updates** — when Music opens, asks GitHub which version is latest; a small card on Home offers the download when there is a newer one. **What Music can access** (the honest list: music files, title / artist / length sent to lrclib.net only when you ask for lyrics, search words sent to Jamendo only when you use *Free music*, and one request to GitHub for the update check), **Privacy policy** and **Terms of service** — the full texts, readable in the app. |
+| footer | The build number (**Music 1.4.0 (build N)**) and a reminder that songs never leave the phone. |
 
 The Home **⋮** menu keeps its quick entries (*Get lyrics for all songs*, *Find lyrics when a
 song plays*, *Lyrics over mobile data*, *Sound boost (2×)* and the build number) — they are the
@@ -358,11 +359,11 @@ same switches, shown in both places.
   crash. **Copy & close** puts the report on the clipboard — paste it into a GitHub issue (or a
   chat) so it can be fixed; nothing is uploaded on its own. If it keeps happening, note which
   song(s) and file format(s), and whether it also happens in airplane mode.
-- **"App not installed" when updating.** The build's signature differs from the installed one
-  (debug builds from different sources are signed with different keys). Install a build from the
-  same source — `main` runs share one cached key. If that isn't possible, uninstall first; note
-  that this deletes the playlists stored on the device. For a permanent fix, build *signed release*
-  APKs with your own key (see [Signed release APKs](#signed-release-apks-optional)).
+- **"App not installed as package conflicts with an existing package" when updating.** The
+  installed copy is signed with a different key than the download — only possible for a copy installed
+  from a build that predates the project's own signing key. Export the playlists (**Settings →
+  Export playlists**), uninstall, install the new version and import them again; from then on updates
+  install in place (see [Signed release APKs](#signed-release-apks-optional)).
 - **"Install blocked" / "Not allowed to install unknown apps".** Tap **Settings** in the dialog and
   allow installs from the app you used to open the APK (file manager / browser), then retry.
 - **No media controls in the notification shade / lock screen.** Notifications are off for Music.
@@ -670,9 +671,11 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ### Signed release APKs (optional)
 
-A release build is only installable once it is signed with your own key, and the key should
-never be committed. The workflow therefore builds `assembleRelease` **only when** these
-repository secrets exist (**Settings → Secrets and variables → Actions**):
+Every APK users install must carry the **same** signing key, or Android refuses to install a new
+version over the installed one — and the key should never be committed. The workflow therefore signs
+the published `Music-debug.apk` (and additionally builds `assembleRelease`) **only when** these
+repository secrets exist (**Settings → Secrets and variables → Actions**); a tag without them builds,
+but publishes no release (the run shows a warning):
 
 | Secret | Content |
 |---|---|
@@ -690,6 +693,9 @@ keytool -genkeypair -v -keystore music.jks -alias music \
 base64 -w0 music.jks        # paste this into OFFLINE_MUSIC_KEYSTORE_BASE64
 ```
 
+On a phone without a PC, the same `keytool` command runs in the [Termux](https://f-droid.org/en/packages/com.termux/)
+app (`pkg install openjdk-17`); `base64 -w0 music.jks` prints the value for the first secret. Keep a copy of
+`music.jks` and the password somewhere safe — without them no future version can install over the current one.
 The same four values work locally through environment variables —
 `OFFLINE_MUSIC_KEYSTORE_FILE=/path/music.jks`, `OFFLINE_MUSIC_KEYSTORE_PASSWORD`,
 `OFFLINE_MUSIC_KEY_ALIAS`, `OFFLINE_MUSIC_KEY_PASSWORD` — then `./gradlew assembleRelease`

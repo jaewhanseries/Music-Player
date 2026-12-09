@@ -28,6 +28,9 @@ jobs:
     name: Build APKs
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      # "true" when the APKs carry the project's own signing key (secrets configured).
+      signed: ${{ steps.signing.outputs.enabled }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -215,10 +218,12 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # Pushing a tag like `v1.0.0` publishes the built APK(s) as a GitHub Release.
+  # A release must be signed with the project's own key: an APK signed with the runner's
+  # random debug key would not install over the version users have ("package conflicts").
   release:
     name: Publish GitHub Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v') && success()
+    if: startsWith(github.ref, 'refs/tags/v') && success() && needs.build.outputs.signed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -243,3 +248,14 @@ jobs:
           else
             gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "Music $TAG" --generate-notes
           fi
+
+  release-skipped:
+    name: Release skipped (no signing key)
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') && success() && needs.build.outputs.signed != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain
+        run: |
+          echo "::warning title=Release not published::The APK was built with the runner's temporary debug key, which would not install as an update. Add the OFFLINE_MUSIC_KEYSTORE_* repository secrets (README → 'Signed release APKs') and re-run this workflow to publish ${{ github.ref_name }}."
+          echo "No release was published for ${{ github.ref_name }}: the build is not signed with the project's own key." >> "$GITHUB_STEP_SUMMARY"

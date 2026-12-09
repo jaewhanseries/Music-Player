@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.offlinemusic.player.download.DownloadSupport
 import com.offlinemusic.player.ui.MusicAppRoot
+import com.offlinemusic.player.ui.viewmodels.AppUpdateViewModel
 import com.offlinemusic.player.ui.viewmodels.DownloadsViewModel
 import com.offlinemusic.player.ui.viewmodels.LibraryViewModel
 import com.offlinemusic.player.ui.viewmodels.LyricsViewModel
@@ -34,6 +35,8 @@ class MainActivity : ComponentActivity() {
 
     private val libraryViewModel: LibraryViewModel by viewModels()
     private val playerViewModel: PlayerViewModel by viewModels()
+    /** Asks GitHub for a newer release when the app opens (Settings → Privacy & about → Check for updates). */
+    private val appUpdateViewModel: AppUpdateViewModel by viewModels()
     /** Follows the player's current song, so it is built with a factory that can reach the player. */
     private val lyricsViewModel: LyricsViewModel by viewModels {
         viewModelFactory {
@@ -86,7 +89,7 @@ class MainActivity : ComponentActivity() {
         // Offer last session's queue (paused) before the first frame: the mini-player shows it.
         playerViewModel.restoreQueue(applicationContext)
         setContent {
-            MusicAppRoot(libraryViewModel, playerViewModel, lyricsViewModel, downloadsViewModel, sharedLink.value) {
+            MusicAppRoot(libraryViewModel, playerViewModel, lyricsViewModel, downloadsViewModel, appUpdateViewModel, sharedLink.value) {
                 sharedLink.value = null
             }
         }
