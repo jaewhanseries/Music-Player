@@ -95,6 +95,9 @@ fun SettingsScreen(
     duplicateSummary: String,
     onOpenDuplicates: () -> Unit,
     onOpenFreeMusic: () -> Unit = {},
+    // Update notice: asks GitHub for the latest release when the app opens.
+    checkForUpdates: Boolean = true,
+    onToggleCheckForUpdates: () -> Unit = {},
     onExportPlaylists: (Uri) -> Unit,
     onImportPlaylists: (Uri) -> Unit,
     onExportM3u: (Uri) -> Unit,
@@ -326,9 +329,17 @@ fun SettingsScreen(
         // ---- Privacy & about ---------------------------------------------------
         item { SectionLabel("Privacy & about") }
         item {
+            SwitchRow(
+                title = "Check for updates",
+                subtitle = "When Music opens, asks GitHub which version is the latest release",
+                checked = checkForUpdates,
+                onCheckedChange = onToggleCheckForUpdates
+            )
+        }
+        item {
             ActionRow(
                 title = "Privacy policy",
-                subtitle = "What Music reads on your phone and what leaves it (nothing but lyric lookups)",
+                subtitle = "What Music reads on your phone and what leaves it (lyrics, downloads, the update check)",
                 enabled = true,
                 onClick = onOpenPrivacy
             )
@@ -345,8 +356,9 @@ fun SettingsScreen(
             InfoRow(
                 title = "What Music can access",
                 subtitle = "Music & audio permission: the songs on this phone. Notifications: playback controls. " +
-                    "Internet: only to look up lyrics on lrclib.net when you ask. No account, no ads, no analytics, " +
-                    "no tracking — and no SDKs beyond AndroidX, Media3, Room and Coil."
+                    "Internet: to look up lyrics on lrclib.net, for Free music and downloads, and one small request to GitHub " +
+                    "for the update check — each only when you use it. No account, no ads, no analytics, no tracking — " +
+                    "and no SDKs beyond AndroidX, Media3, Room and Coil."
             )
         }
 

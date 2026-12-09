@@ -111,6 +111,7 @@ import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
 import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
+import com.offlinemusic.player.ui.viewmodels.AppUpdateViewModel
 import com.offlinemusic.player.ui.viewmodels.DownloadsViewModel
 import com.offlinemusic.player.ui.viewmodels.LibraryViewModel
 import com.offlinemusic.player.ui.viewmodels.LyricsUi
@@ -126,6 +127,7 @@ fun MusicAppRoot(
     playerViewModel: PlayerViewModel,
     lyricsViewModel: LyricsViewModel,
     downloadsViewModel: DownloadsViewModel,
+    appUpdateViewModel: AppUpdateViewModel,
     /** A link another app shared to Music; the download screen opens with it pre-filled. */
     sharedLink: String?,
     onSharedLinkConsumed: () -> Unit
@@ -134,7 +136,7 @@ fun MusicAppRoot(
     val themeMode by ThemeSettings.mode.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     OfflineMusicTheme(darkTheme = themeMode.isDark(systemDark)) {
-        MusicApp(libraryViewModel, playerViewModel, lyricsViewModel, downloadsViewModel, sharedLink, onSharedLinkConsumed)
+        MusicApp(libraryViewModel, playerViewModel, lyricsViewModel, downloadsViewModel, appUpdateViewModel, sharedLink, onSharedLinkConsumed)
         // After a crash, the next launch shows what happened (read from disk, see CrashLog).
         LastCrashDialog()
     }
@@ -157,10 +159,12 @@ fun MusicApp(
     playerViewModel: PlayerViewModel,
     lyricsViewModel: LyricsViewModel,
     downloadsViewModel: DownloadsViewModel,
+    appUpdateViewModel: AppUpdateViewModel,
     sharedLink: String?,
     onSharedLinkConsumed: () -> Unit
 ) {
     val context = LocalContext.current
+    val appUpdate by appUpdateViewModel.available.collectAsStateWithLifecycle()
     var hasPermission by remember { mutableStateOf(hasAudioPermission(context)) }
     // "Keep music playing" check; re-evaluated on resume (the user may have changed settings).
     var backgroundStatus by remember { mutableStateOf(BackgroundPlayback.status(context)) }
@@ -672,6 +676,8 @@ fun MusicApp(
                         duplicateSummary = duplicateSummary,
                         onOpenDuplicates = { showDuplicates = true },
                         onOpenFreeMusic = { showFreeMusic = true },
+                        checkForUpdates = appUpdateViewModel.checkEnabled.collectAsStateWithLifecycle().value,
+                        onToggleCheckForUpdates = { appUpdateViewModel.setCheckEnabled(!appUpdateViewModel.checkEnabled.value) },
                         onExportPlaylists = { libraryViewModel.exportPlaylists(it) },
                         onImportPlaylists = { libraryViewModel.importPlaylists(it) },
                         onExportM3u = { libraryViewModel.exportM3u(it) },
@@ -704,6 +710,8 @@ fun MusicApp(
                     }
 
                     Screen.Home -> HomeScreen(
+                        appUpdate = appUpdate,
+                        onDismissUpdate = { appUpdate?.let(appUpdateViewModel::dismiss) },
                         tracks = tracks,
                         playlists = playlists,
                         playlistCovers = playlistCovers,

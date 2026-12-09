@@ -17,8 +17,9 @@ Only what you ask for, and only then:
 - **Lyrics** — when lyrics are looked up, automatically when a song starts (if "Find lyrics when a song plays" is on) or when you tap "Get lyrics for all songs", the app sends the song's **title, artist and length** to **lrclib.net**, an open lyrics database, and receives the lyrics back.
 - **Free music (Jamendo)** — when you search, the words you type and your own Jamendo **Client ID** go to **api.jamendo.com**; when you download a song, the file comes from Jamendo's file server.
 - **Download from a link** — the link you paste (or share to Music) is requested from whatever server it points to. That server sees the request like any website visit.
+- **Update check** — when Music opens (and only if *Check for updates* is on, under Settings → Privacy & about), it asks **GitHub** which version is the latest release. Nothing about you or your phone is sent — only the request itself. The notice then links to the download on GitHub.
 
-Every request goes straight from your phone to that service; Music has no server of its own. If you never use lyrics or downloads, no data is ever sent. Downloads are Wi‑Fi only unless you allow mobile data.
+Every request goes straight from your phone to that service; Music has no server of its own. If you switch off the update check and never use lyrics or downloads, no data is ever sent. Downloads are Wi‑Fi only unless you allow mobile data.
 
 ## What Music does not do
 
@@ -35,4 +36,4 @@ Everything the app stores lives in the app. "Settings → Library → Clear play
 
 If this policy ever changes, the updated version ships with the app and is always available offline under Settings → Privacy policy.
 
-Last updated: 8 December 2026 (app version 1.3).
+Last updated: 9 December 2026 (app version 1.4).
