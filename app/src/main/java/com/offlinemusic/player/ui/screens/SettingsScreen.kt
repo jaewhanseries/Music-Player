@@ -32,6 +32,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -104,9 +105,15 @@ fun SettingsScreen(
     onImportM3u: (Uri) -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenTerms: () -> Unit,
+    /** Privacy & about → forget the Search tab's recent queries (local only). */
+    onClearRecentSearches: () -> Unit,
+    /** Privacy & about → forget every cached lyric lookup. */
+    onClearLyricsCache: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    // Recents live in private prefs; Settings is re-entered fresh, so one read is enough.
+    val recentSearchCount = remember { SearchHistory.load(context).size }
     // System pickers: where to save the export / which file to import.
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -350,6 +357,27 @@ fun SettingsScreen(
                 subtitle = "Plain-language terms: as-is, your own files, lyrics from LRCLIB",
                 enabled = true,
                 onClick = onOpenTerms
+            )
+        }
+        // ---- Your data on this phone (the "delete on request" controls) --------
+        item {
+            ActionRow(
+                title = "Clear recent searches",
+                subtitle = if (recentSearchCount == 0) {
+                    "No recent searches saved on this phone"
+                } else {
+                    "$recentSearchCount ${if (recentSearchCount == 1) "term" else "terms"} saved — the chips under Search"
+                },
+                enabled = recentSearchCount > 0,
+                onClick = onClearRecentSearches
+            )
+        }
+        item {
+            ActionRow(
+                title = "Clear lyrics cache",
+                subtitle = "Forgets lyrics saved on this phone — they're looked up again when a song plays",
+                enabled = true,
+                onClick = onClearLyricsCache
             )
         }
         item {

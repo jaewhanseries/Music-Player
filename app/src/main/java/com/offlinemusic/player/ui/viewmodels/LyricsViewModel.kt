@@ -142,6 +142,15 @@ class LyricsViewModel(
     suspend fun searchIndex(): Map<Long, List<String>> = repository.cachedLinesById()
 
     /**
+     * Settings → "Clear lyrics cache": forget every stored lookup. The open lyrics
+     * screen reverts to "not looked up yet" (the Room observer re-emits) and the next
+     * play looks the song up again if auto-fetch is on.
+     */
+    fun clearCache() {
+        viewModelScope.launch { repository.clearCache() }
+    }
+
+    /**
      * Looks up lyrics for [track]. Explicit requests (lyrics screen buttons) use whatever
      * connection is available; background ones respect [wifiOnly] and stay silent.
      */

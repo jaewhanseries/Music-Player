@@ -18,7 +18,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +31,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -62,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -111,6 +112,7 @@ import com.offlinemusic.player.ui.screens.LibraryScreen
 import com.offlinemusic.player.ui.screens.PermissionScreen
 import com.offlinemusic.player.ui.screens.PlaylistDetailScreen
 import com.offlinemusic.player.ui.screens.SettingsScreen
+import com.offlinemusic.player.ui.screens.SearchHistory
 import com.offlinemusic.player.ui.screens.SmartSearchScreen
 import com.offlinemusic.player.ui.theme.AmbientGlassBackground
 import com.offlinemusic.player.ui.theme.GlassSurface
@@ -694,6 +696,14 @@ fun MusicApp(
                         onCrossfadeClick = { showCrossfadeDialog = true },
                         onOpenPrivacy = { legalDoc = "privacy" },
                         onOpenTerms = { legalDoc = "terms" },
+                        onClearRecentSearches = {
+                            SearchHistory.clear(context)
+                            libraryViewModel.notify(UiMessage("Recent searches cleared"))
+                        },
+                        onClearLyricsCache = {
+                            lyricsViewModel.clearCache()
+                            libraryViewModel.notify(UiMessage("Lyrics cache cleared"))
+                        },
                         onBack = { showSettings = false }
                     )
 
@@ -1199,7 +1209,9 @@ private fun GlassNavItem(
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .clickable(onClick = onClick)
+            // selectable + Role.Tab: TalkBack announces the destination AND whether
+            // this tab is currently selected (plain clickable announces neither).
+            .selectable(selected = selected, onClick = onClick, role = Role.Tab)
             .padding(horizontal = 22.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

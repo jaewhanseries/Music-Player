@@ -27,4 +27,8 @@ interface LyricsDao {
 
     @Query("DELETE FROM lyrics WHERE trackId = :trackId")
     suspend fun delete(trackId: Long)
+
+    /** Settings → "Clear lyrics cache": forget every stored lookup at once. */
+    @Query("DELETE FROM lyrics")
+    suspend fun deleteAll()
 }

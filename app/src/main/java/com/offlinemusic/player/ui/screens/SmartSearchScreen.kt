@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -50,6 +51,9 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -140,11 +144,10 @@ fun SmartSearchScreen(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
-    val prefs = remember { context.getSharedPreferences(PREFS_RECENTS, Context.MODE_PRIVATE) }
 
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(SearchFilter.All) }
-    var recents by remember { mutableStateOf(loadRecents(prefs)) }
+    var recents by remember { mutableStateOf(SearchHistory.load(context)) }
 
     // ---- Reactive search pipeline: query StateFlow → debounce(250) → distinct -------
     val queryFlow = remember { MutableStateFlow("") }
@@ -184,10 +187,7 @@ fun SmartSearchScreen(
     }
 
     fun rememberQuery(value: String) {
-        if (value.isBlank()) return
-        recents = (listOf(value) + recents.filterNot { it.equals(value, ignoreCase = true) })
-            .take(MAX_RECENTS)
-        prefs.edit().putString(KEY_RECENTS, recentsToJson(recents)).apply()
+        recents = SearchHistory.remember(context, recents, value)
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -282,10 +282,7 @@ fun SmartSearchScreen(
                 RecentSearches(
                     recents = recents,
                     onPick = { query = it },
-                    onRemove = { term ->
-                        recents = recents.filterNot { it == term }
-                        prefs.edit().putString(KEY_RECENTS, recentsToJson(recents)).apply()
-                    }
+                    onRemove = { term -> recents = SearchHistory.remove(context, recents, term) }
                 )
             }
         } else {
@@ -410,7 +407,8 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
                 if (selected) Modifier
                 else Modifier.border(1.dp, glass.borderTop, RoundedCornerShape(50))
             )
-            .clickable(onClick = onClick)
+            // selectable (not just clickable) so TalkBack announces "selected".
+            .selectable(selected = selected, onClick = onClick, role = Role.Tab)
             .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {
         Text(
@@ -421,14 +419,16 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Section header used between result groups. */
+/** Section header used between result groups; a TalkBack heading for jumping between groups. */
 @Composable
 private fun SectionHeader(title: String) {
     Text(
         title,
         color = GlassTextSecondary,
         style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .semantics { heading() }
     )
 }
 
@@ -533,15 +533,22 @@ private fun RecentSearches(
 
 @Composable
 private fun RecentChip(term: String, onPick: () -> Unit, onRemove: () -> Unit) {
+    // The pill itself is not clickable: the label and the ✕ stay separate TalkBack
+    // nodes (a merged clickable would swallow the remove action).
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(Color.White.copy(alpha = 0.14f))
-            .clickable(onClick = onPick)
             .padding(start = 14.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(term, color = GlassTextPrimary, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        Text(
+            text = term,
+            color = GlassTextPrimary,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            modifier = Modifier.clickable(onClick = onPick)
+        )
         Spacer(Modifier.width(4.dp))
         Box(
             modifier = Modifier
@@ -654,17 +661,46 @@ private fun AlbumRow(album: Album, onClick: () -> Unit) {
 
 // ---- Recent-search persistence -----------------------------------------------------
 
-private const val PREFS_RECENTS = "smart_search"
-private const val KEY_RECENTS = "recent"
-private const val MAX_RECENTS = 8
+/**
+ * The Search tab's recent queries, in private SharedPreferences. A small object so
+ * Settings → Privacy & about → "Clear recent searches" can wipe the same store.
+ */
+object SearchHistory {
+    private const val PREFS = "smart_search"
+    private const val KEY = "recent"
+    private const val MAX = 8
 
-private fun loadRecents(prefs: android.content.SharedPreferences): List<String> {
-    val raw = prefs.getString(KEY_RECENTS, null) ?: return emptyList()
-    return runCatching {
-        val array = org.json.JSONArray(raw)
-        (0 until array.length()).map { array.getString(it) }
-    }.getOrDefault(emptyList())
+    fun load(context: Context): List<String> {
+        val raw = prefs(context).getString(KEY, null) ?: return emptyList()
+        return runCatching {
+            val array = org.json.JSONArray(raw)
+            (0 until array.length()).map { array.getString(it) }
+        }.getOrDefault(emptyList())
+    }
+
+    /** Adds [value] to the front (deduped, capped at [MAX]) and persists the list. */
+    fun remember(context: Context, current: List<String>, value: String): List<String> {
+        if (value.isBlank()) return current
+        val updated = (listOf(value) + current.filterNot { it.equals(value, ignoreCase = true) })
+            .take(MAX)
+        save(context, updated)
+        return updated
+    }
+
+    fun remove(context: Context, current: List<String>, term: String): List<String> {
+        val updated = current.filterNot { it == term }
+        save(context, updated)
+        return updated
+    }
+
+    /** Settings → "Clear recent searches". */
+    fun clear(context: Context) = save(context, emptyList())
+
+    private fun save(context: Context, recents: List<String>) {
+        val json = runCatching { org.json.JSONArray(recents).toString() }.getOrDefault("[]")
+        prefs(context).edit().putString(KEY, json).apply()
+    }
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }
-
-private fun recentsToJson(recents: List<String>): String =
-    runCatching { org.json.JSONArray(recents).toString() }.getOrDefault("[]")

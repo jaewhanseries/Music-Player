@@ -176,7 +176,9 @@ fun QueueBottomSheet(
                     text = "NOW PLAYING",
                     color = GlassTextSecondary,
                     style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+                    modifier = Modifier
+                        .padding(start = 4.dp, bottom = 6.dp)
+                        .semantics { heading() }
                 )
                 if (currentTrack != null) {
                     GlassSurface(
@@ -237,10 +239,11 @@ fun QueueBottomSheet(
                         modifier = Modifier
                             .weight(1f)
                             .padding(start = 4.dp, bottom = 6.dp)
+                            .semantics { heading() }
                     )
                     Text(
                         text = "Long-press to reorder · swipe to remove",
-                        color = GlassTextSecondary.copy(alpha = 0.7f),
+                        color = GlassTextSecondary,
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(bottom = 6.dp)
                     )
@@ -410,10 +413,11 @@ private fun QueueRowItem(
                 color = GlassTextSecondary,
                 style = MaterialTheme.typography.labelMedium
             )
-            // Drag affordance — long-press anywhere on the row to reorder.
+            // Drag affordance — long-press anywhere on the row to reorder. The
+            // description tells TalkBack users the gesture exists.
             Icon(
                 YtmIcons.QueueMusic,
-                contentDescription = null,
+                contentDescription = "Reorder ${track.displayTitle}",
                 tint = GlassTextSecondary.copy(alpha = 0.55f),
                 modifier = Modifier
                     .padding(start = 8.dp)

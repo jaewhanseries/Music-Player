@@ -64,6 +64,9 @@ class LyricsRepository(context: Context) {
      * smart search's "In Lyrics" filter matches phrases against. Synced lyrics win over
      * plain text (same precedence the lyrics screen uses); songs with no text are absent.
      */
+    /** Settings → "Clear lyrics cache": wipes every stored lookup (found or not). */
+    suspend fun clearCache() = dao.deleteAll()
+
     suspend fun cachedLinesById(): Map<Long, List<String>> = withContext(Dispatchers.IO) {
         dao.allWithText().mapNotNull { entity ->
             val lines = entity.syncedLyrics?.let { runCatching { parseLrc(it) }.getOrNull() }

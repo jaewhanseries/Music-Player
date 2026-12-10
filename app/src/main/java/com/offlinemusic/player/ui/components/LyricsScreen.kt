@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -50,6 +51,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -139,7 +143,8 @@ fun LyricsScreen(
                         color = GlassTextPrimary,
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Text(
                         text = track.displayArtist,
@@ -238,7 +243,11 @@ private fun SyncedFullToggle(
                         .background(
                             if (selected) Color.White.copy(alpha = 0.22f) else Color.Transparent
                         )
-                        .clickable { onSelect(isSynced) }
+                        .selectable(
+                            selected = selected,
+                            onClick = { onSelect(isSynced) },
+                            role = Role.Tab
+                        )
                         .padding(horizontal = 12.dp, vertical = 5.dp)
                 ) {
                     Text(
@@ -297,7 +306,7 @@ private fun GlassDockedControls(
                     colors = SliderDefaults.colors(
                         thumbColor = GlassTextPrimary,
                         activeTrackColor = GlassTextPrimary,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.25f)
+                        inactiveTrackColor = GlassTextPrimary.copy(alpha = 0.25f)
                     )
                 )
                 Text(
@@ -435,7 +444,13 @@ private fun SyncedLyrics(
                 label = "lyricScale"
             )
             val lineColor by animateColorAsState(
-                targetValue = if (isActive) Color.White else Color.White.copy(alpha = 0.40f),
+                targetValue = if (isActive) {
+                    GlassTextPrimary
+                } else {
+                    // 0.6 alpha keeps the "dimmed" look while staying readable
+                    // (and GlassTextPrimary flips with the light/dark glass theme).
+                    GlassTextPrimary.copy(alpha = 0.6f)
+                },
                 animationSpec = tween(durationMillis = 350),
                 label = "lyricColor"
             )
@@ -474,7 +489,7 @@ private fun StaticLyrics(lines: List<String>) {
         itemsIndexed(lines) { _, line ->
             Text(
                 text = line,
-                color = Color.White.copy(alpha = 0.72f),
+                color = GlassTextPrimary.copy(alpha = 0.8f),
                 fontSize = 21.sp,
                 lineHeight = 28.sp,
                 modifier = Modifier.fillMaxWidth(),

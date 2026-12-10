@@ -5,7 +5,7 @@ Music is a free, offline music player for Android. It plays the audio files that
 ## What Music reads on your phone
 
 - **Your music files** (the "Music & audio" permission): titles, artists, albums, durations and artwork, so the app can list and play them. The files stay where they are. Music changes a file only when you tap **Also update the file's tags** in *Song Info → Edit* (MP3, title / artist / album only) — and Android asks you to confirm before that happens.
-- **Your own data in the app**: playlists, favourites, play history, lyrics, equalizer and other settings. All of it is kept in the app's private storage on your phone. Other apps cannot read it, and it is never uploaded.
+- **Your own data in the app**: playlists, favourites, play history, lyrics, recent search terms, equalizer and other settings. All of it is kept in the app's private storage on your phone. Other apps cannot read it, and it is never uploaded.
 - **Notifications** (the "Notifications" permission): only to show the playback controls while music plays.
 - **Song info edits** you make in the app are stored in the app only; the audio file itself is not changed unless you switch on **Also update the file's tags**.
 - **Downloads** you start are saved as ordinary audio files in the shared `Music/Jamendo` or `Music/Downloads` folder, so every player on the phone can see them. They are listed in the **Downloads** playlist.
@@ -30,10 +30,10 @@ Every request goes straight from your phone to that service; Music has no server
 
 ## Deleting your data
 
-Everything the app stores lives in the app. "Settings → Library → Clear play history" wipes the play history. Uninstalling Music — or Android's Settings → Apps → Music → Storage → Clear storage — removes playlists, lyrics, song-info edits, settings and the saved Client ID. Your music files — including songs you downloaded — are not touched by any of this; delete those like any other file if you no longer want them.
+Everything the app stores lives in the app. "Settings → Library → Clear play history" wipes the play history, "Settings → Privacy & about → Clear recent searches" forgets the search terms saved under Search, and "Settings → Privacy & about → Clear lyrics cache" forgets every stored lyric lookup. Uninstalling Music — or Android's Settings → Apps → Music → Storage → Clear storage — removes playlists, lyrics, song-info edits, settings and the saved Client ID. Your music files — including songs you downloaded — are not touched by any of this; delete those like any other file if you no longer want them.
 
 ## Changes
 
 If this policy ever changes, the updated version ships with the app and is always available offline under Settings → Privacy policy.
 
-Last updated: 9 December 2026 (app version 1.4).
+Last updated: 10 December 2026 (app version 1.4).
