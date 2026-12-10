@@ -60,6 +60,23 @@ class LyricsRepository(context: Context) {
     suspend fun lookedUpTrackIds(): List<Long> = dao.lookedUpTrackIds()
 
     /**
+     * Every cached lyric as parsed lines, keyed by track id — the in-memory index the
+     * smart search's "In Lyrics" filter matches phrases against. Synced lyrics win over
+     * plain text (same precedence the lyrics screen uses); songs with no text are absent.
+     */
+    suspend fun cachedLinesById(): Map<Long, List<String>> = withContext(Dispatchers.IO) {
+        dao.allWithText().mapNotNull { entity ->
+            val lines = entity.syncedLyrics?.let { runCatching { parseLrc(it) }.getOrNull() }
+                ?.map { it.text }
+                ?.filter { it.isNotBlank() }
+                ?.takeIf { it.isNotEmpty() }
+                ?: entity.plainLyrics?.let { plainLines(it) }
+                ?: return@mapNotNull null
+            entity.trackId to lines
+        }.toMap()
+    }
+
+    /**
      * Cached lyrics for [track], or a fresh lookup when there are none (or [force]).
      * Only definite answers are stored: a song the service doesn't know is remembered as
      * "not found" so it isn't asked for again on every play, while a failed connection

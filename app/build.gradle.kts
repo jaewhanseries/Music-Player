@@ -151,6 +151,9 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
     implementation(libs.coil.compose)
+    // Palette API: dominant/vibrant colours from the playing track's artwork drive the
+    // ambient glass background (ui/theme/GlassTheme.kt).
+    implementation(libs.androidx.palette.ktx)
     implementation(libs.kotlinx.coroutines.android)
 
     debugImplementation(libs.androidx.compose.ui.tooling)

@@ -135,6 +135,13 @@ class LyricsViewModel(
     }
 
     /**
+     * Cached lyric lines keyed by track id — the index the smart search's "In Lyrics"
+     * filter matches phrases against. One Room read; the caller keeps the map for as
+     * long as the search screen is up.
+     */
+    suspend fun searchIndex(): Map<Long, List<String>> = repository.cachedLinesById()
+
+    /**
      * Looks up lyrics for [track]. Explicit requests (lyrics screen buttons) use whatever
      * connection is available; background ones respect [wifiOnly] and stay silent.
      */

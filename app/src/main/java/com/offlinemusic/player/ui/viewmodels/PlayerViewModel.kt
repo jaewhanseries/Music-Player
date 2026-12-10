@@ -199,6 +199,27 @@ class PlayerViewModel : ViewModel() {
         _messages.tryEmit(UiMessage("Removed \"${removed.title}\" from the queue"))
     }
 
+    /**
+     * Drag-reorder in the queue sheet: move one entry to another slot in both the
+     * displayed queue and the player. The current song keeps playing — ExoPlayer
+     * adjusts its own current index when the playing item moves.
+     */
+    fun moveQueueItem(fromIndex: Int, toIndex: Int) {
+        val queue = _queue.value
+        if (fromIndex == toIndex) return
+        if (fromIndex !in queue.indices || toIndex !in queue.indices) return
+        if (!PlayerManager.moveMediaItem(fromIndex, toIndex)) return
+        _queue.value = queue.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+        // Mirror the player's current-index adjustment on our side.
+        val current = _queueIndex.value
+        _queueIndex.value = when {
+            fromIndex == current -> toIndex
+            fromIndex < current && toIndex >= current -> current - 1
+            fromIndex > current && toIndex <= current -> current + 1
+            else -> current
+        }
+    }
+
     /** Clears everything after the current song, which keeps playing. */
     fun clearUpcoming() {
         val current = _queueIndex.value

@@ -305,6 +305,20 @@ object PlayerManager {
         return true
     }
 
+    /**
+     * Drag-reorder: moves one queued item to another slot. ExoPlayer updates
+     * `currentMediaItemIndex` itself when the playing item is involved, so playback
+     * continues on the same song without a transition.
+     */
+    fun moveMediaItem(fromIndex: Int, toIndex: Int): Boolean {
+        val p = player ?: return false
+        if (fromIndex == toIndex) return true
+        if (fromIndex !in 0 until p.mediaItemCount) return false
+        if (toIndex !in 0 until p.mediaItemCount) return false
+        p.moveMediaItem(fromIndex, toIndex)
+        return true
+    }
+
     /** Drops every item after the current one (the current song keeps playing). Returns how many. */
     fun clearUpcoming(): Int {
         val p = player ?: return 0

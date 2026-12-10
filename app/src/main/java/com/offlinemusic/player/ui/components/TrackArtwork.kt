@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +27,25 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import com.offlinemusic.player.data.model.Track
+import com.offlinemusic.player.ui.theme.LocalGlassColors
 import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
+
+/**
+ * Frosted-glass gradient used behind missing artwork: the ambient glow colours at low
+ * alpha over the surface colour, so an empty tile still looks intentional (and matches
+ * the ambient background) instead of a flat grey box.
+ */
+@Composable
+private fun glassPlaceholderBrush(): Brush {
+    val glass = LocalGlassColors.current
+    return Brush.linearGradient(
+        listOf(
+            glass.primaryGlow.copy(alpha = 0.35f),
+            glass.secondaryGlow.copy(alpha = 0.45f),
+            YtmSurfaceVariant
+        )
+    )
+}
 
 /**
  * Track id → the URI that actually yields a picture for it: the file's own, else the album's,
@@ -96,7 +115,7 @@ fun TrackArtwork(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius))
-            .background(YtmSurfaceVariant),
+            .background(glassPlaceholderBrush()),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -121,11 +140,13 @@ fun PlaylistCoverGrid(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius))
-            .background(YtmSurfaceVariant),
+            .background(glassPlaceholderBrush()),
         contentAlignment = Alignment.Center
     ) {
         when {
             tracks.isEmpty() -> {
+                // Empty playlist (e.g. Favorites with 0 songs): a frosted-glass gradient
+                // icon card instead of a plain grey placeholder square.
                 Icon(
                     imageVector = YtmIcons.MusicNote,
                     contentDescription = null,

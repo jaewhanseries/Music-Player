@@ -50,6 +50,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.media3.common.Player
 import com.offlinemusic.player.data.model.Track
+import com.offlinemusic.player.data.model.displayAlbum
+import com.offlinemusic.player.data.model.displayArtist
+import com.offlinemusic.player.data.model.displayTitle
+import com.offlinemusic.player.data.model.isUnknownArtist
 import com.offlinemusic.player.data.model.formatDuration
 import com.offlinemusic.player.ui.theme.YtmAccent
 import com.offlinemusic.player.ui.theme.YtmAccentText
@@ -206,7 +210,7 @@ fun NowPlayingSheet(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = track.title,
+                            text = track.displayTitle,
                             color = YtmPrimaryText,
                             style = MaterialTheme.typography.titleLarge,
                             maxLines = 2,
@@ -215,8 +219,8 @@ fun NowPlayingSheet(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "${track.artist} · ${track.album}",
-                            color = YtmSecondaryText,
+                            text = "${track.displayArtist} · ${track.displayAlbum}",
+                            color = if (track.isUnknownArtist) YtmTertiaryText else YtmSecondaryText,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

@@ -3,7 +3,6 @@ package com.offlinemusic.player.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,13 +15,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -146,114 +142,6 @@ fun AddToPlaylistSheet(
                                     checked = checked,
                                     onCheckedChange = { onToggle(playlist.id, it) },
                                     colors = CheckboxDefaults.colors(checkedColor = YtmAccent)
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-        }
-    }
-}
-
-/**
- * Current queue; tapping a row jumps to it, ✕ removes that entry, and "Clear upcoming"
- * drops everything after the current song. Rows are intentionally not keyed by track id —
- * "Play Next" may queue the same song more than once.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun QueueSheet(
-    queue: List<Track>,
-    currentIndex: Int,
-    isPlaying: Boolean,
-    onPlayIndex: (Int) -> Unit,
-    onRemoveIndex: (Int) -> Unit = {},
-    onClearUpcoming: () -> Unit = {},
-    onDismiss: () -> Unit
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = YtmSurface
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val listMaxHeight = maxHeight * 0.7f
-            Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Queue",
-                        color = YtmPrimaryText,
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier
-                            .weight(1f)
-                            .semantics { heading() }
-                    )
-                    Text(
-                        text = pluralSongs(queue.size),
-                        color = YtmSecondaryText,
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    if (currentIndex in queue.indices && currentIndex < queue.lastIndex) {
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(
-                            onClick = onClearUpcoming,
-                            contentPadding = PaddingValues(horizontal = 8.dp),
-                            colors = ButtonDefaults.textButtonColors(contentColor = YtmSecondaryText)
-                        ) {
-                            Text("Clear upcoming", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = listMaxHeight)
-                ) {
-                    items(queue.size) { index ->
-                        val track = queue[index]
-                        val isCurrent = index == currentIndex
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onPlayIndex(index) }
-                                .heightIn(min = 60.dp)
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            TrackArtwork(track = track, modifier = Modifier.size(44.dp), cornerRadius = 8.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (isCurrent) {
-                                        NowPlayingBars(isPlaying = isPlaying, modifier = Modifier.padding(end = 6.dp))
-                                    }
-                                    Text(
-                                        track.title,
-                                        color = if (isCurrent) YtmAccent else YtmPrimaryText,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                }
-                                Text(
-                                    track.artist,
-                                    color = YtmSecondaryText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Text(track.durationLabel, color = YtmTertiaryText, style = MaterialTheme.typography.labelMedium)
-                            IconButton(onClick = { onRemoveIndex(index) }) {
-                                Icon(
-                                    Icons.Filled.Close,
-                                    contentDescription = "Remove ${track.title} from queue",
-                                    tint = YtmTertiaryText,
-                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }

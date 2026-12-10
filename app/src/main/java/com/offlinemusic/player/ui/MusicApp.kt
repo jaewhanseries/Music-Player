@@ -17,18 +17,27 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -47,7 +56,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -82,7 +95,7 @@ import com.offlinemusic.player.ui.components.NowPlayingSheet
 import com.offlinemusic.player.ui.components.PlaylistEditorSheet
 import com.offlinemusic.player.ui.components.PlaylistEditorTarget
 import com.offlinemusic.player.ui.components.PlaylistNameDialog
-import com.offlinemusic.player.ui.components.QueueSheet
+import com.offlinemusic.player.ui.components.QueueBottomSheet
 import com.offlinemusic.player.ui.components.SongInfoDialog
 import com.offlinemusic.player.ui.components.SleepTimerChoice
 import com.offlinemusic.player.ui.components.SleepTimerDialog
@@ -97,20 +110,21 @@ import com.offlinemusic.player.ui.screens.HomeScreen
 import com.offlinemusic.player.ui.screens.LibraryScreen
 import com.offlinemusic.player.ui.screens.PermissionScreen
 import com.offlinemusic.player.ui.screens.PlaylistDetailScreen
-import com.offlinemusic.player.ui.screens.SearchScreen
 import com.offlinemusic.player.ui.screens.SettingsScreen
+import com.offlinemusic.player.ui.screens.SmartSearchScreen
+import com.offlinemusic.player.ui.theme.AmbientGlassBackground
+import com.offlinemusic.player.ui.theme.GlassSurface
+import com.offlinemusic.player.ui.theme.GlassTextPrimary
+import com.offlinemusic.player.ui.theme.GlassTextSecondary
 import com.offlinemusic.player.ui.theme.OfflineMusicTheme
 import com.offlinemusic.player.ui.theme.ThemeSettings
+import com.offlinemusic.player.ui.theme.rememberDynamicGlassColors
 import com.offlinemusic.player.playback.BackgroundPlayback
 import com.offlinemusic.player.playback.PlayHistoryStore
 import com.offlinemusic.player.playback.SleepTimer
 import com.offlinemusic.player.playback.SoundEqualizer
 import com.offlinemusic.player.playback.SoundBoost
-import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
-import com.offlinemusic.player.ui.theme.YtmPrimaryText
-import com.offlinemusic.player.ui.theme.YtmSecondaryText
-import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
 import com.offlinemusic.player.ui.viewmodels.AppUpdateViewModel
 import com.offlinemusic.player.ui.viewmodels.DownloadsViewModel
 import com.offlinemusic.player.ui.viewmodels.LibraryViewModel
@@ -476,8 +490,18 @@ fun MusicApp(
         else -> Screen.Search
     }
 
+    // ---- Adaptive glass: Palette colours of the playing artwork drive the ambient mesh
+    // behind the whole app (see ui/theme/GlassTheme.kt + AmbientBackground.kt).
+    val darkMode = themeMode.isDark(isSystemInDarkTheme())
+    val glassColors = rememberDynamicGlassColors(track = currentTrack, darkMode = darkMode)
+    // A pushed page (playlist/album/artist/folder) clears the tab highlight, as before.
+    val navSelectedTab = if (selectedPlaylistId == 0L && selectedAlbumId == 0L &&
+        selectedArtistName == null && selectedFolderPath == null
+    ) selectedTab else -1
+
+    AmbientGlassBackground(glassColors = glassColors, darkMode = darkMode) {
     Scaffold(
-        containerColor = YtmBackground,
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             Column {
@@ -496,39 +520,21 @@ fun MusicApp(
                             onPlayPause = { playerViewModel.togglePlayPause(context) },
                             onNext = { playerViewModel.next() },
                             showLyricsChip = currentLyricsUi?.hasSyncedLyrics == true,
-                            onLyricsClick = { showLyrics = true }
+                            onLyricsClick = { showLyrics = true },
+                            onQueueClick = { showQueue = true }
                         )
                     }
                 }
-                NavigationBar(containerColor = YtmBackground, tonalElevation = 0.dp) {
-                    val items = listOf(
-                        Triple(0, "Home", Icons.Filled.Home),
-                        Triple(1, "Library", YtmIcons.LibraryMusic),
-                        Triple(2, "Search", Icons.Filled.Search)
-                    )
-                    items.forEach { (index, label, icon) ->
-                        NavigationBarItem(
-                            selected = selectedTab == index && selectedPlaylistId == 0L &&
-                                selectedAlbumId == 0L && selectedArtistName == null && selectedFolderPath == null,
-                            onClick = {
-                                selectedTab = index
-                                selectedPlaylistId = 0L
-                                selectedAlbumId = 0L
-                                selectedArtistName = null
-                                selectedFolderPath = null
-                            },
-                            icon = { Icon(icon, contentDescription = label) },
-                            label = { Text(label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = YtmPrimaryText,
-                                selectedTextColor = YtmPrimaryText,
-                                unselectedIconColor = YtmSecondaryText,
-                                unselectedTextColor = YtmSecondaryText,
-                                indicatorColor = YtmSurfaceVariant
-                            )
-                        )
+                GlassNavigationBar(
+                    selectedTab = navSelectedTab,
+                    onTabSelected = { index ->
+                        selectedTab = index
+                        selectedPlaylistId = 0L
+                        selectedAlbumId = 0L
+                        selectedArtistName = null
+                        selectedFolderPath = null
                     }
-                }
+                )
             }
         }
     ) { padding ->
@@ -790,23 +796,32 @@ fun MusicApp(
                         onSortChange = libraryViewModel::setSortOption
                     )
 
-                    Screen.Search -> SearchScreen(
-                        tracks = tracks,
-                        albums = albums,
-                        artists = artists,
-                        playlists = playlists,
-                        playlistCovers = playlistCovers,
-                        playlistCounts = playlistCounts,
-                        currentTrackId = currentTrack?.id,
-                        isPlaying = isPlaying,
-                        favoriteIds = favoriteIds,
-                        onTrackClick = onTrackClick,
-                        onTrackMenu = onTrackMenu,
-                        onToggleFavorite = onToggleFavorite,
-                        onPlaylistClick = { selectedPlaylistId = it.id },
-                        onAlbumClick = { selectedAlbumId = it.id },
-                        onArtistClick = { selectedArtistName = it.name }
-                    )
+                    Screen.Search -> {
+                        // Cached lyric lines for the "In Lyrics" filter; re-read every time
+                        // the search tab is entered so new lookups show up.
+                        val lyricIndex by produceState(initialValue = emptyMap<Long, List<String>>()) {
+                            value = lyricsViewModel.searchIndex()
+                        }
+                        SmartSearchScreen(
+                            tracks = tracks,
+                            albums = albums,
+                            artists = artists,
+                            playlists = playlists,
+                            playlistCovers = playlistCovers,
+                            playlistCounts = playlistCounts,
+                            currentTrackId = currentTrack?.id,
+                            isPlaying = isPlaying,
+                            favoriteIds = favoriteIds,
+                            lyricLines = lyricIndex,
+                            onTrackClick = onTrackClick,
+                            onTrackMenu = onTrackMenu,
+                            onToggleFavorite = onToggleFavorite,
+                            onAddToQueue = { playerViewModel.addToQueue(context, it) },
+                            onPlaylistClick = { selectedPlaylistId = it.id },
+                            onAlbumClick = { selectedAlbumId = it.id },
+                            onArtistClick = { selectedArtistName = it.name }
+                        )
+                    }
                 }
             }
         }
@@ -891,8 +906,14 @@ fun MusicApp(
                 track = track,
                 lyrics = currentLyricsUi ?: LyricsUi(trackId = track.id),
                 positionMs = positionMs,
+                durationMs = durationMs,
+                isPlaying = isPlaying,
                 onClose = { showLyrics = false },
                 onSeek = { playerViewModel.seekTo(it) },
+                onPlayPause = { playerViewModel.togglePlayPause(context) },
+                onPrevious = { playerViewModel.previous() },
+                onNext = { playerViewModel.next() },
+                onQueueClick = { showQueue = true },
                 onFetch = { lyricsViewModel.fetch(track, userInitiated = true, force = true) }
             )
         }
@@ -1080,7 +1101,7 @@ fun MusicApp(
     }
 
     if (showQueue) {
-        QueueSheet(
+        QueueBottomSheet(
             queue = queue,
             currentIndex = queueIndex,
             isPlaying = isPlaying,
@@ -1089,10 +1110,12 @@ fun MusicApp(
                 showQueue = false
             },
             onRemoveIndex = { playerViewModel.removeFromQueue(it) },
+            onMove = { from, to -> playerViewModel.moveQueueItem(from, to) },
             onClearUpcoming = { playerViewModel.clearUpcoming() },
             onDismiss = { showQueue = false }
         )
     }
+    } // AmbientGlassBackground
 }
 
 private suspend fun showSnack(
@@ -1122,5 +1145,84 @@ private fun shareTrack(context: Context, track: Track) {
     }
     runCatching {
         context.startActivity(Intent.createChooser(send, "Share \"${track.title}\""))
+    }
+}
+
+/**
+ * The three-tab navigation as one floating frosted-glass pill, inset from the screen
+ * edges (replaces the flat Material NavigationBar). [selectedTab] is -1 while a page is
+ * pushed on top of a tab, exactly like the previous indicator logic.
+ */
+@Composable
+private fun GlassNavigationBar(
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit
+) {
+    val items = listOf(
+        Triple(0, "Home", Icons.Filled.Home as ImageVector),
+        Triple(1, "Library", YtmIcons.LibraryMusic),
+        Triple(2, "Search", Icons.Filled.Search as ImageVector)
+    )
+    GlassSurface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(28.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            items.forEach { (index, label, icon) ->
+                GlassNavItem(
+                    label = label,
+                    icon = icon,
+                    selected = selectedTab == index,
+                    onClick = { onTabSelected(index) }
+                )
+            }
+        }
+    }
+}
+
+/** One destination inside the glass navigation pill: indicator bar, icon, label. */
+@Composable
+private fun GlassNavItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Selected marker: a short bright hairline above the icon.
+        Box(
+            modifier = Modifier
+                .height(3.dp)
+                .width(18.dp)
+                .clip(RoundedCornerShape(50))
+                .background(if (selected) GlassTextPrimary else Color.Transparent)
+        )
+        Spacer(Modifier.height(5.dp))
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (selected) GlassTextPrimary else GlassTextSecondary,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) GlassTextPrimary else GlassTextSecondary
+        )
     }
 }

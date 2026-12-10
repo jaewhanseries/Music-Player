@@ -18,6 +18,10 @@ interface LyricsDao {
     @Query("SELECT trackId FROM lyrics")
     suspend fun lookedUpTrackIds(): List<Long>
 
+    /** Every cached row that actually carries lyric text — the "In Lyrics" search index. */
+    @Query("SELECT * FROM lyrics WHERE plainLyrics IS NOT NULL OR syncedLyrics IS NOT NULL")
+    suspend fun allWithText(): List<LyricsEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(lyrics: LyricsEntity)
 

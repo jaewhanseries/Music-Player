@@ -74,14 +74,23 @@ class MusicRepository(private val context: Context) {
                         else -> ""
                     }
                     val uri = ContentUris.withAppendedId(collection, id)
+                    // MediaStore reports a missing tag as the literal string "<unknown>"
+                    // (not null/blank), so a plain isNotBlank check lets it straight into
+                    // the lists. Normalise it here, at the source, to the friendly fallback.
+                    fun cleanTag(value: String?, fallback: String): String {
+                        val v = value?.trim().orEmpty()
+                        return if (v.isEmpty() || v.equals("<unknown>", ignoreCase = true)) fallback else v
+                    }
                     tracks += Track(
                         id = id,
                         uri = uri,
-                        title = cursor.getString(titleCol)?.takeIf { it.isNotBlank() }
-                            ?: cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME))
-                            ?: "Unknown Title",
-                        artist = cursor.getString(artistCol)?.takeIf { it.isNotBlank() } ?: "Unknown Artist",
-                        album = cursor.getString(albumCol)?.takeIf { it.isNotBlank() } ?: "Unknown Album",
+                        title = cleanTag(
+                            cursor.getString(titleCol)
+                                ?: cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)),
+                            "Unknown Title"
+                        ),
+                        artist = cleanTag(cursor.getString(artistCol), "Unknown Artist"),
+                        album = cleanTag(cursor.getString(albumCol), "Unknown Album"),
                         durationMs = cursor.getLong(durationCol),
                         albumId = cursor.getLong(albumIdCol),
                         folderPath = folder,

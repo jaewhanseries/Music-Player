@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -30,18 +29,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.model.Track
+import com.offlinemusic.player.data.model.displayArtist
+import com.offlinemusic.player.data.model.displayTitle
+import com.offlinemusic.player.data.model.isUnknownArtist
+import com.offlinemusic.player.ui.theme.GlassSurface
+import com.offlinemusic.player.ui.theme.GlassTextPrimary
+import com.offlinemusic.player.ui.theme.GlassTextSecondary
 import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmDivider
 import com.offlinemusic.player.ui.theme.YtmIcons
-import com.offlinemusic.player.ui.theme.YtmPrimaryText
-import com.offlinemusic.player.ui.theme.YtmSecondaryText
-import com.offlinemusic.player.ui.theme.YtmSurface
 import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
+import com.offlinemusic.player.ui.theme.YtmTertiaryText
 
 /**
- * Persistent bar above the navigation. [positionMs] / [durationMs] are handed over as
- * [State] objects on purpose: they change twice a second while playing, and only this
- * composable (not the whole screen) should recompose when they do.
+ * Persistent bar above the navigation, as a floating frosted-glass pill inset from the
+ * screen edges. [positionMs] / [durationMs] are handed over as [State] objects on purpose:
+ * they change twice a second while playing, and only this composable (not the whole
+ * screen) should recompose when they do. The queue button opens the Up Next sheet.
  */
 @Composable
 fun MiniPlayer(
@@ -54,7 +58,8 @@ fun MiniPlayer(
     onNext: () -> Unit,
     /** Shown when timed lyrics are available for this song (YouTube-Music-style pill). */
     showLyricsChip: Boolean = false,
-    onLyricsClick: () -> Unit = {}
+    onLyricsClick: () -> Unit = {},
+    onQueueClick: () -> Unit = {}
 ) {
     val duration = durationMs.value
     val progress = if (duration > 0) {
@@ -63,7 +68,12 @@ fun MiniPlayer(
         0f
     }
 
-    Surface(color = YtmSurface, contentColor = YtmPrimaryText) {
+    GlassSurface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(28.dp)
+    ) {
         Column {
             LinearProgressIndicator(
                 progress = { progress },
@@ -71,30 +81,30 @@ fun MiniPlayer(
                     .fillMaxWidth()
                     .height(2.dp),
                 color = YtmAccentText,
-                trackColor = YtmSurfaceVariant
+                trackColor = YtmSurfaceVariant.copy(alpha = 0.5f)
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onClick)
-                    .heightIn(min = 64.dp)
+                    .heightIn(min = 60.dp)
                     .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TrackArtwork(track = track, modifier = Modifier.size(44.dp), cornerRadius = 8.dp)
+                TrackArtwork(track = track, modifier = Modifier.size(44.dp), cornerRadius = 10.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = track.title,
-                        color = YtmPrimaryText,
+                        text = track.displayTitle,
+                        color = GlassTextPrimary,
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.basicMarquee()
                     )
                     Text(
-                        text = track.artist,
-                        color = YtmSecondaryText,
+                        text = track.displayArtist,
+                        color = if (track.isUnknownArtist) YtmTertiaryText else GlassTextSecondary,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -109,14 +119,22 @@ fun MiniPlayer(
                             .clickable(onClick = onLyricsClick)
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Text("LYRICS", color = YtmPrimaryText, style = MaterialTheme.typography.labelSmall)
+                        Text("LYRICS", color = GlassTextPrimary, style = MaterialTheme.typography.labelSmall)
                     }
+                }
+                IconButton(onClick = onQueueClick) {
+                    Icon(
+                        YtmIcons.QueueMusic,
+                        contentDescription = "Queue",
+                        tint = GlassTextPrimary,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
                 IconButton(onClick = onPlayPause) {
                     Icon(
                         imageVector = if (isPlaying) YtmIcons.Pause else Icons.Filled.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = YtmPrimaryText,
+                        tint = GlassTextPrimary,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -124,7 +142,7 @@ fun MiniPlayer(
                     Icon(
                         YtmIcons.SkipNext,
                         contentDescription = "Next",
-                        tint = YtmPrimaryText,
+                        tint = GlassTextPrimary,
                         modifier = Modifier.size(28.dp)
                     )
                 }

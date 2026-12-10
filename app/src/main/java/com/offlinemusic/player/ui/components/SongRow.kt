@@ -47,6 +47,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.model.Track
+import com.offlinemusic.player.data.model.displayArtist
+import com.offlinemusic.player.data.model.displayTitle
+import com.offlinemusic.player.data.model.isUnknownArtist
 import com.offlinemusic.player.ui.theme.YtmAccent
 import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmIcons
@@ -89,7 +92,9 @@ fun SongRow(
     /** Whether the song is in Favorites (only matters when [onToggleFavorite] is provided). */
     isFavorite: Boolean = false,
     /** When provided, a ♥ button is shown on the row that toggles Favorites membership. */
-    onToggleFavorite: (() -> Unit)? = null
+    onToggleFavorite: (() -> Unit)? = null,
+    /** When provided, a quick "+ Queue" button is shown before the ⋮ menu (search results). */
+    onAddToQueueClick: (() -> Unit)? = null
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -111,7 +116,7 @@ fun SongRow(
                     NowPlayingBars(isPlaying = isPlaying, modifier = Modifier.padding(end = 6.dp))
                 }
                 Text(
-                    text = track.title,
+                    text = track.displayTitle,
                     color = if (isCurrent) YtmAccent else YtmPrimaryText,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
@@ -119,9 +124,12 @@ fun SongRow(
                     modifier = Modifier.weight(1f, fill = false)
                 )
             }
+            // A missing artist tag renders as a muted "Unknown Artist" instead of the
+            // raw "<unknown>" MediaStore placeholder.
+            val unknownArtist = subtitle == null && track.isUnknownArtist
             Text(
-                text = subtitle ?: track.artist,
-                color = YtmSecondaryText,
+                text = subtitle ?: track.displayArtist,
+                color = if (unknownArtist) YtmTertiaryText else YtmSecondaryText,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -138,14 +146,24 @@ fun SongRow(
         }
 
         if (onToggleFavorite != null) {
-            FavoriteButton(isFavorite = isFavorite, title = track.title, onClick = onToggleFavorite)
+            FavoriteButton(isFavorite = isFavorite, title = track.displayTitle, onClick = onToggleFavorite)
+        }
+
+        if (onAddToQueueClick != null) {
+            IconButton(onClick = onAddToQueueClick) {
+                Icon(
+                    YtmIcons.QueueMusic,
+                    contentDescription = "Add ${track.displayTitle} to queue",
+                    tint = YtmSecondaryText
+                )
+            }
         }
 
         Box {
             IconButton(onClick = { menuExpanded = true }) {
                 Icon(
                     Icons.Filled.MoreVert,
-                    contentDescription = "More options for ${track.title}",
+                    contentDescription = "More options for ${track.displayTitle}",
                     tint = YtmSecondaryText
                 )
             }

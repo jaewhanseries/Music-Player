@@ -53,6 +53,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Track
+import com.offlinemusic.player.data.model.displayArtist
+import com.offlinemusic.player.data.model.displayTitle
+import com.offlinemusic.player.data.model.isUnknownArtist
 import com.offlinemusic.player.ui.components.BackgroundPlaybackCard
 import com.offlinemusic.player.ui.components.UpdateCard
 import com.offlinemusic.player.update.AppUpdate
@@ -434,15 +437,15 @@ private fun TrackTile(track: Track, isCurrent: Boolean, onClick: () -> Unit) {
         TrackArtwork(track = track, modifier = Modifier.size(132.dp), cornerRadius = 12.dp)
         Spacer(Modifier.height(8.dp))
         Text(
-            track.title,
+            track.displayTitle,
             color = if (isCurrent) YtmAccent else YtmPrimaryText,
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            track.artist,
-            color = YtmSecondaryText,
+            track.displayArtist,
+            color = if (track.isUnknownArtist) YtmTertiaryText else YtmSecondaryText,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
