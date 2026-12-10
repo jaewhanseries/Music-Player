@@ -93,7 +93,7 @@ fun QueueBottomSheet(
     isPlaying: Boolean,
     onPlayIndex: (Int) -> Unit,
     onRemoveIndex: (Int) -> Unit = {},
-    onMove: (fromIndex: Int, toIndex: Int) -> Unit = {},
+    onMove: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
     onClearUpcoming: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
@@ -274,6 +274,13 @@ fun QueueBottomSheet(
                                 row = row,
                                 rows = rows,
                                 upNextStart = upNextStart,
+                                // animateItem()/zIndex need LazyItemScope — only the
+                                // items() call site has it, so build it here.
+                                itemModifier = if (dragState.draggingKey == row.token) {
+                                    Modifier.zIndex(1f)
+                                } else {
+                                    Modifier.animateItem()
+                                },
                                 dragState = dragState,
                                 listState = listState,
                                 scope = scope,
@@ -298,6 +305,7 @@ private fun QueueRowItem(
     row: QueueRow,
     rows: androidx.compose.runtime.snapshots.SnapshotStateList<QueueRow>,
     upNextStart: Int,
+    itemModifier: Modifier,
     dragState: ReorderDragState,
     listState: LazyListState,
     scope: CoroutineScope,
@@ -339,7 +347,7 @@ private fun QueueRowItem(
     SwipeToDismissBox(
         state = dismissState,
         // While dragging, the row snaps to its slot instead of sliding away.
-        modifier = if (isDragging) Modifier.zIndex(1f) else Modifier.animateItem(),
+        modifier = itemModifier,
         backgroundContent = {
             Box(
                 modifier = Modifier

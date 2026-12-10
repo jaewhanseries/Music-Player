@@ -45,32 +45,40 @@ fun AmbientGlassBackground(
 ) {
     val baseColor = if (darkMode) Color(0xFF0B0E14) else Color(0xFFF3F5F9)
     androidx.compose.runtime.CompositionLocalProvider(LocalGlassColors provides glassColors) {
+        // maxWidth/maxHeight only exist inside BoxWithConstraintsScope (the content
+        // lambda), so the base colour stays on the modifier and the two radial glows
+        // live on an inner Box composed within the scope.
         BoxWithConstraints(
             modifier = modifier
                 .fillMaxSize()
                 .background(baseColor)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            glassColors.primaryGlow.copy(alpha = if (darkMode) 0.55f else 0.30f),
-                            Color.Transparent
-                        ),
-                        center = Offset(maxWidth.value * 0.30f, maxHeight.value * 0.22f),
-                        radius = maxWidth.value * 1.1f
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                glassColors.primaryGlow.copy(alpha = if (darkMode) 0.55f else 0.30f),
+                                Color.Transparent
+                            ),
+                            center = Offset(maxWidth.value * 0.30f, maxHeight.value * 0.22f),
+                            radius = maxWidth.value * 1.1f
+                        )
                     )
-                )
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            glassColors.secondaryGlow.copy(alpha = if (darkMode) 0.65f else 0.25f),
-                            baseColor.copy(alpha = 0.85f)
-                        ),
-                        center = Offset(maxWidth.value * 0.85f, maxHeight.value * 0.85f),
-                        radius = maxWidth.value * 1.4f
-                    )
-                ),
-            content = content
-        )
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                glassColors.secondaryGlow.copy(alpha = if (darkMode) 0.65f else 0.25f),
+                                baseColor.copy(alpha = 0.85f)
+                            ),
+                            center = Offset(maxWidth.value * 0.85f, maxHeight.value * 0.85f),
+                            radius = maxWidth.value * 1.4f
+                        )
+                    ),
+                content = content
+            )
+        }
     }
 }
 
