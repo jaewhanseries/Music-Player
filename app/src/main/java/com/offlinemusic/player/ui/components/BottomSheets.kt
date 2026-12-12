@@ -1,5 +1,6 @@
 package com.offlinemusic.player.ui.components
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -31,6 +33,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,10 +42,12 @@ import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.pluralSongs
 import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
 import com.offlinemusic.player.ui.theme.YtmSurface
+import com.offlinemusic.player.ui.theme.YtmDivider
 import com.offlinemusic.player.ui.theme.YtmTertiaryText
 
 /**
@@ -173,10 +178,14 @@ fun QueueSheet(
     onClearUpcoming: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
+    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = YtmSurface
+        containerColor = YtmSurface.copy(alpha = 0.96f),
+        scrimColor = Color.Black.copy(alpha = 0.55f),
+        shape = sheetShape,
+        modifier = Modifier.border(1.dp, YtmDivider.copy(alpha = 0.75f), sheetShape)
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val listMaxHeight = maxHeight * 0.7f
@@ -232,7 +241,7 @@ fun QueueSheet(
                                     }
                                     Text(
                                         track.title,
-                                        color = if (isCurrent) YtmAccent else YtmPrimaryText,
+                                        color = if (isCurrent) YtmAccentText else YtmPrimaryText,
                                         style = MaterialTheme.typography.bodyMedium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,

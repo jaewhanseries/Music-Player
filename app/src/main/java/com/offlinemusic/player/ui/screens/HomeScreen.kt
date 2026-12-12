@@ -3,6 +3,7 @@ package com.offlinemusic.player.ui.screens
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +22,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -65,7 +70,9 @@ import com.offlinemusic.player.playback.BackgroundStatus
 import com.offlinemusic.player.ui.pluralSongs
 import com.offlinemusic.player.ui.theme.YtmAccent
 import com.offlinemusic.player.ui.theme.YtmAccentText
+import com.offlinemusic.player.ui.theme.YtmOnAccent
 import com.offlinemusic.player.ui.theme.YtmBackground
+import com.offlinemusic.player.ui.theme.YtmDivider
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
@@ -135,11 +142,12 @@ fun HomeScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
+                .padding(start = 16.dp, end = 4.dp, top = 16.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(greeting, color = YtmPrimaryText, style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (tracks.isEmpty()) "Your library" else pluralSongs(tracks.size),
                     color = YtmSecondaryText,
@@ -298,11 +306,23 @@ fun HomeScreen(
                 // Remembered so a 10k-song library is never re-sorted on every recomposition.
                 val recentlyAdded = remember(tracks) { tracks.sortedByDescending { it.dateAddedSec }.take(10) }
                 val quickPicks = remember(tracks) { tracks.take(5) }
+                val spotlight = recentlyPlayed.firstOrNull() ?: recentlyAdded.firstOrNull()
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 16.dp)
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp)
                 ) {
+                    if (spotlight != null) {
+                        item {
+                            SpotlightCard(
+                                track = spotlight,
+                                isRecentlyPlayed = recentlyPlayed.isNotEmpty(),
+                                onClick = { onTrackClick(spotlight) }
+                            )
+                            Spacer(Modifier.height(22.dp))
+                        }
+                    }
+
                     item {
                         SectionHeader("Recently added")
                         TrackTileRow(tracks = recentlyAdded, keyPrefix = "added", currentTrackId = currentTrackId, onTrackClick = onTrackClick)
@@ -404,7 +424,73 @@ fun HomeScreen(
     }
 }
 
-/** One playlist in the Home "Your playlists" carousel (cover, name, song count). */
+/** A focused home-card that makes resuming a recent track a single, obvious tap. */
+@Composable
+private fun SpotlightCard(
+    track: Track,
+    isRecentlyPlayed: Boolean,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(YtmAccent.copy(alpha = 0.22f), YtmSurfaceVariant, YtmSurfaceVariant)
+                ),
+                shape
+            )
+            .border(1.dp, YtmDivider.copy(alpha = 0.7f), shape)
+            .clickable(onClick = onClick, role = Role.Button)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TrackArtwork(track = track, modifier = Modifier.size(72.dp), cornerRadius = 12.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (isRecentlyPlayed) "PICK UP WHERE YOU LEFT OFF" else "A GOOD PLACE TO START",
+                color = YtmAccentText,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = track.title,
+                color = YtmPrimaryText,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = track.artist,
+                color = YtmSecondaryText,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .background(YtmAccent, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.PlayArrow,
+                contentDescription = "Play ${track.title}",
+                tint = YtmOnAccent,
+                modifier = Modifier.size(26.dp)
+            )
+        }
+    }
+}
+
 /** A horizontal strip of [TrackTile]s — Recently added / Recently played / Most played. */
 @Composable
 private fun TrackTileRow(
@@ -435,7 +521,7 @@ private fun TrackTile(track: Track, isCurrent: Boolean, onClick: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(
             track.title,
-            color = if (isCurrent) YtmAccent else YtmPrimaryText,
+            color = if (isCurrent) YtmAccentText else YtmPrimaryText,
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

@@ -109,9 +109,9 @@ class LyricsRepository(context: Context) {
         val durationSec = (track.durationMs / 1000).toInt().takeIf { it in 1..3600 }
         val album = track.album.trim().takeIf { it.isNotEmpty() && !it.startsWith("<unknown") }
 
+        // Try alternate title spellings when tags contain video labels, track numbers or credits.
+        val candidates = lyricTitleCandidates(track.title, title)
         if (artist.isNotBlank()) {
-            // Exact lookup with the cleaned title, then with the raw one.
-            val candidates = linkedSetOf(cleanTitle(title), title).filter { it.isNotBlank() }
             for (candidate in candidates) {
                 when (val record = withRetry { getRecord(artist, candidate, album, durationSec) }) {
                     is Record.Found -> {
@@ -124,16 +124,20 @@ class LyricsRepository(context: Context) {
             }
         }
 
-        // Fallback: keyword search; the hit closest in length to the file wins.
-        val query = listOf(artist, title).filter { it.isNotBlank() }.joinToString(" ")
-        return when (val record = withRetry { searchRecords(query) }) {
-            is Record.Found -> {
-                val best = pickBest(record.body, durationSec) ?: return LyricsLookup.NotFound
-                foundFrom(best)
+        // Fallback: search with each title spelling; exact tagged titles can fail when rips
+        // include featured artists, punctuation or uploader/video suffixes.
+        for (candidate in candidates.ifEmpty { listOf(title) }) {
+            val query = listOf(artist, candidate).filter { it.isNotBlank() }.joinToString(" ")
+            when (val record = withRetry { searchRecords(query) }) {
+                is Record.Found -> {
+                    val best = pickBest(record.body, durationSec)
+                    if (best != null) return foundFrom(best)
+                }
+                Record.NotFound -> Unit
+                is Record.Error -> return LyricsLookup.Unavailable(record.reason)
             }
-            Record.NotFound -> LyricsLookup.NotFound
-            is Record.Error -> LyricsLookup.Unavailable(record.reason)
         }
+        return LyricsLookup.NotFound
     }
 
     private fun getRecord(artist: String, title: String, album: String?, durationSec: Int?): Record {
@@ -254,12 +258,23 @@ private val JUNK_BRACKETS = Regex(
 )
 private val LEADING_TRACK_NUMBER = Regex("""^\s*\d{1,3}\s*[.\-)]\s*""")
 private val MULTI_SPACE = Regex("""\s{2,}""")
+private val FEATURE_CREDIT = Regex("""(?i)\s*(?:\(|\[)?\s*(?:feat(?:uring)?|ft)\.?\s+.+?(?:\)|\])?\s*$""")
+private val ARTIST_TITLE_SEPARATOR = Regex("""\s+[-–—]\s+""")
 
 /** "Song (Official Video)" → "Song"; also drops a leading "01 - " track number. */
 internal fun cleanTitle(title: String): String {
     val cleaned = LEADING_TRACK_NUMBER.replace(JUNK_BRACKETS.replace(title, " "), "")
     return MULTI_SPACE.replace(cleaned, " ").trim(' ', '-', ',', '.')
 }
+
+/** Candidate spellings, preserving the original credit and then trying a feature-free title. */
+internal fun lyricTitleCandidates(vararg titles: String): List<String> = titles
+    .flatMap { raw ->
+        val cleaned = cleanTitle(raw)
+        listOf(cleaned, cleanTitle(FEATURE_CREDIT.replace(cleaned, "")))
+    }
+    .filter(String::isNotBlank)
+    .distinctBy { it.lowercase().replace(MULTI_SPACE, " ") }
 
 /**
  * Artist and title to search for. Files ripped as "Artist - Song" with an empty artist tag
@@ -271,11 +286,12 @@ internal fun splitArtistTitle(track: Track): Pair<String, String> {
     var artist = rawArtist
     var title = cleanTitle(track.title.trim())
     val artistUnknown = artist.isEmpty() || artist.equals("<unknown>", ignoreCase = true) ||
-        artist.equals("unknown", ignoreCase = true) || artist.equals("unknown artist", ignoreCase = true)
-    val dash = title.indexOf(" - ")
-    if (dash > 0) {
-        val left = title.substring(0, dash).trim()
-        val right = title.substring(dash + 3).trim()
+        artist.equals("unknown", ignoreCase = true) || artist.equals("unknown artist", ignoreCase = true) ||
+        artist.equals("n/a", ignoreCase = true)
+    val separator = ARTIST_TITLE_SEPARATOR.find(title)
+    if (separator != null) {
+        val left = title.substring(0, separator.range.first).trim()
+        val right = title.substring(separator.range.last + 1).trim()
         if (right.isNotEmpty()) {
             if (artistUnknown) {
                 artist = left

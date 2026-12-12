@@ -49,6 +49,18 @@ class LrcParserTest {
     }
 
     @Test
+    fun `lyrics title candidates retry without featured credits`() {
+        assertEquals(
+            listOf("Song (feat. Guest Artist)", "Song"),
+            lyricTitleCandidates("Song (feat. Guest Artist)")
+        )
+        assertEquals(
+            listOf("Song"),
+            lyricTitleCandidates("01 - Song [Official Audio]")
+        )
+    }
+
+    @Test
     fun `cleanTitle strips video junk and leading track numbers`() {
         assertEquals("Song", cleanTitle("Song (Official Video)"))
         assertEquals("Song", cleanTitle("Song [Lyric Video]"))

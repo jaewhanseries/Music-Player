@@ -1,9 +1,12 @@
 package com.offlinemusic.player.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,39 +18,61 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.animateFloatAsState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToPx
+import androidx.compose.ui.unit.sp
 import com.offlinemusic.player.data.lyrics.LyricLine
 import com.offlinemusic.player.data.model.Track
+import com.offlinemusic.player.data.model.formatDuration
+import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmOnAccent
+import com.offlinemusic.player.ui.theme.YtmDivider
+import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
+import com.offlinemusic.player.ui.theme.YtmSurface
 import com.offlinemusic.player.ui.theme.YtmTertiaryText
 import com.offlinemusic.player.ui.viewmodels.LyricsUi
 
@@ -61,8 +86,13 @@ fun LyricsScreen(
     track: Track,
     lyrics: LyricsUi,
     positionMs: State<Long>,
+    durationMs: State<Long>,
+    isPlaying: Boolean,
     onClose: () -> Unit,
     onSeek: (Long) -> Unit,
+    onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
     onFetch: () -> Unit
 ) {
     Column(
@@ -119,14 +149,15 @@ fun LyricsScreen(
             }
         }
 
-        when {
+        Box(modifier = Modifier.weight(1f)) {
+            when {
             // Only show the spinner when there is nothing to show yet; a refresh keeps the
             // current lyrics on screen.
             lyrics.loading && !lyrics.fetched -> MessageState(title = "Finding lyrics…", body = null, loading = true)
             lyrics.instrumental -> MessageState(title = "Instrumental", body = "This song has no lyrics.")
             lyrics.notFound -> MessageState(
                 title = "No lyrics found",
-                body = "The lyrics database has nothing that matches this song yet.",
+                body = "No match for this title yet. Check the song's title and artist tags, then try again.",
                 actionLabel = "Try again",
                 onAction = onFetch
             )
@@ -139,11 +170,108 @@ fun LyricsScreen(
             lyrics.hasSyncedLyrics -> SyncedLyrics(lines = lyrics.syncedLines, positionMs = positionMs, onSeek = onSeek)
             lyrics.plainLines.isNotEmpty() -> PlainLyrics(lines = lyrics.plainLines)
             else -> MessageState(title = "No lyrics", body = "Nothing to show for this song.", actionLabel = "Try again", onAction = onFetch)
+            }
+        }
+        LyricsPlaybackDock(
+            positionMs = positionMs,
+            durationMs = durationMs,
+            isPlaying = isPlaying,
+            onSeek = onSeek,
+            onPlayPause = onPlayPause,
+            onPrevious = onPrevious,
+            onNext = onNext
+        )
+    }
+}
+
+/** Compact floating transport dock with a conventional horizontal, rounded-thumb scrubber. */
+@Composable
+private fun LyricsPlaybackDock(
+    positionMs: State<Long>,
+    durationMs: State<Long>,
+    isPlaying: Boolean,
+    onSeek: (Long) -> Unit,
+    onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit
+) {
+    var scrubPosition by remember { mutableFloatStateOf(-1f) }
+    val duration = durationMs.value.coerceAtLeast(1L)
+    val sliderValue = if (scrubPosition >= 0f) scrubPosition.coerceIn(0f, duration.toFloat())
+    else positionMs.value.toFloat().coerceIn(0f, duration.toFloat())
+    val shape = RoundedCornerShape(24.dp)
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .border(1.dp, YtmDivider.copy(alpha = 0.8f), shape),
+        shape = shape,
+        color = YtmSurface.copy(alpha = 0.96f)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    formatDuration(sliderValue.toLong()),
+                    color = YtmSecondaryText,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.width(38.dp),
+                    textAlign = TextAlign.End
+                )
+                Slider(
+                    value = sliderValue,
+                    onValueChange = { scrubPosition = it },
+                    onValueChangeFinished = {
+                        if (scrubPosition >= 0f) onSeek(scrubPosition.toLong())
+                        scrubPosition = -1f
+                    },
+                    valueRange = 0f..duration.toFloat(),
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    colors = SliderDefaults.colors(
+                        thumbColor = YtmAccent,
+                        activeTrackColor = YtmAccent,
+                        inactiveTrackColor = YtmTertiaryText.copy(alpha = 0.38f)
+                    )
+                )
+                Text(
+                    formatDuration(durationMs.value),
+                    color = YtmSecondaryText,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.width(38.dp),
+                    textAlign = TextAlign.Start
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onPrevious) {
+                    Icon(YtmIcons.SkipPrevious, contentDescription = "Previous", tint = YtmPrimaryText)
+                }
+                IconButton(
+                    onClick = onPlayPause,
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .size(40.dp)
+                        .background(YtmAccent, CircleShape)
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) YtmIcons.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        tint = YtmOnAccent,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                IconButton(onClick = onNext) {
+                    Icon(YtmIcons.SkipNext, contentDescription = "Next", tint = YtmPrimaryText)
+                }
+            }
         }
     }
 }
 
-/** Timed lyrics: the current line is highlighted and kept near the top; tap a line to seek. */
+/** Timed lyrics: the active line is bold, bright and kept vertically centred. */
 @Composable
 private fun SyncedLyrics(lines: List<LyricLine>, positionMs: State<Long>, onSeek: (Long) -> Unit) {
     val listState = rememberLazyListState()
@@ -159,29 +287,63 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: State<Long>, onSeek
             }
         }
     }
-    LaunchedEffect(currentLine) {
-        if (currentLine >= 0 && !listState.isScrollInProgress && System.currentTimeMillis() >= manualScrollUntil) {
-            listState.animateScrollToItem((currentLine - 2).coerceAtLeast(0))
-        }
-    }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
-    ) {
-        itemsIndexed(lines) { index, line ->
-            val active = index == currentLine
-            Text(
-                text = line.text,
-                color = if (active) YtmPrimaryText else YtmTertiaryText,
-                style = if (active) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSeek(line.timeMs) }
-                    .padding(vertical = 10.dp)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val centerOffsetPx = with(LocalDensity.current) {
+            (maxHeight / 2 - 28.dp).coerceAtLeast(0.dp).roundToPx()
+        }
+        LaunchedEffect(currentLine, centerOffsetPx) {
+            if (currentLine >= 0 && !listState.isScrollInProgress && System.currentTimeMillis() >= manualScrollUntil) {
+                listState.animateScrollToItem(currentLine, scrollOffset = -centerOffsetPx)
+            }
+        }
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val fadeHeight = 72.dp.toPx().coerceAtMost(size.height)
+                    val fade = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, YtmBackground.copy(alpha = 0.96f)),
+                        startY = size.height - fadeHeight,
+                        endY = size.height
+                    )
+                    onDrawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = fade,
+                            topLeft = Offset(0f, size.height - fadeHeight),
+                            size = Size(size.width, fadeHeight)
+                        )
+                    }
+                },
+            contentPadding = PaddingValues(
+                horizontal = 24.dp,
+                top = (maxHeight / 2 - 28.dp).coerceAtLeast(12.dp),
+                bottom = (maxHeight / 2 - 28.dp).coerceAtLeast(96.dp)
             )
+        ) {
+            itemsIndexed(lines) { index, line ->
+                val active = index == currentLine
+                val emphasis by animateFloatAsState(
+                    targetValue = if (active) 1f else 0f,
+                    label = "lyricEmphasis"
+                )
+                Text(
+                    text = line.text,
+                    color = if (active) YtmAccentText else YtmPrimaryText.copy(alpha = 0.45f),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = (16f + emphasis * 4f).sp,
+                        lineHeight = (24f + emphasis * 4f).sp
+                    ),
+                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSeek(line.timeMs) }
+                        .padding(vertical = 12.dp)
+                )
+            }
         }
     }
 }
