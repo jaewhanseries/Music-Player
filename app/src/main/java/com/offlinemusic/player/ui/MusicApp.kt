@@ -147,7 +147,7 @@ fun MusicAppRoot(
     val themeMode by ThemeSettings.mode.collectAsStateWithLifecycle()
     val activeTrack by playerViewModel.currentTrack.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
-    OfflineMusicTheme(darkTheme = themeMode.isDark(systemDark)) {
+    OfflineMusicTheme(darkTheme = themeMode.isDark(systemDark), mode = themeMode) {
         ArtworkAccentProvider(
             artworkUri = activeTrack?.artworkUri,
             albumArtworkUri = activeTrack?.albumArtworkUri

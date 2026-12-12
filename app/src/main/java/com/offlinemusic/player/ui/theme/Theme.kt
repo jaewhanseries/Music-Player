@@ -63,9 +63,10 @@ private fun colorSchemeFor(palette: YtmPalette, dark: Boolean): ColorScheme {
 @Composable
 fun OfflineMusicTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    mode: com.offlinemusic.player.data.model.ThemeMode = if (darkTheme) com.offlinemusic.player.data.model.ThemeMode.DARK else com.offlinemusic.player.data.model.ThemeMode.LIGHT,
     content: @Composable () -> Unit
 ) {
-    val palette = if (darkTheme) DarkPalette else LightPalette
+    val palette = paletteFor(mode, darkTheme)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

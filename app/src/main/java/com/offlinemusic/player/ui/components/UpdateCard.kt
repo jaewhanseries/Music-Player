@@ -27,7 +27,7 @@ import com.offlinemusic.player.ui.theme.YtmSecondaryText
 import com.offlinemusic.player.ui.theme.YtmSurface
 
 /**
- * "Music 1.4.0 available" — shown on Home when GitHub has a release newer than the installed
+ * "Music 1.5.0 available" — shown on Home when GitHub has a release newer than the installed
  * one. Download opens the APK (browser download → Android's installer, in place); Later hides
  * the card until the next release.
  */

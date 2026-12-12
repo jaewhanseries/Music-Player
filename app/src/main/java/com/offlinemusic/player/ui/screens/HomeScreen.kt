@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.offlinemusic.player.data.db.PlaylistEntity
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.ui.components.BackgroundPlaybackCard
@@ -146,10 +147,17 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "CURATED ROTATION",
+                    color = YtmAccentText,
+                    style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 1.4.sp
+                )
+                Spacer(Modifier.height(3.dp))
                 Text(greeting, color = YtmPrimaryText, style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (tracks.isEmpty()) "Your library" else pluralSongs(tracks.size),
+                    text = if (tracks.isEmpty()) "Your library" else "${pluralSongs(tracks.size)} · on this device",
                     color = YtmSecondaryText,
                     style = MaterialTheme.typography.bodySmall
                 )

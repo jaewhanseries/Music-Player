@@ -23,11 +23,11 @@ import coil.request.SuccessResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val FallbackAccent = Color(0xFF6366F1)
+private val FallbackAccent = Color(0xFFE0A458)
 
 /**
  * Publishes a softly animated, vibrant color sampled from the active song's artwork. The
- * normal artwork URI is tried first and the album fallback second; missing art uses Indigo.
+ * normal artwork URI is tried first and the album fallback second; missing art uses amber.
  */
 @Composable
 fun ArtworkAccentProvider(

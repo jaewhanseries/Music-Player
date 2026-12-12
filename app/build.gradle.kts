@@ -22,8 +22,8 @@ plugins {
  */
 /**
  * CI (`.github/workflows/build-apk.yml`) passes the GitHub Actions run number here, so every
- * build gets a distinct versionCode and a visible build number, e.g. "1.4.0 (build 42)". Local
- * builds without the variable stay at versionCode 1 / plain "1.4.0".
+ * build gets a distinct versionCode and a visible build number, e.g. "1.5.0 (build 42)". Local
+ * builds without the variable stay at versionCode 1 / plain "1.5.0".
  */
 val ciBuildNumber: Int? = System.getenv("MUSIC_BUILD_NUMBER")?.trim()?.toIntOrNull()?.takeIf { it > 0 }
 val buildSuffix: String = ciBuildNumber?.let { " (build $it)" } ?: ""
@@ -43,7 +43,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = ciBuildNumber ?: 1
-        versionName = "1.4.0"
+        versionName = "1.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

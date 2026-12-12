@@ -44,7 +44,9 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,9 +79,9 @@ import com.offlinemusic.player.ui.theme.YtmTertiaryText
 import com.offlinemusic.player.ui.viewmodels.LyricsUi
 
 /**
- * Full-screen lyrics for the current song. Timed lyrics keep the line being sung highlighted
- * and centred (tap any line to jump there); plain lyrics scroll as text. [positionMs] is a
- * [State] on purpose: the 500 ms ticker recomposes only this screen, not the app.
+ * Full-screen lyrics for the current song. Synced lines stay highlighted and seekable; the
+ * Synced / Full pill switches between karaoke follow-along and a complete text view. [positionMs]
+ * is a [State] on purpose: the 500 ms ticker recomposes only this screen, not the app.
  */
 @Composable
 fun LyricsScreen(
@@ -95,6 +97,12 @@ fun LyricsScreen(
     onNext: () -> Unit,
     onFetch: () -> Unit
 ) {
+    var showFullLyrics by rememberSaveable(track.id, lyrics.fetched) {
+        mutableStateOf(!lyrics.hasSyncedLyrics)
+    }
+    val fullLyrics = remember(lyrics.trackId, lyrics.plainLines, lyrics.syncedLines) {
+        lyrics.plainLines.ifEmpty { lyrics.syncedLines.map { it.text } }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -149,6 +157,29 @@ fun LyricsScreen(
             }
         }
 
+        if (lyrics.hasSyncedLyrics) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 8.dp, bottom = 4.dp)
+                    .background(YtmSurface.copy(alpha = 0.9f), CircleShape)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LyricsModePill(
+                    label = "Synced",
+                    selected = !showFullLyrics,
+                    onClick = { showFullLyrics = false }
+                )
+                LyricsModePill(
+                    label = "Full",
+                    selected = showFullLyrics,
+                    onClick = { showFullLyrics = true }
+                )
+            }
+        }
+
         Box(modifier = Modifier.weight(1f)) {
             when {
             // Only show the spinner when there is nothing to show yet; a refresh keeps the
@@ -167,8 +198,8 @@ fun LyricsScreen(
                 actionLabel = "Find lyrics",
                 onAction = onFetch
             )
-            lyrics.hasSyncedLyrics -> SyncedLyrics(lines = lyrics.syncedLines, positionMs = positionMs, onSeek = onSeek)
-            lyrics.plainLines.isNotEmpty() -> PlainLyrics(lines = lyrics.plainLines)
+            lyrics.hasSyncedLyrics && !showFullLyrics -> SyncedLyrics(lines = lyrics.syncedLines, positionMs = positionMs, onSeek = onSeek)
+            fullLyrics.isNotEmpty() -> PlainLyrics(lines = fullLyrics)
             else -> MessageState(title = "No lyrics", body = "Nothing to show for this song.", actionLabel = "Try again", onAction = onFetch)
             }
         }
@@ -180,6 +211,24 @@ fun LyricsScreen(
             onPlayPause = onPlayPause,
             onPrevious = onPrevious,
             onNext = onNext
+        )
+    }
+}
+
+@Composable
+private fun LyricsModePill(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        shape = CircleShape,
+        color = if (selected) YtmAccent else Color.Transparent
+    ) {
+        Text(
+            text = label,
+            color = if (selected) YtmOnAccent else YtmSecondaryText,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
         )
     }
 }
