@@ -266,7 +266,7 @@ private fun LyricsPlaybackDock(
     onNext: () -> Unit,
     onQueueClick: () -> Unit
 ) {
-    var scrubPosition by remember { mutableFloatStateOf(-1f) }
+    var scrubPosition by remember(durationMs.value) { mutableFloatStateOf(-1f) }
     val duration = durationMs.value.coerceAtLeast(1L)
     val sliderValue = if (scrubPosition >= 0f) scrubPosition.coerceIn(0f, duration.toFloat())
     else positionMs.value.toFloat().coerceIn(0f, duration.toFloat())
@@ -291,12 +291,18 @@ private fun LyricsPlaybackDock(
                 )
                 Slider(
                     value = sliderValue,
-                    onValueChange = { scrubPosition = it },
+                    onValueChange = { value ->
+                        scrubPosition = value
+                        // Seek while dragging so the timestamp and playback position respond
+                        // immediately; onValueChangeFinished commits the final exact position.
+                        onSeek(value.toLong())
+                    },
                     onValueChangeFinished = {
                         if (scrubPosition >= 0f) onSeek(scrubPosition.toLong())
                         scrubPosition = -1f
                     },
                     valueRange = 0f..duration.toFloat(),
+                    enabled = durationMs.value > 0,
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     colors = SliderDefaults.colors(
                         thumbColor = YtmAccent,
