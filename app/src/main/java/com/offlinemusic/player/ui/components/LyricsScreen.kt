@@ -36,9 +36,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.animateFloatAsState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -60,12 +60,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.roundToPx
 import androidx.compose.ui.unit.sp
 import com.offlinemusic.player.data.lyrics.LyricLine
 import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.model.formatDuration
 import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmOnAccent
 import com.offlinemusic.player.ui.theme.YtmDivider
 import com.offlinemusic.player.ui.theme.YtmIcons
@@ -287,6 +287,7 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: State<Long>, onSeek
             }
         }
     }
+    val lyricFadeColor = YtmBackground
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val centerOffsetPx = with(LocalDensity.current) {
@@ -305,7 +306,7 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: State<Long>, onSeek
                 .drawWithCache {
                     val fadeHeight = 72.dp.toPx().coerceAtMost(size.height)
                     val fade = Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, YtmBackground.copy(alpha = 0.96f)),
+                        colors = listOf(Color.Transparent, lyricFadeColor.copy(alpha = 0.96f)),
                         startY = size.height - fadeHeight,
                         endY = size.height
                     )
@@ -319,7 +320,8 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: State<Long>, onSeek
                     }
                 },
             contentPadding = PaddingValues(
-                horizontal = 24.dp,
+                start = 24.dp,
+                end = 24.dp,
                 top = (maxHeight / 2 - 28.dp).coerceAtLeast(12.dp),
                 bottom = (maxHeight / 2 - 28.dp).coerceAtLeast(96.dp)
             )
