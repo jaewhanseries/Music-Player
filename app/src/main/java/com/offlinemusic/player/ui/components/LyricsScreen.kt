@@ -189,7 +189,7 @@ fun LyricsScreen(
             lyrics.instrumental -> MessageState(title = "Instrumental", body = "This song has no lyrics.")
             lyrics.notFound -> MessageState(
                 title = "No lyrics found",
-                body = "No match for this title yet. Check the song's title and artist tags, then try again.",
+                body = "No match yet. Search also tries alternate spellings, featured credits, remixes and title-only matches. Check the tags, then try again.",
                 actionLabel = "Try again",
                 onAction = onFetch
             )

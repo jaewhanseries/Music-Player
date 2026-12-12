@@ -61,6 +61,18 @@ class LrcParserTest {
     }
 
     @Test
+    fun `lyrics title candidates retry remix and version suffixes without losing the original`() {
+        assertEquals(
+            listOf("Akala Ko Nung Una (Flow G Remix)", "Akala Ko Nung Una"),
+            lyricTitleCandidates("Akala Ko Nung Una (Flow G Remix)")
+        )
+        assertEquals(
+            listOf("Song - Radio Edit", "Song"),
+            lyricTitleCandidates("Song - Radio Edit")
+        )
+    }
+
+    @Test
     fun `cleanTitle strips video junk and leading track numbers`() {
         assertEquals("Song", cleanTitle("Song (Official Video)"))
         assertEquals("Song", cleanTitle("Song [Lyric Video]"))
