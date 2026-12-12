@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.offlinemusic.player.data.model.Track
+import com.offlinemusic.player.ui.theme.YtmAccent
 import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmDivider
 import com.offlinemusic.player.ui.theme.YtmIcons
@@ -63,14 +64,22 @@ fun MiniPlayer(
         0f
     }
 
-    Surface(color = YtmSurface, contentColor = YtmPrimaryText) {
+    val cardShape = RoundedCornerShape(18.dp)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, YtmAccent.copy(alpha = 0.26f), cardShape),
+        shape = cardShape,
+        color = YtmSurface.copy(alpha = 0.96f),
+        contentColor = YtmPrimaryText
+    ) {
         Column {
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(2.dp),
-                color = YtmAccentText,
+                color = YtmAccent,
                 trackColor = YtmSurfaceVariant
             )
             Row(

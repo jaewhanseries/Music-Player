@@ -1,6 +1,7 @@
 package com.offlinemusic.player.ui.components
 
 import android.net.Uri
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +55,7 @@ import com.offlinemusic.player.data.model.Track
 import com.offlinemusic.player.data.model.formatDuration
 import com.offlinemusic.player.ui.theme.YtmAccent
 import com.offlinemusic.player.ui.theme.YtmAccentText
+import com.offlinemusic.player.ui.theme.YtmOnAccent
 import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPlaceholderIcon
@@ -83,6 +86,7 @@ fun NowPlayingSheet(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onQueueClick: () -> Unit,
+    isQueueOpen: Boolean = false,
     onLyricsClick: () -> Unit = {},
     isFavorite: Boolean = false,
     onToggleFavorite: () -> Unit = {},
@@ -102,7 +106,12 @@ fun NowPlayingSheet(
         positionMs.value.toFloat().coerceIn(0f, maxDuration)
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(YtmBackground)) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(YtmBackground)
+            .then(if (isQueueOpen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(10.dp) else Modifier)
+    ) {
         // Dynamic blurred backdrop from album art
         if (track.artworkUri != Uri.EMPTY) {
             TrackArtworkImage(
@@ -121,6 +130,11 @@ fun NowPlayingSheet(
                         listOf(YtmBackground.copy(alpha = 0.60f), YtmBackground.copy(alpha = 0.95f))
                     )
                 )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.radialGradient(listOf(YtmAccent.copy(alpha = 0.16f), Color.Transparent)))
         )
 
         // Responsive: artwork shrinks on short/split-screen windows and the whole
@@ -257,8 +271,8 @@ fun NowPlayingSheet(
                     valueRange = 0f..maxDuration,
                     modifier = Modifier.fillMaxWidth(),
                     colors = SliderDefaults.colors(
-                        thumbColor = YtmPrimaryText,
-                        activeTrackColor = YtmPrimaryText,
+                        thumbColor = YtmAccent,
+                        activeTrackColor = YtmAccent,
                         inactiveTrackColor = YtmTertiaryText.copy(alpha = 0.4f)
                     )
                 )
@@ -293,20 +307,20 @@ fun NowPlayingSheet(
                         onClick = onPlayPause,
                         modifier = Modifier
                             .size(68.dp)
-                            .background(YtmPrimaryText, CircleShape)
+                            .background(YtmAccent, CircleShape)
                     ) {
                         if (isBuffering) {
                             // Loading state: spinner takes the place of the glyph.
                             CircularProgressIndicator(
                                 modifier = Modifier.size(28.dp),
-                                color = YtmBackground,
+                                color = YtmOnAccent,
                                 strokeWidth = 3.dp
                             )
                         } else {
                             Icon(
                                 imageVector = if (isPlaying) YtmIcons.Pause else Icons.Filled.PlayArrow,
                                 contentDescription = if (isPlaying) "Pause" else "Play",
-                                tint = YtmBackground,
+                                tint = YtmOnAccent,
                                 modifier = Modifier.size(36.dp)
                             )
                         }

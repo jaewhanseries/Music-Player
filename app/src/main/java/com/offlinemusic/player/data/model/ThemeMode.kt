@@ -6,13 +6,14 @@ package com.offlinemusic.player.data.model
  */
 enum class ThemeMode(val stored: String, val label: String) {
     SYSTEM("SYSTEM", "Follow system"),
-    DARK("DARK", "Dark"),
-    LIGHT("LIGHT", "Light");
+    DARK("DARK", "Velvet Aurora"),
+    LIGHT("LIGHT", "Ceramic Mist"),
+    PRISM("PRISM", "Prism Glass");
 
-    /** Whether the dark palette applies, given whether the system is in dark mode. */
+    /** Whether the dark canvas applies, given whether the system is in dark mode. */
     fun isDark(systemInDarkMode: Boolean): Boolean = when (this) {
         SYSTEM -> systemInDarkMode
-        DARK -> true
+        DARK, PRISM -> true
         LIGHT -> false
     }
 

@@ -28,7 +28,7 @@ private val OfflineMusicShapes = Shapes(
 
 /** Material roles mapped onto a [YtmPalette], so M3 components (dialogs, snacks, tabs) match. */
 private fun colorSchemeFor(palette: YtmPalette, dark: Boolean): ColorScheme {
-    // Text drawn on the red accent / error colour: white works in both themes.
+    // Text drawn on the accent / error color: white works in both themes.
     val onAccent = if (dark) palette.primaryText else Color.White
     return (if (dark) darkColorScheme() else lightColorScheme()).copy(
         primary = palette.primaryText,
@@ -63,9 +63,10 @@ private fun colorSchemeFor(palette: YtmPalette, dark: Boolean): ColorScheme {
 @Composable
 fun OfflineMusicTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    mode: com.offlinemusic.player.data.model.ThemeMode = if (darkTheme) com.offlinemusic.player.data.model.ThemeMode.DARK else com.offlinemusic.player.data.model.ThemeMode.LIGHT,
     content: @Composable () -> Unit
 ) {
-    val palette = if (darkTheme) DarkPalette else LightPalette
+    val palette = paletteFor(mode, darkTheme)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
