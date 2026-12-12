@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 /** A newer release than the one installed, as GitHub's releases/latest describes it. */
 data class AppUpdate(
-    /** "1.5.0" — the tag without its leading "v". */
+    /** "1.50.1" — the tag without its leading "v". */
     val version: String,
     /** The release page (notes, all downloads). */
     val releaseUrl: String,
@@ -72,7 +72,7 @@ object UpdateCheck {
         return false
     }
 
-    /** "1.3.1 (build 63)" → "1.3.1"; "v1.5.0" → "1.5.0". */
+    /** "1.3.1 (build 63)" → "1.3.1"; "v1.50.1" → "1.50.1". */
     fun plainVersion(text: String): String =
         text.trim().substringBefore('(').trim().removePrefix("v").trim()
 

@@ -1,5 +1,6 @@
 package com.offlinemusic.player.ui.components
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
@@ -96,7 +98,8 @@ fun LyricsScreen(
     onPlayPause: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onFetch: () -> Unit
+    onFetch: () -> Unit,
+    onQueueClick: () -> Unit = {}
 ) {
     var showFullLyrics by rememberSaveable(track.id, lyrics.fetched) {
         mutableStateOf(!lyrics.hasSyncedLyrics)
@@ -104,106 +107,121 @@ fun LyricsScreen(
     val fullLyrics = remember(lyrics.trackId, lyrics.plainLines, lyrics.syncedLines) {
         lyrics.plainLines.ifEmpty { lyrics.syncedLines.map { it.text } }
     }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(YtmBackground)
-            .systemBarsPadding()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onClose) {
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Close", tint = YtmPrimaryText)
-            }
-            Text(
-                text = "Lyrics",
-                color = YtmSecondaryText,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center
+    Box(modifier = Modifier.fillMaxSize().background(YtmBackground)) {
+        if (track.artworkUri != Uri.EMPTY) {
+            TrackArtworkImage(
+                track = track,
+                modifier = Modifier.fillMaxSize().blur(56.dp)
             )
-            IconButton(onClick = onFetch) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Look up lyrics again", tint = YtmPrimaryText)
-            }
         }
-
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TrackArtwork(track = track, modifier = Modifier.size(56.dp), cornerRadius = 10.dp)
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = track.title,
-                    color = YtmPrimaryText,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() }
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            YtmBackground.copy(alpha = 0.52f),
+                            YtmBackground.copy(alpha = 0.70f),
+                            YtmBackground.copy(alpha = 0.88f)
+                        )
+                    )
                 )
-                Text(
-                    text = track.artist,
-                    color = YtmSecondaryText,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.radialGradient(listOf(YtmAccent.copy(alpha = 0.12f), Color.Transparent)))
+        )
 
-        if (lyrics.hasSyncedLyrics) {
+        Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
             Row(
                 modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(top = 8.dp, bottom = 4.dp)
-                    .background(YtmSurface.copy(alpha = 0.9f), CircleShape)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                LyricsModePill(
-                    label = "Synced",
-                    selected = !showFullLyrics,
-                    onClick = { showFullLyrics = false }
-                )
-                LyricsModePill(
-                    label = "Full",
-                    selected = showFullLyrics,
-                    onClick = { showFullLyrics = true }
-                )
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Close", tint = YtmPrimaryText)
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(YtmSurface.copy(alpha = 0.68f))
+                        .border(1.dp, YtmDivider.copy(alpha = 0.7f), RoundedCornerShape(18.dp))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TrackArtwork(track = track, modifier = Modifier.size(44.dp), cornerRadius = 12.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = track.title,
+                            color = YtmPrimaryText,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = track.artist,
+                            color = YtmSecondaryText,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (lyrics.hasSyncedLyrics) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(YtmSurface.copy(alpha = 0.76f))
+                            .border(1.dp, YtmDivider.copy(alpha = 0.75f), CircleShape)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LyricsModePill("Synced", selected = !showFullLyrics) { showFullLyrics = false }
+                        LyricsModePill("Full", selected = showFullLyrics) { showFullLyrics = true }
+                    }
+                }
+                IconButton(onClick = onFetch) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Look up lyrics again", tint = YtmPrimaryText)
+                }
             }
-        }
 
-        Box(modifier = Modifier.weight(1f)) {
-            when {
-            // Only show the spinner when there is nothing to show yet; a refresh keeps the
-            // current lyrics on screen.
-            lyrics.loading && !lyrics.fetched -> MessageState(title = "Finding lyrics…", body = null, loading = true)
-            lyrics.instrumental -> MessageState(title = "Instrumental", body = "This song has no lyrics.")
-            lyrics.notFound -> MessageState(
-                title = "No lyrics found",
-                body = "No match yet. Search also tries alternate spellings, featured credits, remixes and title-only matches. Check the tags, then try again.",
-                actionLabel = "Try again",
-                onAction = onFetch
-            )
-            !lyrics.fetched -> MessageState(
-                title = "Lyrics not looked up yet",
-                body = "Search the lyrics database for this song. It needs a connection once; the result is saved on this phone.",
-                actionLabel = "Find lyrics",
-                onAction = onFetch
-            )
-            lyrics.hasSyncedLyrics && !showFullLyrics -> SyncedLyrics(lines = lyrics.syncedLines, positionMs = positionMs, onSeek = onSeek)
-            fullLyrics.isNotEmpty() -> PlainLyrics(lines = fullLyrics)
-            else -> MessageState(title = "No lyrics", body = "Nothing to show for this song.", actionLabel = "Try again", onAction = onFetch)
+            Box(modifier = Modifier.weight(1f)) {
+                when {
+                    // Only show the spinner when there is nothing to show yet; a refresh keeps the
+                    // current lyrics on screen.
+                    lyrics.loading && !lyrics.fetched ->
+                        MessageState(title = "Finding lyrics…", body = null, loading = true)
+                    lyrics.instrumental -> MessageState(title = "Instrumental", body = "This song has no lyrics.")
+                    lyrics.notFound -> MessageState(
+                        title = "No lyrics found",
+                        body = "No match yet. Search also tries alternate spellings, featured credits, remixes and title-only matches. Check the tags, then try again.",
+                        actionLabel = "Try again",
+                        onAction = onFetch
+                    )
+                    !lyrics.fetched -> MessageState(
+                        title = "Lyrics not looked up yet",
+                        body = "Search the lyrics database for this song. It needs a connection once; the result is saved on this phone.",
+                        actionLabel = "Find lyrics",
+                        onAction = onFetch
+                    )
+                    lyrics.hasSyncedLyrics && !showFullLyrics ->
+                        SyncedLyrics(lines = lyrics.syncedLines, positionMs = positionMs, onSeek = onSeek)
+                    fullLyrics.isNotEmpty() -> PlainLyrics(lines = fullLyrics)
+                    else -> MessageState(
+                        title = "No lyrics",
+                        body = "Nothing to show for this song.",
+                        actionLabel = "Try again",
+                        onAction = onFetch
+                    )
+                }
             }
-        }
         LyricsPlaybackDock(
             positionMs = positionMs,
             durationMs = durationMs,
@@ -211,9 +229,11 @@ fun LyricsScreen(
             onSeek = onSeek,
             onPlayPause = onPlayPause,
             onPrevious = onPrevious,
-            onNext = onNext
+            onNext = onNext,
+            onQueueClick = onQueueClick
         )
     }
+}
 }
 
 @Composable
@@ -228,8 +248,8 @@ private fun LyricsModePill(label: String, selected: Boolean, onClick: () -> Unit
         Text(
             text = label,
             color = if (selected) YtmOnAccent else YtmSecondaryText,
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
         )
     }
 }
@@ -243,7 +263,8 @@ private fun LyricsPlaybackDock(
     onSeek: (Long) -> Unit,
     onPlayPause: () -> Unit,
     onPrevious: () -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    onQueueClick: () -> Unit
 ) {
     var scrubPosition by remember { mutableFloatStateOf(-1f) }
     val duration = durationMs.value.coerceAtLeast(1L)
@@ -293,28 +314,41 @@ private fun LyricsPlaybackDock(
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onPrevious) {
-                    Icon(YtmIcons.SkipPrevious, contentDescription = "Previous", tint = YtmPrimaryText)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onPrevious) {
+                        Icon(YtmIcons.SkipPrevious, contentDescription = "Previous", tint = YtmPrimaryText)
+                    }
+                    IconButton(
+                        onClick = onPlayPause,
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp)
+                            .size(44.dp)
+                            .background(YtmAccent, CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) YtmIcons.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = YtmOnAccent,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    IconButton(onClick = onNext) {
+                        Icon(YtmIcons.SkipNext, contentDescription = "Next", tint = YtmPrimaryText)
+                    }
                 }
-                IconButton(
-                    onClick = onPlayPause,
+                Row(
                     modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .size(40.dp)
-                        .background(YtmAccent, CircleShape)
+                        .clip(CircleShape)
+                        .clickable(onClick = onQueueClick)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = if (isPlaying) YtmIcons.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = YtmOnAccent,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                IconButton(onClick = onNext) {
-                    Icon(YtmIcons.SkipNext, contentDescription = "Next", tint = YtmPrimaryText)
+                    Icon(YtmIcons.QueueMusic, contentDescription = "Queue", tint = YtmPrimaryText, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Queue", color = YtmPrimaryText, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -356,7 +390,7 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: State<Long>, onSeek
                 .drawWithCache {
                     val fadeHeight = 72.dp.toPx().coerceAtMost(size.height)
                     val fade = Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, lyricFadeColor.copy(alpha = 0.96f)),
+                        colors = listOf(Color.Transparent, lyricFadeColor.copy(alpha = 0.32f)),
                         startY = size.height - fadeHeight,
                         endY = size.height
                     )
@@ -390,6 +424,7 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: State<Long>, onSeek
                         lineHeight = (24f + emphasis * 4f).sp
                     ),
                     fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onSeek(line.timeMs) }
@@ -410,11 +445,12 @@ private fun PlainLyrics(lines: List<String>) {
         itemsIndexed(lines) { _, line ->
             Text(
                 text = line,
-                color = YtmSecondaryText,
+                color = YtmPrimaryText.copy(alpha = 0.78f),
                 style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 6.dp)
+                    .padding(vertical = 8.dp)
             )
         }
     }

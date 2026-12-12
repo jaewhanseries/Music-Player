@@ -932,7 +932,8 @@ fun MusicApp(
                 onPlayPause = { playerViewModel.togglePlayPause(context) },
                 onPrevious = { playerViewModel.previous() },
                 onNext = { playerViewModel.next() },
-                onFetch = { lyricsViewModel.fetch(track, userInitiated = true, force = true) }
+                onFetch = { lyricsViewModel.fetch(track, userInitiated = true, force = true) },
+                onQueueClick = { showQueue = true }
             )
         }
     }

@@ -11,7 +11,7 @@ headset controls, and lets you organise songs into unlimited playlists.
 - **Android 8.0+** (API 26), built for Android 17 (API 37). About 6 MB (R8-shrunk).
 - **Resumes where you left off** — the queue and the position survive the app being closed or
   killed; open it and tap ▶.
-- Every build is numbered: Home ⋮ shows **Music 1.5.0 (build N)**, so you can always tell which
+- Every build is numbered: Home ⋮ shows **Music 1.50.1 (build N)**, so you can always tell which
   build is on the phone.
 - **Three editorial themes** — Velvet Aurora, Ceramic Mist, and Prism Glass, plus an optional
   Follow system setting; switch instantly from Settings → *Appearance*.
@@ -287,7 +287,7 @@ there is nothing to save.
 | **Lyrics** | **Find lyrics when a song plays**, **Lyrics over mobile data**, and **Get lyrics for all songs** with progress and **Cancel**. |
 | **Library** | **Hide short clips** — see above. **Free music & downloads** — see above. **Find duplicates**, **Export playlists**, **Import playlists**, **Export as .m3u**, **Import .m3u** — see above. **Clear play history** — empties *Recently played* / *Most played*. **Rescan library** — re-reads the songs on the phone (same as **⟳** on Home); shows how many songs the library has. |
 | **Privacy & about** | **Check for updates** — when Music opens, asks GitHub which version is latest; a small card on Home offers the download when there is a newer one. **What Music can access** (the honest list: music files, title / artist / length sent to lrclib.net only when you ask for lyrics, search words sent to Jamendo only when you use *Free music*, and one request to GitHub for the update check), **Privacy policy** and **Terms of service** — the full texts, readable in the app. |
-| footer | The build number (**Music 1.5.0 (build N)**) and a reminder that songs never leave the phone. |
+| footer | The build number (**Music 1.50.1 (build N)**) and a reminder that songs never leave the phone. |
 
 The Home **⋮** menu keeps its quick entries (*Get lyrics for all songs*, *Find lyrics when a
 song plays*, *Lyrics over mobile data*, *Sound boost (2×)* and the build number) — they are the
