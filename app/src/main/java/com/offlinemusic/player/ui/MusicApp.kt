@@ -18,10 +18,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
@@ -99,6 +105,7 @@ import com.offlinemusic.player.ui.screens.PermissionScreen
 import com.offlinemusic.player.ui.screens.PlaylistDetailScreen
 import com.offlinemusic.player.ui.screens.SearchScreen
 import com.offlinemusic.player.ui.screens.SettingsScreen
+import com.offlinemusic.player.ui.theme.ArtworkAccentProvider
 import com.offlinemusic.player.ui.theme.OfflineMusicTheme
 import com.offlinemusic.player.ui.theme.ThemeSettings
 import com.offlinemusic.player.playback.BackgroundPlayback
@@ -106,10 +113,14 @@ import com.offlinemusic.player.playback.PlayHistoryStore
 import com.offlinemusic.player.playback.SleepTimer
 import com.offlinemusic.player.playback.SoundEqualizer
 import com.offlinemusic.player.playback.SoundBoost
+import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmBackground
+import com.offlinemusic.player.ui.theme.YtmDivider
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
+import com.offlinemusic.player.ui.theme.YtmSurface
 import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
 import com.offlinemusic.player.ui.viewmodels.AppUpdateViewModel
 import com.offlinemusic.player.ui.viewmodels.DownloadsViewModel
@@ -134,11 +145,17 @@ fun MusicAppRoot(
 ) {
     // Dark unless the user picked Light (or Follow system on a light-mode phone) — see ThemeSettings.
     val themeMode by ThemeSettings.mode.collectAsStateWithLifecycle()
+    val activeTrack by playerViewModel.currentTrack.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
-    OfflineMusicTheme(darkTheme = themeMode.isDark(systemDark)) {
-        MusicApp(libraryViewModel, playerViewModel, lyricsViewModel, downloadsViewModel, appUpdateViewModel, sharedLink, onSharedLinkConsumed)
-        // After a crash, the next launch shows what happened (read from disk, see CrashLog).
-        LastCrashDialog()
+    OfflineMusicTheme(darkTheme = themeMode.isDark(systemDark), mode = themeMode) {
+        ArtworkAccentProvider(
+            artworkUri = activeTrack?.artworkUri,
+            albumArtworkUri = activeTrack?.albumArtworkUri
+        ) {
+            MusicApp(libraryViewModel, playerViewModel, lyricsViewModel, downloadsViewModel, appUpdateViewModel, sharedLink, onSharedLinkConsumed)
+            // After a crash, the next launch shows what happened (read from disk, see CrashLog).
+            LastCrashDialog()
+        }
     }
 }
 
@@ -480,53 +497,69 @@ fun MusicApp(
         containerColor = YtmBackground,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
-            Column {
-                AnimatedVisibility(
-                    visible = currentTrack != null,
-                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+            if (!showLyrics) {
+                val dockShape = RoundedCornerShape(24.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    displayedTrack.value?.let { track ->
-                        MiniPlayer(
-                            track = track,
-                            isPlaying = isPlaying,
-                            positionMs = positionMs,
-                            durationMs = durationMs,
-                            onClick = { showNowPlaying = true },
-                            onPlayPause = { playerViewModel.togglePlayPause(context) },
-                            onNext = { playerViewModel.next() },
-                            showLyricsChip = currentLyricsUi?.hasSyncedLyrics == true,
-                            onLyricsClick = { showLyrics = true }
-                        )
+                    AnimatedVisibility(
+                        visible = currentTrack != null,
+                        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+                    ) {
+                        Column {
+                            displayedTrack.value?.let { track ->
+                                MiniPlayer(
+                                    track = track,
+                                    isPlaying = isPlaying,
+                                    positionMs = positionMs,
+                                    durationMs = durationMs,
+                                    onClick = { showNowPlaying = true },
+                                    onPlayPause = { playerViewModel.togglePlayPause(context) },
+                                    onNext = { playerViewModel.next() },
+                                    showLyricsChip = currentLyricsUi?.hasSyncedLyrics == true,
+                                    onLyricsClick = { showLyrics = true }
+                                )
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
                     }
-                }
-                NavigationBar(containerColor = YtmBackground, tonalElevation = 0.dp) {
-                    val items = listOf(
-                        Triple(0, "Home", Icons.Filled.Home),
-                        Triple(1, "Library", YtmIcons.LibraryMusic),
-                        Triple(2, "Search", Icons.Filled.Search)
-                    )
-                    items.forEach { (index, label, icon) ->
-                        NavigationBarItem(
-                            selected = selectedTab == index && selectedPlaylistId == 0L &&
-                                selectedAlbumId == 0L && selectedArtistName == null && selectedFolderPath == null,
-                            onClick = {
-                                selectedTab = index
-                                selectedPlaylistId = 0L
-                                selectedAlbumId = 0L
-                                selectedArtistName = null
-                                selectedFolderPath = null
-                            },
-                            icon = { Icon(icon, contentDescription = label) },
-                            label = { Text(label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = YtmPrimaryText,
-                                selectedTextColor = YtmPrimaryText,
-                                unselectedIconColor = YtmSecondaryText,
-                                unselectedTextColor = YtmSecondaryText,
-                                indicatorColor = YtmSurfaceVariant
-                            )
+                    NavigationBar(
+                        modifier = Modifier
+                            .clip(dockShape)
+                            .border(1.dp, YtmDivider.copy(alpha = 0.8f), dockShape),
+                        containerColor = YtmSurface.copy(alpha = 0.96f),
+                        tonalElevation = 0.dp
+                    ) {
+                        val items = listOf(
+                            Triple(0, "Home", Icons.Filled.Home),
+                            Triple(1, "Library", YtmIcons.LibraryMusic),
+                            Triple(2, "Search", Icons.Filled.Search)
                         )
+                        items.forEach { (index, label, icon) ->
+                            NavigationBarItem(
+                                selected = selectedTab == index && selectedPlaylistId == 0L &&
+                                    selectedAlbumId == 0L && selectedArtistName == null && selectedFolderPath == null,
+                                onClick = {
+                                    selectedTab = index
+                                    selectedPlaylistId = 0L
+                                    selectedAlbumId = 0L
+                                    selectedArtistName = null
+                                    selectedFolderPath = null
+                                },
+                                icon = { Icon(icon, contentDescription = label) },
+                                label = { Text(label) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = YtmAccent,
+                                    selectedTextColor = YtmAccentText,
+                                    unselectedIconColor = YtmSecondaryText,
+                                    unselectedTextColor = YtmSecondaryText,
+                                    indicatorColor = YtmAccent.copy(alpha = 0.12f)
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -836,6 +869,7 @@ fun MusicApp(
                 onToggleShuffle = { playerViewModel.toggleShuffle() },
                 onCycleRepeat = { playerViewModel.cycleRepeat() },
                 onQueueClick = { showQueue = true },
+                isQueueOpen = showQueue,
                 onLyricsClick = { showLyrics = true },
                 isFavorite = track.id in favoriteIds,
                 onToggleFavorite = { onToggleFavorite(track) },
@@ -891,9 +925,15 @@ fun MusicApp(
                 track = track,
                 lyrics = currentLyricsUi ?: LyricsUi(trackId = track.id),
                 positionMs = positionMs,
+                durationMs = durationMs,
+                isPlaying = isPlaying,
                 onClose = { showLyrics = false },
                 onSeek = { playerViewModel.seekTo(it) },
-                onFetch = { lyricsViewModel.fetch(track, userInitiated = true, force = true) }
+                onPlayPause = { playerViewModel.togglePlayPause(context) },
+                onPrevious = { playerViewModel.previous() },
+                onNext = { playerViewModel.next() },
+                onFetch = { lyricsViewModel.fetch(track, userInitiated = true, force = true) },
+                onQueueClick = { showQueue = true }
             )
         }
     }

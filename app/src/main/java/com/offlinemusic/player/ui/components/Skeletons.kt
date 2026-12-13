@@ -25,7 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import com.offlinemusic.player.ui.theme.DarkPalette
+import androidx.compose.ui.graphics.luminance
 import com.offlinemusic.player.ui.theme.LocalYtmPalette
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -34,12 +34,12 @@ import androidx.compose.ui.unit.dp
 private val SkeletonBase: Color
     @Composable
     @ReadOnlyComposable
-    get() = if (LocalYtmPalette.current === DarkPalette) Color(0xFF161616) else Color(0xFFE9E9E9)
+    get() = if (LocalYtmPalette.current.background.luminance() < 0.35f) Color(0xFF202431) else Color(0xFFE9E6E0)
 
 private val SkeletonHighlight: Color
     @Composable
     @ReadOnlyComposable
-    get() = if (LocalYtmPalette.current === DarkPalette) Color(0xFF262626) else Color(0xFFF3F3F3)
+    get() = if (LocalYtmPalette.current.background.luminance() < 0.35f) Color(0xFF303746) else Color(0xFFF5F2ED)
 
 /** A shimmering placeholder block — used while the library is being scanned. */
 @Composable

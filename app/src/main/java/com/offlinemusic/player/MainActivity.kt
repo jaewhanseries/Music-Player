@@ -20,8 +20,7 @@ import com.offlinemusic.player.ui.viewmodels.AppUpdateViewModel
 import com.offlinemusic.player.ui.viewmodels.DownloadsViewModel
 import com.offlinemusic.player.ui.viewmodels.LibraryViewModel
 import com.offlinemusic.player.ui.viewmodels.LyricsViewModel
-import com.offlinemusic.player.ui.theme.DarkPalette
-import com.offlinemusic.player.ui.theme.LightPalette
+import com.offlinemusic.player.ui.theme.paletteFor
 import com.offlinemusic.player.ui.theme.ThemeSettings
 import com.offlinemusic.player.ui.viewmodels.PlayerViewModel
 
@@ -76,7 +75,7 @@ class MainActivity : ComponentActivity() {
         val dark = ThemeSettings.mode.value.isDark(systemDark)
         window.setBackgroundDrawable(
             android.graphics.drawable.ColorDrawable(
-                (if (dark) DarkPalette.background else LightPalette.background).toArgb()
+                paletteFor(ThemeSettings.mode.value, dark).background.toArgb()
             )
         )
         // Same scrims as enableEdgeToEdge()'s defaults; only the dark-mode detection is ours.

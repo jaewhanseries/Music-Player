@@ -45,6 +45,7 @@ import com.offlinemusic.player.data.model.formatSize
 import com.offlinemusic.player.ui.components.TrackArtwork
 import com.offlinemusic.player.ui.pluralSongs
 import com.offlinemusic.player.ui.theme.YtmAccent
+import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmError
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
@@ -171,7 +172,7 @@ private fun DuplicateRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = track.folderPath.substringAfterLast('/').ifBlank { "Unknown folder" },
-                    color = if (isCurrent) YtmAccent else YtmPrimaryText,
+                    color = if (isCurrent) YtmAccentText else YtmPrimaryText,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

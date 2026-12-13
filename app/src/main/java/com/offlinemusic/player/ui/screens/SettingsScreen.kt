@@ -135,9 +135,10 @@ fun SettingsScreen(
                     RadioRow(
                         title = mode.label,
                         subtitle = when (mode) {
-                            ThemeMode.SYSTEM -> "Dark or light, like the phone"
-                            ThemeMode.DARK -> "Always dark"
-                            ThemeMode.LIGHT -> "Always light"
+                            ThemeMode.SYSTEM -> "Follow your device appearance"
+                            ThemeMode.DARK -> "Ink-black canvas with warm artwork accents"
+                            ThemeMode.LIGHT -> "Warm alabaster with soft ceramic surfaces"
+                            ThemeMode.PRISM -> "Smoky slate with cool iridescent glass"
                         },
                         selected = themeMode == mode,
                         onClick = { onThemeMode(mode) }

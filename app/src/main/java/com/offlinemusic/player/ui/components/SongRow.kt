@@ -112,7 +112,7 @@ fun SongRow(
                 }
                 Text(
                     text = track.title,
-                    color = if (isCurrent) YtmAccent else YtmPrimaryText,
+                    color = if (isCurrent) YtmAccentText else YtmPrimaryText,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

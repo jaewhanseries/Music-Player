@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -28,8 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Tab
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,11 +57,13 @@ import com.offlinemusic.player.ui.components.SongMenuAction
 import com.offlinemusic.player.ui.components.SongRow
 import com.offlinemusic.player.ui.theme.YtmAccent
 import com.offlinemusic.player.ui.theme.YtmAccentText
+import com.offlinemusic.player.ui.theme.YtmOnAccent
 import com.offlinemusic.player.ui.theme.YtmError
 import com.offlinemusic.player.ui.theme.YtmIcons
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
 import com.offlinemusic.player.ui.theme.YtmSurfaceElevated
+import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
 import com.offlinemusic.player.ui.theme.YtmTertiaryText
 import com.offlinemusic.player.ui.viewmodels.SortOption
 
@@ -105,13 +109,28 @@ fun LibraryScreen(
     val playlistCountLabel = if (playlists.size == 1) "1 playlist" else "${playlists.size} playlists"
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Five tabs no longer fit a phone's width, so the row scrolls (all visible on tablets).
-        ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
-            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Songs") })
-            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Albums") })
-            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Artists") })
-            Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("Playlists") })
-            Tab(selected = selectedTab == 4, onClick = { selectedTab = 4 }, text = { Text("Folders") })
+        // Pill filters match the glass-library styling while retaining all five library views.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("Songs", "Albums", "Artists", "Playlists", "Folders").forEachIndexed { index, label ->
+                FilterChip(
+                    selected = selectedTab == index,
+                    onClick = { selectedTab = index },
+                    label = { Text(label) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = YtmAccent,
+                        selectedLabelColor = YtmOnAccent,
+                        containerColor = YtmSurfaceVariant,
+                        labelColor = YtmSecondaryText
+                    )
+                )
+            }
         }
 
         // Thin scan indicator — never blocks the list, which keeps showing the last result.
