@@ -129,6 +129,8 @@ fun SettingsScreen(
 
         // ---- Appearance -------------------------------------------------------
         item { SectionLabel("Appearance") }
+        item { SectionLabel("Now Playing style") }
+        item { androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 16.dp)) { com.offlinemusic.player.ui.components.SleevePicker() } }
         item {
             Column {
                 ThemeMode.entries.forEach { mode ->
@@ -264,8 +266,8 @@ fun SettingsScreen(
         }
         item {
             ActionRow(
-                title = "Free music & downloads",
-                subtitle = "Search Jamendo (free, Creative Commons) or download from a link",
+                title = "Downloads",
+                subtitle = "Download from a link",
                 enabled = true,
                 onClick = onOpenFreeMusic
             )
@@ -357,7 +359,7 @@ fun SettingsScreen(
             InfoRow(
                 title = "What Music can access",
                 subtitle = "Music & audio permission: the songs on this phone. Notifications: playback controls. " +
-                    "Internet: to look up lyrics on lrclib.net, for Free music and downloads, and one small request to GitHub " +
+                    "Internet: to look up lyrics on lrclib.net, for direct downloads, and one small request to GitHub " +
                     "for the update check — each only when you use it. No account, no ads, no analytics, no tracking — " +
                     "and no SDKs beyond AndroidX, Media3, Room and Coil."
             )

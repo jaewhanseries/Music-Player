@@ -66,18 +66,4 @@ class DownloadSupportTest {
         assertFalse(DownloadSupport.isHttpUrl(""))
     }
 
-    @Test
-    fun `the credit names the artist, the licence and the song page`() {
-        val track = JamendoTrack(
-            id = 9, title = "T", artist = "Lone", album = "A", durationSec = 10, imageUrl = "",
-            downloadUrl = "https://mp3d.jamendo.com/download/track/9/mp32", downloadAllowed = true,
-            licenseUrl = "https://creativecommons.org/licenses/by-nc-sa/3.0/", pageUrl = "https://www.jamendo.com/track/9"
-        )
-        assertEquals(
-            "Downloaded from Jamendo · Lone · Licence: https://creativecommons.org/licenses/by-nc-sa/3.0/ · https://www.jamendo.com/track/9",
-            DownloadSupport.creditComment(track)
-        )
-        val bare = track.copy(artist = "", licenseUrl = "", pageUrl = "")
-        assertEquals("Downloaded from Jamendo · Unknown artist · Licence: Licence · https://www.jamendo.com", DownloadSupport.creditComment(bare))
-    }
 }

@@ -1,5 +1,6 @@
 package com.offlinemusic.player.ui.components
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -200,7 +201,7 @@ fun QueueSheet(
                             .semantics { heading() }
                     )
                     Text(
-                        text = pluralSongs(queue.size),
+                        text = if (currentIndex in queue.indices) "${currentIndex + 1} / ${queue.size}" else pluralSongs(queue.size),
                         color = YtmSecondaryText,
                         style = MaterialTheme.typography.labelMedium
                     )
@@ -216,7 +217,15 @@ fun QueueSheet(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                val queueScroll = androidx.compose.foundation.lazy.rememberLazyListState(currentIndex.coerceAtLeast(0))
+                if (currentIndex in queue.indices) {
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
+                    TextButton(onClick = { scope.launch { queueScroll.scrollToItem(currentIndex) } }) {
+                        Text("Now playing · ${queue[currentIndex].title}", color = YtmPrimaryText, maxLines = 1)
+                    }
+                }
                 LazyColumn(
+                    state = queueScroll,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = listMaxHeight)

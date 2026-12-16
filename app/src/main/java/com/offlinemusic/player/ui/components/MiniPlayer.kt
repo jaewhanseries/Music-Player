@@ -2,6 +2,10 @@ package com.offlinemusic.player.ui.components
 
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,24 +67,19 @@ fun MiniPlayer(
         0f
     }
 
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = RoundedCornerShape(32.dp)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .border(1.dp, YtmAccent.copy(alpha = 0.26f), cardShape),
+        shadowElevation = 6.dp,
         shape = cardShape,
         color = YtmSurface.copy(alpha = 0.96f),
         contentColor = YtmPrimaryText
     ) {
-        Column {
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp),
-                color = YtmAccent,
-                trackColor = YtmSurfaceVariant
-            )
+        Column(Modifier.background(Brush.horizontalGradient(
+            listOf(YtmAccent.copy(alpha = .18f), YtmSurface, YtmSurfaceVariant)
+        ))) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -90,7 +88,13 @@ fun MiniPlayer(
                     .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TrackArtwork(track = track, modifier = Modifier.size(44.dp), cornerRadius = 8.dp)
+                Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
+                    TrackArtwork(track, Modifier.size(42.dp), cornerRadius = 21.dp)
+                    CircularProgressIndicator(
+                        progress = { progress }, modifier = Modifier.size(50.dp),
+                        color = YtmAccent, trackColor = YtmSurfaceVariant, strokeWidth = 2.dp
+                    )
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -121,11 +125,11 @@ fun MiniPlayer(
                         Text("LYRICS", color = YtmPrimaryText, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                IconButton(onClick = onPlayPause) {
+                IconButton(onClick = onPlayPause, modifier = Modifier.background(YtmPrimaryText, CircleShape)) {
                     Icon(
                         imageVector = if (isPlaying) YtmIcons.Pause else Icons.Filled.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = YtmPrimaryText,
+                        tint = YtmSurface,
                         modifier = Modifier.size(28.dp)
                     )
                 }

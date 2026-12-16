@@ -307,7 +307,7 @@ fun MusicApp(
         else -> "${duplicateGroups.sumOf { it.copies.size }} songs in ${duplicateGroups.size} ${if (duplicateGroups.size == 1) "group" else "groups"}"
     }
     var showDuplicates by rememberSaveable { mutableStateOf(false) }
-    // Home ⋮ / Settings → "Free music & downloads" (Jamendo search, link downloads).
+    // Home ⋮ / Settings → "Downloads" (link downloads).
     var showFreeMusic by rememberSaveable { mutableStateOf(false) }
     var freeMusicLink by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(sharedLink) {

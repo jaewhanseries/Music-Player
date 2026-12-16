@@ -125,7 +125,6 @@ object SongDownloader {
             runCatching { resolver.update(uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null) }
 
             if (mime == "audio/mpeg" && (request.title != null || request.comment != null)) {
-                // The song already carries Jamendo's tags; ours only fill in what is missing and add the credit.
                 runCatching { TagEditor.write(context, uri, null, request.title, request.artist, request.album, request.comment) }
             }
             val id = uri.lastPathSegment?.toLongOrNull() ?: 0L

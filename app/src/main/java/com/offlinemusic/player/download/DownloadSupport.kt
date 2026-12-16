@@ -1,7 +1,7 @@
 package com.offlinemusic.player.download
 
 /**
- * Pure helpers shared by "Download from a link" and the Jamendo search: file names, MIME
+ * Pure helpers for link downloads: file names, MIME
  * types and pulling a URL out of shared text. No Android types — see [DownloadSupportTest].
  */
 object DownloadSupport {
@@ -74,13 +74,4 @@ object DownloadSupport {
     /** Whether [url] is an absolute http(s) URL with no whitespace inside. */
     fun isHttpUrl(url: String): Boolean = url == url.trim() && url.matches(Regex("https?://[^\\s]+", RegexOption.IGNORE_CASE))
 
-    /**
-     * The credit written into a downloaded Jamendo MP3's comment tag, so the licence's
-     * attribution requirement travels with the file: who, under what, from where.
-     */
-    fun creditComment(track: JamendoTrack): String {
-        val licence = track.licenseUrl.ifBlank { track.licenseName }
-        val page = track.pageUrl.ifBlank { "https://www.jamendo.com" }
-        return "Downloaded from Jamendo · ${track.artist.ifBlank { "Unknown artist" }} · Licence: $licence · $page"
-    }
 }

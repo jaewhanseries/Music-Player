@@ -10,7 +10,7 @@ class Id3CommentTest {
 
     @Test
     fun `a comment round-trips through every tag version`() {
-        val credit = "Downloaded from Jamendo · Lone · Licence: https://creativecommons.org/licenses/by-nc-sa/3.0/ · https://www.jamendo.com/track/9"
+        val credit = "Downloaded from Artist · Lone · Licence: https://creativecommons.org/licenses/by-nc-sa/3.0/ · https://www.example.org/track/9"
         for (major in 2..4) {
             val tag = Id3.withComment(Id3.Tag(major, emptyList()), credit)
             assertEquals(major, tag.major)

@@ -123,7 +123,7 @@ fun HomeScreen(
     onDismissUpdate: () -> Unit = {},
     // Home ⋮ → Settings: the full page with every switch (this menu keeps the quick ones).
     onOpenSettings: () -> Unit = {},
-    // Home ⋮ → "Free music & downloads": Jamendo search and download-from-a-link.
+    // Home ⋮ → "Downloads": download-from-a-link.
     onOpenFreeMusic: () -> Unit = {},
     // From the play history (playback/PlayHistoryStore); both sections hide while empty.
     recentlyPlayed: List<Track> = emptyList(),
@@ -148,7 +148,7 @@ fun HomeScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "CURATED ROTATION",
+                    "OFFLINE MUSIC",
                     color = YtmAccentText,
                     style = MaterialTheme.typography.labelSmall,
                     letterSpacing = 1.4.sp
@@ -196,7 +196,7 @@ fun HomeScreen(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Free music & downloads") },
+                        text = { Text("Downloads") },
                         leadingIcon = { Icon(YtmIcons.Headphones, contentDescription = null, tint = YtmSecondaryText) },
                         onClick = {
                             lyricsMenuExpanded = false
@@ -313,7 +313,15 @@ fun HomeScreen(
             else -> {
                 // Remembered so a 10k-song library is never re-sorted on every recomposition.
                 val recentlyAdded = remember(tracks) { tracks.sortedByDescending { it.dateAddedSec }.take(10) }
-                val quickPicks = remember(tracks) { tracks.take(5) }
+                var pickMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Daily") }
+                val day = System.currentTimeMillis() / 86_400_000L
+                val quickPicks = remember(tracks, pickMode, favoriteIds, day) {
+                    when (pickMode) {
+                        "Favorites" -> tracks.asSequence().filter { it.id in favoriteIds }.take(8).toList()
+                        "Newest" -> recentlyAdded.take(8)
+                        else -> tracks.shuffled(kotlin.random.Random(day)).take(8)
+                    }
+                }
                 val spotlight = recentlyPlayed.firstOrNull() ?: recentlyAdded.firstOrNull()
 
                 LazyColumn(
@@ -337,8 +345,24 @@ fun HomeScreen(
                         Spacer(Modifier.height(20.dp))
                     }
 
+                    item {
+                        SectionHeader("Quick picks")
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(listOf("Daily", "Favorites", "Newest")) { mode ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = mode == pickMode,
+                                    onClick = { pickMode = mode },
+                                    label = { Text(mode) }, shape = CircleShape
+                                )
+                            }
+                        }
+                        if (quickPicks.isEmpty()) {
+                            Text("Tap the heart on a song to see it here.", color = YtmSecondaryText,
+                                modifier = Modifier.padding(16.dp))
+                        }
+                    }
                     if (quickPicks.isNotEmpty()) {
-                        item { SectionHeader("Quick picks") }
                         items(quickPicks, key = { it.id }) { track ->
                             SongRow(
                                 track = track,
@@ -439,62 +463,29 @@ private fun SpotlightCard(
     isRecentlyPlayed: Boolean,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(18.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(YtmAccent.copy(alpha = 0.22f), YtmSurfaceVariant, YtmSurfaceVariant)
-                ),
-                shape
-            )
-            .border(1.dp, YtmDivider.copy(alpha = 0.7f), shape)
-            .clickable(onClick = onClick, role = Role.Button)
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        TrackArtwork(track = track, modifier = Modifier.size(72.dp), cornerRadius = 12.dp)
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = if (isRecentlyPlayed) "PICK UP WHERE YOU LEFT OFF" else "A GOOD PLACE TO START",
-                color = YtmAccentText,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(5.dp))
-            Text(
-                text = track.title,
-                color = YtmPrimaryText,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = track.artist,
-                color = YtmSecondaryText,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+    val white = androidx.compose.ui.graphics.Color.White
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        .height(196.dp).clip(RoundedCornerShape(24.dp))
+        .clickable(role = Role.Button, onClick = onClick)) {
+        TrackArtwork(track, Modifier.fillMaxSize(), 0.dp)
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(
+            androidx.compose.ui.graphics.Color.Black.copy(alpha = .87f),
+            androidx.compose.ui.graphics.Color.Black.copy(alpha = .56f),
+            YtmAccent.copy(alpha = .18f)
+        ))))
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 86.dp, bottom = 20.dp)) {
+            Text(if (isRecentlyPlayed) "PLAY AGAIN" else "NEW IN YOUR LIBRARY",
+                color = white, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.6.sp)
+            Spacer(Modifier.height(10.dp))
+            Text(track.title, color = white, style = MaterialTheme.typography.headlineSmall,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, color = white.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.width(12.dp))
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .background(YtmAccent, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.PlayArrow,
-                contentDescription = "Play ${track.title}",
-                tint = YtmOnAccent,
-                modifier = Modifier.size(26.dp)
-            )
+        Box(Modifier.align(Alignment.BottomEnd).padding(18.dp).size(52.dp).background(white, CircleShape),
+            contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${track.title}",
+                tint = androidx.compose.ui.graphics.Color.Black, modifier = Modifier.size(32.dp))
         }
     }
 }

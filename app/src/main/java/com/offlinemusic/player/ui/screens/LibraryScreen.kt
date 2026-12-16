@@ -109,6 +109,8 @@ fun LibraryScreen(
     val playlistCountLabel = if (playlists.size == 1) "1 playlist" else "${playlists.size} playlists"
 
     Column(modifier = Modifier.fillMaxSize()) {
+        Text("Your library", color = YtmPrimaryText, style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp))
         // Pill filters match the glass-library styling while retaining all five library views.
         Row(
             modifier = Modifier
@@ -120,6 +122,7 @@ fun LibraryScreen(
         ) {
             listOf("Songs", "Albums", "Artists", "Playlists", "Folders").forEachIndexed { index, label ->
                 FilterChip(
+                    shape = androidx.compose.foundation.shape.CircleShape,
                     selected = selectedTab == index,
                     onClick = { selectedTab = index },
                     label = { Text(label) },

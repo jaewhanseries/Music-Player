@@ -9,10 +9,6 @@ import com.offlinemusic.player.download.DownloadPrefs
 import com.offlinemusic.player.download.DownloadRequest
 import com.offlinemusic.player.download.DownloadResult
 import com.offlinemusic.player.download.DownloadSupport
-import com.offlinemusic.player.download.JamendoApi
-import com.offlinemusic.player.download.JamendoSearch
-import com.offlinemusic.player.download.JamendoTrack
-import com.offlinemusic.player.download.SearchScope
 import com.offlinemusic.player.download.SongDownloader
 import com.offlinemusic.player.ui.UiMessage
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +22,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * "Free music & downloads": Jamendo searches, link downloads and the list of downloads in
+ * "Downloads": link downloads and the list of downloads in
  * flight. Work runs in [viewModelScope], so it continues while the user moves between screens
  * (not after the app is killed). A finished download is handed to [LibraryViewModel], which
  * rescans MediaStore and files it under the Downloads playlist.
@@ -45,74 +41,23 @@ class DownloadsViewModel(application: Application, private val library: LibraryV
         val message: String? = null
     )
 
-    data class SearchState(
-        val query: String = "",
-        val scope: SearchScope = SearchScope.TITLE,
-        val loading: Boolean = false,
-        val result: JamendoSearch? = null
-    )
-
     private val _jobs = MutableStateFlow<List<Job>>(emptyList())
     val jobs: StateFlow<List<Job>> = _jobs
-
-    private val _search = MutableStateFlow(SearchState())
-    val search: StateFlow<SearchState> = _search
 
     private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 8)
     val messages: SharedFlow<UiMessage> = _messages
 
-    val clientId: StateFlow<String> = DownloadPrefs.clientId
     val mobileData: StateFlow<Boolean> = DownloadPrefs.mobileData
 
     private val flags = ConcurrentHashMap<Long, CancelFlag>()
     private var nextJobId = 1L
-    private var searchGeneration = 0
 
     init {
         DownloadPrefs.load(application)
     }
 
-    fun setClientId(clientId: String) {
-        DownloadPrefs.setClientId(getApplication(), clientId)
-        _search.value = SearchState()
-    }
-
     fun setMobileData(allowed: Boolean) {
         DownloadPrefs.setMobileData(getApplication(), allowed)
-    }
-
-    /** Searches Jamendo; the newest search wins when several overlap. */
-    fun search(query: String, scope: SearchScope) {
-        val text = query.trim()
-        if (text.isEmpty() || clientId.value.isBlank()) {
-            _search.value = SearchState(scope = scope)
-            return
-        }
-        _search.value = SearchState(query = text, scope = scope, loading = true)
-        val generation = ++searchGeneration
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { JamendoApi.search(clientId.value, text, scope) }
-            if (generation == searchGeneration) _search.value = SearchState(query = text, scope = scope, loading = false, result = result)
-        }
-    }
-
-    /** Downloads a Jamendo result the artist allows; credit is written into the file's tags. */
-    fun downloadJamendo(track: JamendoTrack) {
-        if (!track.downloadAllowed || track.downloadUrl.isBlank()) return
-        if (!allowedOnThisNetwork()) return
-        start(
-            title = track.title,
-            request = DownloadRequest(
-                url = track.downloadUrl,
-                baseName = DownloadSupport.baseNameFor(track.title),
-                extension = "mp3",
-                folder = DownloadPrefs.JAMENDO_FOLDER,
-                title = track.title,
-                artist = track.artist.ifBlank { null },
-                album = track.album.ifBlank { null },
-                comment = DownloadSupport.creditComment(track)
-            )
-        )
     }
 
     /** Downloads a direct link (or the first link inside pasted / shared text). */
@@ -148,7 +93,7 @@ class DownloadsViewModel(application: Application, private val library: LibraryV
     private fun allowedOnThisNetwork(): Boolean {
         val manager = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
         if (manager?.isActiveNetworkMetered == true && !mobileData.value) {
-            _messages.tryEmit(UiMessage("Downloads are Wi‑Fi only. Allow mobile data under Free music settings."))
+            _messages.tryEmit(UiMessage("Downloads are Wi‑Fi only. Allow mobile data under Downloads settings."))
             return false
         }
         return true

@@ -4,8 +4,7 @@
 phone: it builds your library automatically, keeps playing in the background with lock-screen and
 headset controls, and lets you organise songs into unlimited playlists.
 
-- **Works offline** — plays the audio files on your device. No account, no ads. Internet is
-  used for one thing only, and only if you want it: looking up lyrics (see [Lyrics](#lyrics)).
+- **Works offline** — plays the audio files on your device. No account, no ads. Online features include optional lyrics, downloads and update checks.
 - **Private** — nothing is uploaded; the library and playlists never leave your phone. The lyrics
   lookup sends just the song's title, artist and length.
 - **Android 8.0+** (API 26), built for Android 17 (API 37). About 6 MB (R8-shrunk).
@@ -227,8 +226,7 @@ Every action confirms itself with a short message at the bottom of the screen
 ### Lyrics
 
 Lyrics come from [LRCLIB](https://lrclib.net), a free community database, and are **saved on your
-phone** — once found, they display with no connection at all. Internet is used for nothing else —
-except for the two things you start yourself: *Free music* and *Download from a link* (next section).
+phone** — once found, they display with no connection at all.
 
 - **While playing:** tap **Lyrics** (top right of Now Playing) or the **LYRICS** pill on the
   mini-player (shown when timed lyrics exist). The line being sung is highlighted and kept centred;
@@ -246,25 +244,12 @@ except for the two things you start yourself: *Free music* and *Download from a 
 - Good tags help: the lookup uses title, artist and length. "Artist - Song" titles with an empty
   artist tag are understood, as is junk like "(Official Video)" or "[Lyrics]".
 
-### Free music & downloads
+### Downloads
 
-Home → **⋮** → **Free music & downloads** (also under Settings → Library). Two ways to add songs,
-both saved as **normal audio files** every player on the phone can see — and listed in the
+Home → **⋮** → **Downloads** (also under Settings → Library). Songs are
+saved as **normal audio files** every player on the phone can see — and listed in the
 **Downloads** playlist. Each download shows progress, can be cancelled, and runs one at a time.
 
-- **Free music (Jamendo)** — search [Jamendo](https://www.jamendo.com), a library of half a
-  million songs by independent artists published under **Creative Commons** licences (free to
-  download and share with credit). Search by **Title**, **Artist** or **Genre**; each result
-  shows the cover, title, artist, length and the licence badge (e.g. *CC BY-NC-SA*). Tap
-  **Download** to keep it (saved to `Music/Jamendo`). Only songs the artist allows can be
-  downloaded — for the others, **Open** goes to the song's page on jamendo.com. The credit the
-  licence asks for (artist · licence link · song page) is written into the file's tags, so it
-  travels with the song.
-- **One-time setup:** Jamendo's API needs a free **Client ID** per app. Register at
-  [devportal.jamendo.com](https://devportal.jamendo.com/) (about five minutes, no cost), create an
-  application (any name, *Non-commercial*, platform *Mobile Android*), copy the **Client ID** and
-  paste it under *Free music & downloads* (or Settings). It is kept on your phone only — the app
-  ships without one, and the Client Secret is never needed.
 - **Download from a link** — paste a **direct link to an audio file** (`mp3`, `m4a`, `flac`, `ogg`,
   `wav`, …) and tap **Download**; saved to `Music/Downloads`. A link that opens a web page (a
   streaming site, a YouTube page) is refused with a hint. You can also **share** such a link from
@@ -285,8 +270,8 @@ there is nothing to save.
 | **Appearance** | **Follow system**, **Velvet Aurora** (deep ink), **Ceramic Mist** (warm light), and **Prism Glass** (smoky slate). The whole app, including the status bar, switches at once. |
 | **Playback** | **Sound boost (2×)** — see above. **Equalizer** — see above (shows *Off*, the preset name or *Not supported on this phone*). **Playback speed** — *Normal*, 1.25×, 1.5× or 1.75× (pitch stays the same; remembered). **Crossfade** — *Off* (default), 3, 5 or 10 seconds: the next song starts while the current one fades out. **Sleep timer** — see above (shows the remaining time while one runs). **Keep music playing in the background** — the same check as the Home card: a green tick when notifications and battery settings are fine, otherwise the **Allow / Unrestrict** buttons and your phone brand's steps. |
 | **Lyrics** | **Find lyrics when a song plays**, **Lyrics over mobile data**, and **Get lyrics for all songs** with progress and **Cancel**. |
-| **Library** | **Hide short clips** — see above. **Free music & downloads** — see above. **Find duplicates**, **Export playlists**, **Import playlists**, **Export as .m3u**, **Import .m3u** — see above. **Clear play history** — empties *Recently played* / *Most played*. **Rescan library** — re-reads the songs on the phone (same as **⟳** on Home); shows how many songs the library has. |
-| **Privacy & about** | **Check for updates** — when Music opens, asks GitHub which version is latest; a small card on Home offers the download when there is a newer one. **What Music can access** (the honest list: music files, title / artist / length sent to lrclib.net only when you ask for lyrics, search words sent to Jamendo only when you use *Free music*, and one request to GitHub for the update check), **Privacy policy** and **Terms of service** — the full texts, readable in the app. |
+| **Library** | **Hide short clips** — see above. **Downloads** — see above. **Find duplicates**, **Export playlists**, **Import playlists**, **Export as .m3u**, **Import .m3u** — see above. **Clear play history** — empties *Recently played* / *Most played*. **Rescan library** — re-reads the songs on the phone (same as **⟳** on Home); shows how many songs the library has. |
+| **Privacy & about** | **Check for updates** — when Music opens, asks GitHub which version is latest; a small card on Home offers the download when there is a newer one. **What Music can access** (the honest list: music files, title / artist / length sent to lrclib.net only when you ask for lyrics, direct downloads you request, and one request to GitHub for the update check), **Privacy policy** and **Terms of service** — the full texts, readable in the app. |
 | footer | The build number (**Music 1.50.1 (build N)**) and a reminder that songs never leave the phone. |
 
 The Home **⋮** menu keeps its quick entries (*Get lyrics for all songs*, *Find lyrics when a
@@ -412,13 +397,6 @@ same switches, shown in both places.
 
 ## Features
 
-- **Free music & downloads** — search Jamendo (Creative Commons songs by independent artists)
-  by title / artist / genre, download what the artist allows with the licence credit written into
-  the file's tags, or download a song from a direct link (pasted or shared from the browser).
-  Saved through MediaStore into `Music/Jamendo` / `Music/Downloads`, so they are ordinary files;
-  progress + cancel, one at a time, Wi‑Fi only unless allowed, filed under the **Downloads**
-  playlist. Own Jamendo Client ID entered once in Settings (never bundled). No new library —
-  `HttpURLConnection` and the platform's `org.json`.
 - **Automatic library scan** — queries `MediaStore.Audio.Media` (`IS_MUSIC != 0`) for
   `.mp3 / .m4a / .aac / .flac / .wav / .ogg / .opus` in every folder. Extracts title, artist,
   album, duration, folder path, size and artwork — each file's **own embedded picture**

@@ -58,8 +58,6 @@ import com.offlinemusic.player.ui.theme.YtmAccentText
 import com.offlinemusic.player.ui.theme.YtmOnAccent
 import com.offlinemusic.player.ui.theme.YtmBackground
 import com.offlinemusic.player.ui.theme.YtmIcons
-import com.offlinemusic.player.ui.theme.YtmPlaceholderIcon
-import com.offlinemusic.player.ui.theme.YtmSurfaceVariant
 import com.offlinemusic.player.ui.theme.YtmTertiaryText
 import com.offlinemusic.player.ui.theme.YtmPrimaryText
 import com.offlinemusic.player.ui.theme.YtmSecondaryText
@@ -189,25 +187,8 @@ fun NowPlayingSheet(
 
                 Spacer(Modifier.height(12.dp))
 
-                Box(
-                    modifier = Modifier
-                        .size(artworkSize)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(YtmSurfaceVariant),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        YtmIcons.MusicNote,
-                        contentDescription = null,
-                        tint = YtmPlaceholderIcon,
-                        modifier = Modifier.size(artworkSize * 0.4f)
-                    )
-                    if (track.artworkUri != Uri.EMPTY) {
-                        TrackArtworkImage(track = track, modifier = Modifier.fillMaxSize())
-                    }
-                }
-
-                Spacer(Modifier.height(24.dp))
+                PlayerSleeve(track, isPlaying, artworkSize)
+                Spacer(Modifier.height(12.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

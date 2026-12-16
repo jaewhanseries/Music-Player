@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Downloads (Jamendo / links) need the library to rescan and file the result. */
+    /** Downloads need the library to rescan and file the result. */
     private val downloadsViewModel: DownloadsViewModel by viewModels {
         viewModelFactory {
             initializer {

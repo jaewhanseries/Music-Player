@@ -65,14 +65,14 @@ fun SearchScreen(
     onAlbumClick: (Album) -> Unit,
     onArtistClick: (Artist) -> Unit
 ) {
-    var query by remember { mutableStateOf("") }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val q = query.trim()
 
     Column(modifier = Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Search songs and playlists") },
+            placeholder = { Text("Songs, artists, albums, playlists") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
@@ -82,29 +82,25 @@ fun SearchScreen(
                 }
             },
             singleLine = true,
-            shape = MaterialTheme.shapes.large,
+            shape = androidx.compose.foundation.shape.CircleShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         )
 
         if (q.isBlank()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Icon(Icons.Filled.Search, contentDescription = null, tint = YtmTertiaryText, modifier = Modifier.size(56.dp))
-                Spacer(Modifier.height(12.dp))
-                Text("Search your library", color = YtmPrimaryText, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Filter ${pluralSongs(tracks.size)}, ${pluralAlbums(albums.size)} and ${pluralArtists(artists.size)} as you type.",
-                    color = YtmSecondaryText,
-                    style = MaterialTheme.typography.bodySmall
-                )
+            val recent = remember(tracks) { tracks.sortedByDescending { it.dateAddedSec }.take(6) }
+            LazyColumn(Modifier.fillMaxSize()) {
+                item {
+                    Text(if (recent.isEmpty()) "Your library is empty" else "Recently added",
+                        color = YtmPrimaryText, style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(16.dp))
+                }
+                items(recent, key = { it.id }) { song ->
+                    SongRow(track = song, isCurrent = song.id == currentTrackId, isPlaying = isPlaying,
+                        onClick = { onTrackClick(song) }, onMenuAction = { onTrackMenu(song, it) },
+                        isFavorite = song.id in favoriteIds, onToggleFavorite = { onToggleFavorite(song) })
+                }
             }
             return@Column
         }
